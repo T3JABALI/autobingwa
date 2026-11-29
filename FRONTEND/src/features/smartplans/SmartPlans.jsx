@@ -11,7 +11,23 @@ const t12 = (v) => {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`
 }
 const noWindow = () => ({ on: false, from: '06:00', until: '22:00', altId: '', notify: false, msg: '' })
-
+const TrayArrow = ({ up = false, size = 22 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {up ? (
+      <>
+        <path d="M12 15V5" />
+        <path d="M7.5 9 12 4.5 16.5 9" />
+      </>
+    ) : (
+      <>
+        <path d="M12 5v10" />
+        <path d="M7.5 11 12 15.5 16.5 11" />
+      </>
+    )}
+    <path d="M5 19.5h14" />
+  </svg>
+)
 export default function SmartPlans({ owned = [], onDownload = () => {} }) {
   const [cat, setCat] = useState(() => cachedCatalog())
   const [loaded, setLoaded] = useState(false)
@@ -152,12 +168,17 @@ export default function SmartPlans({ owned = [], onDownload = () => {} }) {
           </div>
           <div className="sp-price">KES {o.safPrice}</div>
           <code className="sp-ussd">{o.ussd}</code>
-                {stale(o) ? (
-            <button className="icon-btn sp-dl" onClick={() => update(o)} aria-label={`Update ${o.name}`}>⬆ Update</button>
+          {stale(o) ? (
+            <button className="icon-btn sp-dl sp-dl-ico sp-dl-upd" onClick={() => update(o)} aria-label={`Update ${o.name}`}>
+              <TrayArrow up size={18} />
+              <span>Update</span>
+            </button>
           ) : mine.has(o.sid) ? (
             <span className="pill ok sp-added">Added</span>
           ) : (
-            <button className="icon-btn sp-dl" onClick={() => open(o)} aria-label={`Download ${o.name}`}>⬇</button>
+            <button className="icon-btn sp-dl sp-dl-ico" onClick={() => open(o)} aria-label={`Download ${o.name}`}>
+              <TrayArrow />
+            </button>
           )}
         </div>
       ))}
