@@ -195,6 +195,12 @@ footer nav a{font-size:14px;padding:6px 12px}
 .community p{color:var(--muted);font-size:13px;margin-top:3px;line-height:1.4}
 .community .cgo{flex:none;display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:99px;background:var(--green);color:#fff;font-weight:600;font-size:14px}
 @media(max-width:480px){.community{flex-wrap:wrap}.community .cgo{width:100%;justify-content:center}}
+.grp{margin-bottom:22px}
+.grp-h{display:flex;gap:12px;align-items:flex-start;margin:20px 2px 12px}
+.grp-h .mico{width:42px;height:42px;border-radius:13px}
+.grp-h h3{font-size:17px;font-weight:800;color:var(--accent)}
+.grp-h p{font-size:13px;color:var(--muted);line-height:1.45;margin-top:2px}
+.detail>p+p{margin-top:10px}
 .view{display:none}.view.on{display:block}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -518,6 +524,11 @@ async function load(){
 function renderStats(){
   $('#stats').innerHTML = CONTENT.stats.map(s=>`<div class="stat"><b>${esc(s.v)}</b><span>${esc(s.l)}</span></div>`).join('');
 }
+const kindOf = r => /connect/i.test(r.name) ? 'connect' : 'solo';
+const GROUPS = [
+  {k:'solo', t:'Solo mode · USSD dialer', d:'Install this on the phone that receives your customer payments and dials the USSD codes. It works fully on its own.'},
+  {k:'connect', t:'Connect · Control centre', d:'Install this to link and manage many dialer phones from one place. It does not dial USSD itself. It works together with the AutoBingwa USSD app.'}
+];
 function renderReleases(){
   const box = $('#rels'), det = $('#detail');
   $('#count').textContent = state === 'ready' ? RELEASES.length + (RELEASES.length === 1 ? ' VERSION' : ' VERSIONS') : '';
@@ -527,16 +538,21 @@ function renderReleases(){
     det.innerHTML = ''; $('#retry').onclick = () => { state = 'loading'; renderReleases(); load(); }; return;
   }
   if(!RELEASES.length){ box.innerHTML = '<p class="msg">No releases are published yet. Please check back soon.</p>'; det.innerHTML = ''; return; }
-  if(!RELEASES.find(r => r.id === selected)) selected = RELEASES[0].id;
-  box.innerHTML = RELEASES.map(r=>`
+  if(!RELEASES.find(r => r.id === selected)) selected = (RELEASES.find(r => kindOf(r) === 'solo') || RELEASES[0]).id;
+  const card = r => `
     <button class="rel ${r.id===selected?'sel':''}" data-id="${esc(r.id)}" aria-pressed="${r.id===selected}">
       <div class="top"><span class="lbl ${r.label==='latest'?'latest':'stable'}">${r.label==='latest'?'Latest release':'Stable version'}</span>
         ${r.id===selected?`<span class="tick">${ico('check',24)}</span>`:''}</div>
-      <div class="mid"><span class="mico">${ico('phone',26)}</span>
+      <div class="mid"><span class="mico">${ico(kindOf(r)==='connect'?'radio':'phone',26)}</span>
         <div><h3>${esc(r.name)}</h3><div class="v">${esc(r.version)}</div></div>
         <span class="chev">${ico('chev',20)}</span></div>
       <div class="bot"><span>${esc(r.date)}</span><b>${esc(r.size)}</b></div>
-    </button>`).join('');
+    </button>`;
+  box.innerHTML = GROUPS.map(g => {
+    const items = RELEASES.filter(r => kindOf(r) === g.k);
+    if(!items.length) return '';
+    return `<div class="grp"><div class="grp-h"><span class="mico">${ico(g.k==='connect'?'radio':'phone',22)}</span><div><h3>${g.t}</h3><p>${g.d}</p></div></div>${items.map(card).join('')}</div>`;
+  }).join('');
   renderDetail();
 }
 function renderDetail(){
@@ -544,13 +560,13 @@ function renderDetail(){
   $('#detail').innerHTML = `
     <span class="badge">Release details</span>
     <h2>${esc(r.name)}</h2>
-    <div class="chips"><span class="chip">${esc(r.version)}</span>${r.size?`<span class="chip">${esc(r.size)}</span>`:''}</div>
+    <div class="chips"><span class="chip">${kindOf(r)==='connect'?'Connect app':'Solo mode · dialer app'}</span><span class="chip">${esc(r.version)}</span>${r.size?`<span class="chip">${esc(r.size)}</span>`:''}</div>
     <div class="meta">
       <div><span>Release date</span><b>${esc(r.date)}</b></div>
       <div><span>Package format</span><b>Android APK</b></div>
       <div><span>Platform</span><b>Android</b></div>
     </div>
-    <h3>About this release</h3><p>${esc(r.about)}</p>
+    <h3>About this app</h3>${esc(r.about).split(/\n\s*\n/).map(p=>`<p>${p}</p>`).join('')}
     ${r.included.length?`<h3>What's included</h3><ul class="list">${r.included.map(i=>`<li>${ico('check',20)}<span>${esc(i)}</span></li>`).join('')}</ul>`:''}
     <button class="btn pri cta-dl" id="dlbtn">${ico('dl',19)}Download ${esc(r.name)}</button>
     <div class="note">Not sure how to install? Open the <a href="#/help" style="text-decoration:underline">Help Centre</a> for the setup steps.</div>`;
