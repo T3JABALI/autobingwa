@@ -50,7 +50,9 @@ export function parseMpesa(text) {
   if (!code) return empty
   if (!/received/i.test(raw)) return empty // sent, withdrawn, paid, balance messages
 
-  const amt = raw.match(/(?:ksh|kes)\.?\s*([\d,]+(?:\.\d{1,2})?)/i) // the first amount is the payment
+  // Search only AFTER the code: codes like UKSH4495A0 contain "KSH4495"
+  const afterCode = raw.replace(/^[A-Z0-9]{10}\s+Confirmed/i, '')
+  const amt = afterCode.match(/(?:ksh|kes)\.?\s*([\d,]+(?:\.\d{1,2})?)/i) // the first amount is the payment
   if (!amt) return empty
 
   const account = (raw.match(/Account(?:\s+Number)?\s+(?!balance\b)([A-Za-z0-9#\-]+)/i) || [])[1] || ''
@@ -899,12 +901,7 @@ if (id && (store.list().some((t) => sameId(t.id, id)) || wasDeleted(id))) {
         })
       return n
     },
-    retryAllFailed(offerId) {
-      const ids = this.retryableFor(offerId)
-      ids.forEach((id) => store.update(id, { status: 'Pending', scheduledFor: null }))
-      if (ids.length) pump(true)
-      return ids.length
-    },
+
     reschedule(id, at) { store.update(id, { status: 'Scheduled', scheduledFor: at }) },
     // If the app was closed mid-dial, mark it Failed so it is checked before retrying (avoids a double purchase)
     recover() {

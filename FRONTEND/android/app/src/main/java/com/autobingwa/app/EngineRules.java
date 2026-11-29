@@ -78,7 +78,8 @@ final class EngineRules {
         p.code = cm.group(1).toUpperCase();
         if (!Pattern.compile("received", Pattern.CASE_INSENSITIVE).matcher(p.raw).find()) return p;
 
-        Matcher am = AMOUNT.matcher(p.raw);
+        // Search only AFTER the code: codes like UKSH4495A0 contain "KSH4495"
+        Matcher am = AMOUNT.matcher(p.raw.substring(cm.end()));
         if (!am.find()) return p;
 
         Matcher acc = ACCOUNT.matcher(p.raw);
