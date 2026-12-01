@@ -352,7 +352,7 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
 const normUssd = (v) => String(v || '').replace(/\s+/g, '').replace(/ab/gi, 'AB').slice(0, 200)
 const ussdError = (u) => !u ? 'Enter the USSD code'
   : !u.includes('AB') ? 'The USSD code must contain AB where the phone number goes'
-  : !/^\*[0-9*]+#$/.test(u.replace(/AB/g, '0')) ? 'The USSD code must start with * and end with #, with only numbers and * between'
+  : !/^\*\S*#$/.test(u) ? 'The USSD code must start with * and end with #'
   : ''
 // A signature is passed through as the phone built it (small, JSON only), so the phone can read it back
 const cleanSigRaw = (s) => {

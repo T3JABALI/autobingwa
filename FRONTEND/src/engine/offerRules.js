@@ -10,7 +10,7 @@ export const normalizeUssd = (u) =>
 export function checkUssd(u) {
   const t = normalizeUssd(u)
   if (!t) return 'Enter the USSD code'
-  if (!/^\*\d+(\*[0-9A-Za-z]+)*#$/.test(t)) return 'Use the form *180*5*2*AB*1*1#'
+  if (!/^\*\S*#$/.test(t)) return 'The USSD code must start with * and end with #'
   const ab = (t.match(/\*AB(?=[*#])/g) || []).length
   if (ab === 0) return "Put AB where the customer's phone number goes"
   if (ab > 1) return 'AB can only appear once'

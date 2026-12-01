@@ -13,7 +13,7 @@ const normUssd = (v) => String(v || '').replace(/\s+/g, '').replace(/ab/gi, 'AB'
 const stepsOf = (u) => u.replace(/^\*/, '').replace(/#$/, '').split('*')
 const ussdError = (u) => !u ? 'Enter the USSD code'
   : !u.includes('AB') ? 'The USSD code must contain AB where the phone number goes'
-  : !/^\*[0-9*]+#$/.test(u.replace(/AB/g, '0')) ? 'The USSD code must start with * and end with #, with only numbers and * between'
+  : !/^\*\S*#$/.test(u) ? 'The USSD code must start with * and end with #'
   : ''
 const cleanTw = (t) => {
   t = t && typeof t === 'object' ? t : {}
