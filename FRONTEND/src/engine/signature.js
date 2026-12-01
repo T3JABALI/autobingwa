@@ -23,7 +23,7 @@ export function buildSignature(screens, steps) {
   const list = steps.map((raw, i) => {
     const v = String(raw)
     if (isPhone(v)) return { kind: 'input', value: 'AB' }
-    if (LITERAL.has(v)) return { kind: 'literal', value: v }
+    if (LITERAL.has(v) || !/^\d{1,2}$/.test(v)) return { kind: 'literal', value: v }
     const opt = parseMenu(screens[i]).find((o) => o.n === v)
     if (!opt) return { kind: 'literal', value: v, unmatched: true }
     return { kind: 'menu', hint: v, label: norm(opt.text) }
