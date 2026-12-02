@@ -53,6 +53,9 @@ let busySince = 0
 let checking = false
 let paying = false
 let lastSaved = ''
+let lastSnapKey = ''
+let lastSnapAt = 0
+let lastTickAt = 0
 let lastBattery = { level: 0, charging: false }
 let worker = null
 let appListener = null
@@ -484,8 +487,10 @@ async function drainNativeCommands() {
     await AutoBingwa.ackPortalCommands({ ids: commands.map((c) => c.id) })
   } catch (e) { /* older native build */ }
 }
-async function tick() {
+async function tick(force) {
   if (busy && Date.now() - busySince < 45000) return
+  if (force !== true && Date.now() - lastTickAt < 5000) return // two timers fired close together
+  lastTickAt = Date.now()
   busy = true
   busySince = Date.now()
   try {
@@ -519,16 +524,21 @@ async function tick() {
     }
 
     const snap = on ? await buildSnapshot() : undefined
+    const snapKey = snap ? JSON.stringify(snap) : ''
+    if (!snap) lastSnapKey = ''
     if (isNative()) {
-      if (snap) AutoBingwa.savePortalSnapshot({ json: JSON.stringify(snap) }).catch(() => {})
+      if (snap) AutoBingwa.savePortalSnapshot({ json: snapKey }).catch(() => {})
       AutoBingwa.portalBeat().catch(() => {})
     }
-    const r = await post('/device/sync', { portalOn: on, snapshot: snap }, auth)
+    // Send the full snapshot only when it changed, or at least once a minute
+    const sendSnap = Boolean(snap) && (snapKey !== lastSnapKey || Date.now() - lastSnapAt > 60000)
+    const r = await post('/device/sync', { portalOn: on, snapshot: sendSnap ? snap : undefined }, auth)
     if (!r.ok) {
       console.error('portal sync failed', r.status, r.j.error)
       if (r.status === 401) localStorage.removeItem(SECRET_KEY + id) // bad credentials: register again next tick
       return
     }
+        if (sendSnap) { lastSnapKey = snapKey; lastSnapAt = Date.now() }
     dispatch(r.j.commands, auth, on)
   } catch (e) {
     console.error('portal sync', e && e.message ? e.message : e)
@@ -540,7 +550,7 @@ async function tick() {
 // Send again shortly after something changes, so the portal follows the phone within seconds
 function soon() {
   clearTimeout(soonTimer)
-  soonTimer = setTimeout(tick, 1500)
+  soonTimer = setTimeout(() => tick(true), 1500)
 }
 
 const onVisible = () => { if (!document.hidden) soon() }
