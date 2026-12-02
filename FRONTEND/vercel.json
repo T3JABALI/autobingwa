@@ -3,6 +3,8 @@
     { "source": "/updates", "destination": "/updates/index.html" },
     { "source": "/updates/", "destination": "/updates/index.html" },
     { "source": "/Updates", "destination": "/updates/index.html" },
-    { "source": "/Updates/", "destination": "/updates/index.html" }
+    { "source": "/Updates/", "destination": "/updates/index.html" },
+    { "source": "/s/api/:path*", "destination": "https://autobingwa-payments-l22u.onrender.com/s/api/:path*" },
+    { "source": "/:username([A-Za-z0-9_-]+)", "destination": "https://autobingwa-payments-l22u.onrender.com/:username" }
   ]
 }
