@@ -12,6 +12,7 @@ import { initIncomeTables, mountIncomeRoutes, recordAirtime } from './incomeAdmi
 import { initUsersTables, mountUsersRoutes } from './usersAdmin.js'
 import { initReferralTables, mountReferralRoutes } from './referrals.js'
 import { initSupportTables, mountSupportRoutes } from './supportAdmin.js'
+import { initSitelinkTables, mountSitelinkRoutes } from './sitelink.js'
 const {
   DARAJA_ENV = 'sandbox', CONSUMER_KEY, CONSUMER_SECRET, PASSKEY,
   SHORTCODE, TILL_NUMBER, CALLBACK_BASE, CALLBACK_SECRET, DATABASE_URL, PORT = 3000,
@@ -71,6 +72,7 @@ async function initDb() {
       await initUsersTables(pool)
       await initReferralTables(pool)
             await initSupportTables(pool)
+                  await initSitelinkTables(pool)
        dbReady = true
     console.log('Database ready')
   } catch (e) {
@@ -552,6 +554,7 @@ app.post('/device/command-result', deviceAuth, async (req, res) => {
     const txId = c.payload && c.payload.txId
     if (txId && c.type === 'quickdial') await pool.query("UPDATE portal_tx SET st=$3, resp=CASE WHEN $4::text='' THEN resp ELSE $4::text END WHERE device_id=$1 AND tx_id=$2",
       [String(req.dev.id), txId, ok ? 'Completed' : 'Failed', msg])
+  
     if (txId && c.type === 'tx_delete' && ok) await pool.query('DELETE FROM portal_tx WHERE device_id=$1 AND tx_id=$2', [String(req.dev.id), txId])
     res.json({ ok: true })
   } catch (e) { console.error('command-result', e); res.status(500).json({ error: 'Could not save the result.' }) }
@@ -1446,6 +1449,11 @@ app.get('/tokens/mpesa/paid', async (req, res) => {
     console.error('paid list', e)
     res.status(500).json({ error: 'Could not check your payments.' })
   }
+})
+mountSitelinkRoutes({
+  app, pool, sbAdmin, requireAdmin, daraja, stamp, password, normalizePhone,
+  normUssd, ussdError,
+  cfg: { SHORTCODE, TILL_NUMBER, LIVE, CALLBACK_BASE, CALLBACK_SECRET },
 })
 app.listen(PORT, () => {
   console.log('Token server on', PORT)

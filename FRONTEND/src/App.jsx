@@ -27,7 +27,7 @@ import PhoneSetupPage from './features/setup/PhoneSetupPage.jsx'
 import SupportPage from './features/support/SupportPage.jsx'
 import DialogHost from './features/ui/DialogHost.jsx'
 
-import Sitelink from './features/sitelink/sitelink.jsx'
+import Sitelink, { SitelinkIcon } from './features/sitelink/sitelink.jsx'
 
 import BottomNav from './features/home/BottomNav.jsx'
 import { AnalyticsScreen } from './features/home/AnalyticsPage.jsx'
@@ -67,7 +67,7 @@ const Ico = ({ children }) => (
   </svg>
 )
 const navigation = [
-  'Home', 'Offers', 'Smart Data Plans', 'QuickDial', 'Autorenewal', 'Sitelink',
+  'Home', 'Offers', 'Smart Data Plans', 'QuickDial', 'Sitelink', 'Autorenewal',
   'Tokens', 'Client Management', 'Contacts',
   'Auto Replies', 'Autobingwa Connect', 'Fallback Plans', 'Referrals',
   'Phone Setup',
@@ -82,10 +82,10 @@ const navIcons = [
   <Ico><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" /></Ico>,
   // QuickDial (dial pad)
   <Ico><g fill="currentColor" stroke="none"><circle cx="6" cy="4.5" r="1.5" /><circle cx="12" cy="4.5" r="1.5" /><circle cx="18" cy="4.5" r="1.5" /><circle cx="6" cy="10" r="1.5" /><circle cx="12" cy="10" r="1.5" /><circle cx="18" cy="10" r="1.5" /><circle cx="6" cy="15.5" r="1.5" /><circle cx="12" cy="15.5" r="1.5" /><circle cx="18" cy="15.5" r="1.5" /><circle cx="12" cy="21" r="1.5" /></g></Ico>,
+  // Sitelink (shop awning)
+  <SitelinkIcon size={26} key="sitelink" />,
   // Autorenewal (cycle arrows)
   <Ico><path d="M21 12a9 9 0 0 1-15.5 6.2" /><path d="M3 12a9 9 0 0 1 15.5-6.2" /><path d="M18.5 2v4h-4" /><path d="M5.5 22v-4h4" /></Ico>,
-  // Sitelink (chain link)
-  <Ico><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></Ico>,
   // Tokens (coin)
   <Ico><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5.5" /><path d="M12 9.5v5" /></Ico>,
   // Client Management (two people)
@@ -2046,7 +2046,11 @@ if (!onboarded) return (
           </section>
         ) : activePage === 'Sitelink' ? (
           <section className="panel">
-            <Sitelink onBack={() => setActivePage('Home')} />
+            <Sitelink
+              offers={offers}
+              onBack={() => setActivePage('Home')}
+              onOpenOffers={() => setActivePage('Offers')}
+            />
           </section>
         ) : activePage === 'Phone Setup' ? (
           <section className="panel">
