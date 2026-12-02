@@ -442,7 +442,7 @@ async function deviceAuth(req, res, next) {
     if (!sbAdmin) return res.status(503).json({ error: 'Portal is not configured yet.' })
     const cid = normCid(req.headers['x-connect-id'])
     const secret = str(req.headers['x-device-secret'], 100)
-    const { data: dev } = await sbAdmin.from('devices').select('*').eq('connect_id', cid).maybeSingle()
+    const { data: dev } = await sbAdmin.from('devices').select('id,secret_hash').eq('connect_id', cid).maybeSingle()
     if (!dev || !safeEq(sha(secret), dev.secret_hash)) return res.status(401).json({ error: 'Bad device credentials.' })
     req.dev = dev
     next()
