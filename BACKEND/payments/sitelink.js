@@ -31,8 +31,11 @@ function payoutError(mode, num) {
 export async function initSitelinkTables(pool) {
   // One-time cleanup: the first version tied stores to a Connect phone (device_id).
   // The app was never wired to it, so no real stores exist. Start fresh with the new layout.
-  const old = await pool.query("SELECT 1 FROM information_schema.columns WHERE table_name='sitelinks' AND column_name='device_id'")
-  if (old.rowCount) await pool.query('DROP TABLE IF EXISTS sitelink_orders, sitelink_offers, sitelink_payouts, sitelinks, sitelink_usernames')
+const hasTable = await pool.query("SELECT 1 FROM information_schema.tables WHERE table_name='sitelinks'")
+const hasUserId = await pool.query("SELECT 1 FROM information_schema.columns WHERE table_name='sitelinks' AND column_name='user_id'")
+if (hasTable.rowCount && !hasUserId.rowCount) {
+  await pool.query('DROP TABLE IF EXISTS sitelink_orders, sitelink_offers, sitelink_payouts, sitelinks, sitelink_usernames')
+}
 
   await pool.query(`CREATE TABLE IF NOT EXISTS sitelinks (
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE, username TEXT NOT NULL UNIQUE,
