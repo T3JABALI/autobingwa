@@ -26,9 +26,9 @@ import UpdatePrompt from './features/updates/UpdatePrompt.jsx'
 import PhoneSetupPage from './features/setup/PhoneSetupPage.jsx'
 import SupportPage from './features/support/SupportPage.jsx'
 import DialogHost from './features/ui/DialogHost.jsx'
-
+import Sitelink, { SitelinkIcon } from './features/sitelink/sitelink.jsx'
 import { startSitelinkDelivery } from './features/sitelink/sitelinkDelivery.js'
-
+import { txReady } from './features/home/dataStore.js'
 import BottomNav from './features/home/BottomNav.jsx'
 import { AnalyticsScreen } from './features/home/AnalyticsPage.jsx'
 import { askChoice, confirmDialog } from './features/ui/dialog.js'
@@ -1573,6 +1573,7 @@ useEffect(() => {
       window.dispatchEvent(new Event('ab-need-setup'))
       return
     }
+        await txReady
     await importNative() // so payments the background engine paused are counted
     const waiting = engine.pausedCount()
     let choice = 'process'
@@ -1600,6 +1601,7 @@ useEffect(() => {
 // but only when everything it needs is ready.
 useEffect(() => {
   (async () => {
+    await txReady
     const wasRunning = localStorage.getItem('ab-auto-run') === '1'
     if (wasRunning && tokensActive()) {
       if (isNative() && loadConfig().mode === 'Advanced' && !(await ussdServiceEnabled())) {

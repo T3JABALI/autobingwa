@@ -50,9 +50,11 @@ const tagOf = (t) =>
       ? (t.fallbackDepth || 1) > 1 ? '(FB)' : '(FALLBACK)'
       : t.renewal
         ? `(RENEWAL ${t.renewal.day}/${t.renewal.of})`
-        : t.source === 'quickdial'
-          ? '(QUICK DIAL)'
-          : ''
+        : t.source === 'sitelink' || String(t.id).startsWith('sl-')
+          ? '(SITELINK)'
+          : t.source === 'quickdial'
+            ? '(QUICK DIAL)'
+            : ''
 
 // Row, bottom bar and chart styling now live in abExtras.css. This keeps only the small leftovers.
 const HOME_EXTRA = `
@@ -171,8 +173,11 @@ const HOME_EXTRA = `
   .hm-s-detail .hm-act { padding: 9px 4px; font-size: 12px; gap: 4px; }
   .hm-s-detail .hm-act svg { width: 17px !important; height: 17px !important; }
      /* Keep the menu bar, and start these screens below it */
-  .hm-page.hm-s-detail, .hm-page.hm-s-reschedule, .hm-page.hm-s-all {
+  .hm-page.hm-s-detail, .hm-page.hm-s-reschedule {
     padding-top: 64px !important;
+  }
+  .hm-page.hm-s-all {
+    padding-top: 6px !important;
   }
   .hm-page.hm-s-detail .hm-actions, .hm-page.hm-s-detail .hm-actions2 {
     display: grid !important; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px;
@@ -1306,7 +1311,9 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
                   ? `Auto renewal, day ${tx.renewal.day} of ${tx.renewal.of}`
                   : tx.blacklisted
                     ? 'This customer is blacklisted, so the payment was not processed.'
-                    : 'Started from Quick Dial')}
+                    : tagOf(tx) === '(SITELINK)'
+                      ? 'Bought online from your Sitelink store'
+                      : 'Started from Quick Dial')}
             </p>
           )}
 

@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { SplashScreen } from '@capacitor/splash-screen'
 import './styles.css'
 import './theme.css'
 import { AuthProvider } from './features/auth/AuthContext'
@@ -12,8 +13,13 @@ setAppHeight()
 window.addEventListener('resize', setAppHeight)
 window.addEventListener('orientationchange', setAppHeight)
 
+const hideSplash = () => { SplashScreen.hide().catch(() => {}) }
+
+// Safety net: the launch logo can never stay forever, even if something goes wrong
+setTimeout(hideSplash, 12000)
+
 async function start() {
-  await initTransactions() // load the transactions first, before the engine starts
+  initTransactions() // runs in the background, nothing waits for it before drawing
   const { default: App } = await import('./App.jsx')
   createRoot(document.getElementById('root')).render(
     <StrictMode>
@@ -25,4 +31,8 @@ async function start() {
     </StrictMode>,
   )
 }
-start()
+
+start().catch((e) => {
+  hideSplash()
+  setTimeout(() => { throw e }) // shows on the red error screen
+})

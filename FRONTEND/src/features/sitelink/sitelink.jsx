@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from './sitelinkApi.js'
-import { startSitelinkDelivery, setHasStore } from './sitelinkDelivery.js'
-
-startSitelinkDelivery() // runs for as long as the app is open, so paid orders get dialled
+import { setHasStore, saveSitelinkContacts } from './sitelinkDelivery.js'
+import { useAuth } from '../auth/AuthContext'
 
 // Sitelink: each user gets autobingwaapp.co.ke/<username>.
 // Frontend only. Store details, picked offers and purchases are kept in localStorage for now.
@@ -27,6 +26,14 @@ const STATUS = { paid: 'Waiting to send', delivering: 'Sending', failed: 'Not se
 
 function loadSaved() {
   try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {} } catch { return {} }
+}
+
+// A copy of the store and purchases kept on the phone, so the page opens without internet
+function readCache(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || {} } catch { return {} }
+}
+function writeCache(key, patch) {
+  try { localStorage.setItem(key, JSON.stringify({ ...readCache(key), ...patch })) } catch { /* storage full */ }
 }
 
 function readOffers(prop) {
@@ -107,11 +114,14 @@ const BackIcon = () => <Ic size={20}><path d="M15 5l-7 7 7 7" /></Ic>
 const SearchIcon = () => <Ic size={16}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></Ic>
 
 export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
+  const { user } = useAuth()
+  const cacheKey = 'ab-sitelink-cache:' + (user ? user.id : 'anon') // one copy per account
   const [data, setData] = useState(loadSaved)
   const { picked = [] } = data
-  const [store, setStore] = useState(null)
-  const [purchases, setPurchases] = useState([])
-  const [loaded, setLoaded] = useState(false)
+  const [store, setStore] = useState(() => readCache(cacheKey).store || null)
+  const [purchases, setPurchases] = useState(() => readCache(cacheKey).purchases || [])
+  const [offline, setOffline] = useState(false)
+  const [loaded, setLoaded] = useState(() => Boolean(readCache(cacheKey).store))
   const [loadErr, setLoadErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -142,22 +152,34 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
       const r = await api('GET', '/sitelink/me')
       setStore(r.store)
       setHasStore(Boolean(r.store))
+      writeCache(cacheKey, { store: r.store || null })
+      setOffline(false)
       // New phone or reinstall: the server still has the store's offers, so bring the picks back instead of wiping them
       if (r.store && r.offers && r.offers.length) {
         setData(d => (d.picked && d.picked.length ? d : { ...d, picked: r.offers.map(o => o.id) }))
       }
       setEditing(!r.store)
       setLoadErr('')
-    } catch (e) { setLoadErr(e.message || 'Could not load your store.') }
+    } catch (e) {
+      // No internet: keep showing the saved store. Only show the error if there is nothing saved.
+      if (readCache(cacheKey).store) setOffline(true)
+      else setLoadErr(e.message || 'Could not load your store.')
+    }
     setLoaded(true)
   }
   async function loadOrders() {
     try {
       const r = await api('GET', '/sitelink/orders?range=30d')
       setPurchases(r.orders || [])
+            saveSitelinkContacts(r.orders || [])
+      writeCache(cacheKey, { purchases: r.orders || [] })
     } catch (e) { /* keep the last list */ }
   }
-  useEffect(() => { loadMe() }, [])
+   useEffect(() => {
+    loadMe()
+    window.addEventListener('online', loadMe)
+    return () => window.removeEventListener('online', loadMe)
+  }, [])
 
   // Is the username free? (only while creating the store)
   useEffect(() => {
@@ -181,13 +203,14 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
   const syncKey = JSON.stringify(syncList)
   useEffect(() => {
     if (!store || !loaded) return
+    if (offline) return // wait until the internet is back
     if (picked.length && !offers.length) return // the app has not loaded its offers yet, so do not wipe the store
     const t = setTimeout(async () => {
       try { await api('PUT', '/sitelink/offers', { offers: syncList }); setSyncErr('') }
       catch (e) { setSyncErr(e.message || 'Could not update the store offers.') }
     }, 800)
     return () => clearTimeout(t)
-  }, [store && store.username, loaded, syncKey])
+  }, [store && store.username, loaded, syncKey, offline])
 
   // Online purchases
   useEffect(() => {
@@ -332,7 +355,7 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
 
       {note && <p className="sl-note" role="alert">{note}</p>}
       {syncErr && store && <p className="sl-note" role="alert">Your store offers were not updated: {syncErr}</p>}
-
+      {offline && store && <p className="sl-sample">You are offline. Showing your saved store details. They update when you reconnect.</p>}
       <div className="sl-tabs" role="tablist">
         <button type="button" role="tab" className="sl-tab" aria-selected={tab === 'store'} onClick={() => setTab('store')}>
           <SitelinkIcon size={18} /> Online Store

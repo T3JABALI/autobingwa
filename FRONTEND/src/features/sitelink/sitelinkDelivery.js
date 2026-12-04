@@ -7,6 +7,8 @@ import { tokensActive } from '../../engine/tokens.js'
 import { parsePhone } from '../quickdial/ussd.js'
 import { loadTransactions } from '../home/dataStore.js'
 import { api } from './sitelinkApi.js'
+import { loadContacts, writeContacts, newContactId } from '../../engine/contactsStore.js'
+import { last9 } from '../../engine/config.js'
 
 const INTERVAL = 10000
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -16,6 +18,37 @@ let hasStore = null // null = not checked yet
 let checkedAt = 0
 let timer = null
 let worker = null
+let contactsAt = 0
+
+// Puts the people who bought from the Sitelink store into Contacts > Sitelink Contacts
+export function saveSitelinkContacts(orders) {
+  try {
+    const first = new Map() // last 9 digits -> the buyer's earliest order
+    for (const o of orders || []) {
+      const phone = parsePhone(String(o.phone || ''))
+      if (!phone) continue
+      const k = last9(phone)
+      const at = Number(o.at) || Date.now()
+      const cur = first.get(k)
+      if (!cur || at < cur.at) first.set(k, { name: String(o.name || '').trim(), phone, at })
+    }
+    if (!first.size) return
+    const list = loadContacts()
+    let changed = false
+    first.forEach((b, k) => {
+      const c = list.find((x) => last9(x.phone) === k)
+      if (!c) {
+        list.push({ id: newContactId(), name: b.name || b.phone, phone: b.phone, email: '', source: 'sitelink', createdAt: b.at })
+        changed = true
+      } else if (c.source === 'local' && (Number(c.createdAt) || 0) >= b.at - 120000) {
+        // The app added this customer automatically when their Sitelink purchase went through
+        c.source = 'sitelink'
+        changed = true
+      }
+    })
+    if (changed) writeContacts(list)
+  } catch (e) { console.error('sitelink contacts', e) }
+}
 
 // The Sitelink page tells us when the store is created or loaded
 export function setHasStore(v) {
@@ -76,6 +109,14 @@ async function tick() {
       } catch (e) { return } // not signed in yet, or offline: try again next tick
     }
     if (!hasStore) return
+    // Every 5 minutes, save the store's customers into Contacts (works on any page)
+    if (Date.now() - contactsAt > 300000) {
+      contactsAt = Date.now()
+      try {
+        const r = await api('GET', '/sitelink/orders?range=30d')
+        saveSitelinkContacts(r.orders || [])
+      } catch (e) { /* offline: try again in 5 minutes */ }
+    }
     for (let i = 0; i < 20; i++) {
       // Orders only go out while automation is running and a token is active. Otherwise they wait, already paid.
       if (!engine.isRunning() || !tokensActive()) break

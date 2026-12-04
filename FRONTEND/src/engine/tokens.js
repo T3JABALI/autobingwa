@@ -44,41 +44,48 @@ function readRefQueue() {
 }
 function writeRefQueue(list) {
   try {
-    localStorage.setItem(REFQ_KEY, JSON.stringify(list.slice(0, 50)))
+    localStorage.setItem(REFQ_KEY, JSON.stringify(list.slice(-50)))
   } catch (e) {
     console.error('referral queue: could not save', e)
   }
 }
+const refKey = (i) => i.via + ':' + i.ref
 
 let flushing = false
 export async function flushReferralQueue() {
   if (flushing) return
   flushing = true
+  let again = false
   try {
     const queue = readRefQueue()
     if (!queue.length) return
     const { data } = await supabase.auth.getSession()
     const token = data && data.session && data.session.access_token
     if (!token) return // not logged in yet: try again later
-    const left = []
+    const done = new Set()
     for (const item of queue) {
-      if (Date.now() - (item.at || 0) > 7 * DAY) continue // too old, give up
+      if (Date.now() - (item.at || 0) > 7 * DAY) { done.add(refKey(item)); continue } // too old, give up
       try {
         const r = await fetch(API + '/referral/report', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
           body: JSON.stringify({ planId: item.planId, via: item.via, ref: item.ref }),
         })
-        if (!r.ok) left.push(item) // server busy or login expired: keep it
+        if (r.ok) done.add(refKey(item)) // otherwise keep it: server busy or login expired
       } catch (e) {
-        left.push(item) // no network: keep it
+        // no network: keep it
       }
     }
-    writeRefQueue(left)
+    // Read the queue again, so a purchase added while we were sending is not erased
+    const now = readRefQueue()
+    writeRefQueue(now.filter((i) => !done.has(refKey(i))))
+    const sent = new Set(queue.map(refKey))
+    again = now.some((i) => !sent.has(refKey(i)))
   } catch (e) {
     // offline or login check failed: the queue stays saved and is tried again later
   } finally {
     flushing = false
+    if (again) setTimeout(flushReferralQueue, 1000)
   }
 }
 

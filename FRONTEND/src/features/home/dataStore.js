@@ -10,7 +10,8 @@ const EVENT = 'autobingwa-data'
 
 // Tokens used by each transaction chain (not used while an unlimited plan is active).
 export const TOKENS_PER_TRANSACTION = 1
-
+let markReady
+export const txReady = new Promise((res) => { markReady = res })
 function read(key, fallback) {
   try {
     const v = JSON.parse(localStorage.getItem(key) || 'null')
@@ -135,6 +136,7 @@ export async function initTransactions() {
     custMap = saved && typeof saved === 'object' ? saved : summaryFromTransactions()
   }
   tell()
+  markReady()
 }
 
 export function loadAirtime() {

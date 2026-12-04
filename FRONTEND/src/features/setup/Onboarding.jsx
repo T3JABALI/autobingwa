@@ -3,6 +3,7 @@ import {
   AutoBingwa, isNative, askPermissions, ussdServiceEnabled, openAccessibilitySettings,
   batteryExempt, requestBatteryExemption, requestNotifications,
 } from '../../engine/native.js'
+import DeviceMode from './DeviceMode.jsx'
 
 export const ONBOARD_KEY = 'ab-onboarded'
 export const isOnboarded = () => {
@@ -39,6 +40,7 @@ const ITEMS = [
 
 export default function Onboarding({ onDone }) {
   const [st, setSt] = useState({})
+  const [step, setStep] = useState('setup')
 
   const refresh = useCallback(async () => setSt(await readStatus()), [])
   useEffect(() => {
@@ -60,6 +62,8 @@ export default function Onboarding({ onDone }) {
     try { localStorage.setItem(ONBOARD_KEY, '1') } catch (e) { /* ignore */ }
     onDone()
   }
+
+  if (step === 'mode') return <DeviceMode onDone={finish} onBack={() => setStep('setup')} />
 
   return (
     <div className="ob">
@@ -123,7 +127,7 @@ export default function Onboarding({ onDone }) {
       </div>
 
       <div className="ob-foot">
-        <button className="ob-next" disabled={!ready} onClick={finish}>Continue</button>
+        <button className="ob-next" disabled={!ready} onClick={() => setStep('mode')}>Continue</button>
       </div>
     </div>
   )

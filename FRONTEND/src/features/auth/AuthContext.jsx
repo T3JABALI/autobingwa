@@ -29,31 +29,40 @@ const writeRole = (id, role) => {
     else localStorage.removeItem(ROLE);
   } catch (e) { /* ignore */ }
 };
+// Never wait on the network for more than a few seconds
+const withTimeout = (p, ms) =>
+  Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [role, setRole] = useState(undefined); // undefined = still loading, otherwise 'admin' or 'user'
-  const [loading, setLoading] = useState(true);
+  // Start from the saved user and role, so a returning user sees the app on the first frame
+  const [user, setUser] = useState(readCache);
+  const [role, setRole] = useState(() => {
+    const u = readCache();
+    return (u && readRole(u.id)) || undefined; // undefined = still loading, otherwise 'admin' or 'user'
+  });
+  const [loading, setLoading] = useState(() => !readCache()); // no saved user: wait for the check
 
   useEffect(() => {
     let alive = true;
 
-    supabase.auth.getSession()
+    // Check the real session in the background. Giving up after 5s keeps the saved user.
+    withTimeout(supabase.auth.getSession(), 5000)
       .then(({ data, error }) => {
         if (!alive) return;
         if (data.session) {
           setUser(data.session.user);
           writeCache(data.session.user);
         } else if (error) {
-          setUser(readCache()); // no network: stay signed in
+          setUser(u => u || readCache()); // no network: stay signed in
         } else {
-          setUser(null);
+          setUser(null); // the server says there is no session
+          writeCache(null);
         }
         setLoading(false);
       })
       .catch(() => {
         if (!alive) return;
-        setUser(readCache()); // no network: stay signed in
+        setUser(u => u || readCache()); // timeout or no network: stay signed in
         setLoading(false);
       });
 
@@ -89,7 +98,7 @@ export function AuthProvider({ children }) {
     let alive = true;
     const cached = readRole(userId);
     if (cached) setRole(cached);
-    supabase.from('profiles').select('role').eq('id', userId).maybeSingle()
+    withTimeout(supabase.from('profiles').select('role').eq('id', userId).maybeSingle(), 5000)
       .then(({ data, error }) => {
         if (!alive) return;
         // If the check fails (for example no network), fall back to the cached role, otherwise a normal user

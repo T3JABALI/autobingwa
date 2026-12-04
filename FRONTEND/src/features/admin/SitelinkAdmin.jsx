@@ -12,39 +12,51 @@ const when = (iso) =>
     : '';
 
 const CSS = `
-.sl-sum{display:flex;gap:10px;margin-bottom:14px}
-.sl-sum>div{flex:1;padding:12px;border:1px solid rgba(128,128,128,.28);border-radius:12px}
-.sl-sum small{display:block;opacity:.7;font-size:12px}
-.sl-sum b{font-size:20px}
-.sl-tabs{display:flex;gap:8px;margin-bottom:14px}
-.sl-tab{padding:8px 16px;border:1px solid rgba(128,128,128,.35);border-radius:999px;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
-.sl-tab.on{background:#5B3FE0;border-color:#5B3FE0;color:#fff}
-.sl-card{padding:14px;margin-bottom:16px;border:1px solid rgba(128,128,128,.3);border-radius:16px}
-.sl-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-.sl-head h3{margin:0;font-size:17px}
-.sl-head small{opacity:.7}
-.sl-amt{font-size:26px;font-weight:800;white-space:nowrap}
-.sl-send{margin:12px 0;padding:12px;border-radius:12px;border:2px solid}
-.sl-send.till{border-color:#5B3FE0;background:rgba(91,63,224,.09)}
-.sl-send.phone{border-color:#12A150;background:rgba(18,161,80,.09)}
-.sl-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.4px;color:#fff}
-.till .sl-badge{background:#5B3FE0}
-.phone .sl-badge{background:#12A150}
-.sl-num{margin:8px 0 2px;font:800 28px/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;word-break:break-all}
-.sl-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.sl-mini{padding:7px 12px;border:1px solid rgba(128,128,128,.45);border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
-.sl-meta{font-size:13px;opacity:.8;line-height:1.6}
-.sl-warn{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(227,130,50,.16);font-size:13px;font-weight:600}
-.sl-pay{margin-top:12px;padding-top:12px;border-top:1px dashed rgba(128,128,128,.4)}
-.sl-pay input[type=text]{width:100%;box-sizing:border-box;margin:8px 0;padding:11px;border:1.5px solid rgba(128,128,128,.45);border-radius:10px;background:transparent;color:inherit;font:700 16px ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase}
-.sl-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:600}
-.sl-err{color:#D92D20;font-weight:600;font-size:13px;margin:6px 0 0}
-.sl-go{width:100%;margin-top:10px;padding:13px;border:0;border-radius:12px;background:#12A150;color:#fff;font:inherit;font-weight:800;cursor:pointer}
-.sl-go:disabled{opacity:.4;cursor:not-allowed}
-.sl-ord{margin-top:8px;font-size:12.5px;border-top:1px solid rgba(128,128,128,.25)}
-.sl-ord div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.15)}
-.sl-ord .bad{color:#D92D20;font-weight:700}
-.sl-empty{padding:30px 14px;text-align:center;opacity:.7;border:1px dashed rgba(128,128,128,.4);border-radius:14px}
+.spo-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.spo-sum>div{padding:8px 12px;border:1px solid rgba(128,128,128,.28);border-radius:12px}
+.spo-sum small{display:block;opacity:.7;font-size:11px}
+.spo-sum b{font-size:17px}
+.spo-tabs{display:flex;gap:6px;margin-bottom:10px}
+.spo-tab{padding:6px 14px;border:1px solid rgba(128,128,128,.35);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.spo-tab.on{background:#5B3FE0;border-color:#5B3FE0;color:#fff}
+.spo-tab:disabled{opacity:.5}
+
+.spo-card{display:block;padding:12px;margin-bottom:10px;border:1px solid rgba(128,128,128,.3);border-radius:14px}
+.spo-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.spo-top>div:first-child{min-width:0}
+.spo-top h3{margin:0;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.spo-top small{display:block;margin-top:2px;opacity:.7;font-size:12px}
+.spo-amt{font-size:20px;font-weight:800;line-height:1.2;white-space:nowrap}
+
+.spo-send{display:block;margin:10px 0 8px;padding:8px 10px;border-radius:10px;border:1.5px solid}
+.spo-send.till{border-color:#5B3FE0;background:rgba(91,63,224,.09)}
+.spo-send.phone{border-color:#12A150;background:rgba(18,161,80,.09)}
+.spo-kind{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;opacity:.85}
+.spo-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.4px;color:#fff}
+.till .spo-badge{background:#5B3FE0}
+.phone .spo-badge{background:#12A150}
+.spo-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px;margin-top:5px}
+.spo-num{font:800 20px/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px;white-space:nowrap}
+.spo-btns{display:flex;gap:6px;margin-left:auto}
+
+.spo-mini{padding:6px 10px;border:1px solid rgba(128,128,128,.45);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.spo-meta{font-size:12px;opacity:.8;line-height:1.5}
+.spo-warn{margin-top:6px;padding:6px 9px;border-radius:8px;background:rgba(227,130,50,.16);font-size:12px;font-weight:600}
+.spo-actions{display:flex;gap:8px;margin-top:10px}
+.spo-actions .spo-mini{flex:1;padding:9px 10px;font-size:13px}
+.spo-paid{background:#12A150;border-color:#12A150;color:#fff}
+
+.spo-ord{margin-top:8px;font-size:12px;border-top:1px solid rgba(128,128,128,.25)}
+.spo-ord div{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid rgba(128,128,128,.15)}
+.spo-ord .bad{color:#D92D20;font-weight:700}
+
+.spo-pay{margin-top:10px;padding-top:10px;border-top:1px dashed rgba(128,128,128,.4)}
+.spo-pay input[type=text]{width:100%;box-sizing:border-box;margin:8px 0;padding:10px;border:1.5px solid rgba(128,128,128,.45);border-radius:10px;background:transparent;color:inherit;font:700 15px ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase}
+.spo-check{display:flex;gap:10px;align-items:flex-start;font-size:13px;font-weight:600}
+.spo-err{color:#D92D20;font-weight:600;font-size:13px;margin:6px 0 0}
+.spo-go{width:100%;margin-top:8px;padding:12px;border:0;border-radius:10px;background:#12A150;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.spo-go:disabled{opacity:.4;cursor:not-allowed}
+.spo-empty{padding:26px 14px;text-align:center;opacity:.7;border:1px dashed rgba(128,128,128,.4);border-radius:14px}
 `;
 
 function StoreCard({ s, last, onDone }) {
@@ -57,7 +69,6 @@ function StoreCard({ s, last, onDone }) {
   const [err, setErr] = useState('');
   const [copied, setCopied] = useState('');
   const till = s.payout_mode === 'till';
-  const label = till ? 'TILL NUMBER (Buy Goods)' : 'M-PESA NUMBER (Send Money)';
   const refOk = /^[A-Za-z0-9]{8,12}$/.test(ref.trim());
 
   const copy = async (text, what) => {
@@ -95,50 +106,56 @@ function StoreCard({ s, last, onDone }) {
   };
 
   return (
-    <div className="sl-card">
-      <div className="sl-head">
+    <div className="spo-card">
+      <div className="spo-top">
         <div>
           <h3>{s.name}</h3>
           <small>@{s.username}</small>
         </div>
-        <div className="sl-amt">{kes(s.amount)}</div>
+        <div className="spo-amt">{kes(s.amount)}</div>
       </div>
 
-      <div className={'sl-send ' + (till ? 'till' : 'phone')}>
-        <span className="sl-badge">SEND TO {till ? 'TILL' : 'M-PESA NUMBER'}</span>
-        <div className="sl-meta" style={{ marginTop: 6 }}>{label}</div>
-        <div className="sl-num">{show(s.payout_mode, s.payout_number)}</div>
-        <div className="sl-row">
-          <button className="sl-mini" onClick={() => copy(s.payout_number, 'n')}>{copied === 'n' ? 'Copied ✓' : 'Copy number'}</button>
-          <button className="sl-mini" onClick={() => copy(s.amount, 'a')}>{copied === 'a' ? 'Copied ✓' : 'Copy amount ' + s.amount}</button>
+      <div className={'spo-send ' + (till ? 'till' : 'phone')}>
+        <div className="spo-kind">
+          <span className="spo-badge">{till ? 'TILL' : 'M-PESA'}</span>
+          {till ? 'Buy Goods' : 'Send Money'}
+        </div>
+        <div className="spo-line">
+          <span className="spo-num">{show(s.payout_mode, s.payout_number)}</span>
+          <span className="spo-btns">
+            <button className="spo-mini" title="Copy number" onClick={() => copy(s.payout_number, 'n')}>
+              {copied === 'n' ? 'Copied ✓' : 'Copy no.'}
+            </button>
+            <button className="spo-mini" title="Copy amount" onClick={() => copy(s.amount, 'a')}>
+              {copied === 'a' ? 'Copied ✓' : 'Copy ' + s.amount}
+            </button>
+          </span>
         </div>
       </div>
 
-      <div className="sl-meta">
+      <div className="spo-meta">
         {s.orders} order{s.orders === 1 ? '' : 's'} · sales {kes(s.gross)}
-        {s.fee > 0 ? ' − fee ' + kes(s.fee) : ''} · paid between {when(s.first_at)} and {when(s.last_at)}
+        {s.fee > 0 ? ' − fee ' + kes(s.fee) : ''} · {when(s.first_at)} to {when(s.last_at)}
         <br />
         {last
-          ? 'Last paid: ' + kes(last.amount) + ' on ' + when(last.created_at) + ' (ref ' + last.reference + '). This amount only covers orders after that.'
+          ? 'Last paid ' + kes(last.amount) + ' on ' + when(last.created_at) + ' (ref ' + last.reference + '). This covers only orders after that.'
           : 'Never paid before.'}
       </div>
       {s.undelivered > 0 && (
-        <div className="sl-warn">
+        <div className="spo-warn">
           {s.undelivered} of these orders could not be delivered by the agent's phone. The customer still paid, so the agent is owed the money.
         </div>
       )}
 
-      <div className="sl-row">
-        <button className="sl-mini" onClick={toggleOrders}>{showOrders ? 'Hide orders' : 'Show orders'}</button>
-        {!paying && (
-          <button className="sl-mini" style={{ background: '#12A150', borderColor: '#12A150', color: '#fff' }} onClick={() => setPaying(true)}>
-            I have paid this
-          </button>
-        )}
-      </div>
+      {!paying && (
+        <div className="spo-actions">
+          <button className="spo-mini" onClick={toggleOrders}>{showOrders ? 'Hide orders' : 'Show orders'}</button>
+          <button className="spo-mini spo-paid" onClick={() => setPaying(true)}>I have paid this</button>
+        </div>
+      )}
 
       {showOrders && (
-        <div className="sl-ord">
+        <div className="spo-ord">
           {orders === null && <div>Loading…</div>}
           {orders && !orders.length && <div>No orders.</div>}
           {(orders || []).map((o) => (
@@ -153,20 +170,20 @@ function StoreCard({ s, last, onDone }) {
       )}
 
       {paying && (
-        <div className="sl-pay">
-          <label className="sl-check">
+        <div className="spo-pay">
+          <label className="spo-check">
             <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
             <span>I sent exactly <b>{kes(s.amount)}</b> to {till ? 'TILL' : 'M-PESA'} <b>{show(s.payout_mode, s.payout_number)}</b> ({s.name})</span>
           </label>
           <input type="text" placeholder="M-Pesa reference, e.g. UKS1A2B3C4" value={ref} maxLength={12} onChange={(e) => setRef(e.target.value)} />
-          {err && <p className="sl-err">{err}</p>}
-          <button className="sl-go" disabled={!sure || !refOk || busy} onClick={record}>
+          {err && <p className="spo-err">{err}</p>}
+          <button className="spo-go" disabled={!sure || !refOk || busy} onClick={record}>
             {busy ? 'Recording…' : 'Record payment of ' + kes(s.amount)}
           </button>
-          <button className="sl-mini" style={{ marginTop: 8 }} onClick={() => { setPaying(false); setSure(false); setRef(''); setErr(''); }}>Cancel</button>
+          <button className="spo-mini" style={{ marginTop: 8 }} onClick={() => { setPaying(false); setSure(false); setRef(''); setErr(''); }}>Cancel</button>
         </div>
       )}
-      {!paying && err && <p className="sl-err">{err}</p>}
+      {!paying && err && <p className="spo-err">{err}</p>}
     </div>
   );
 }
@@ -197,20 +214,20 @@ export default function SitelinkAdmin() {
   return (
     <div>
       <style>{CSS}</style>
-      <div className="sl-sum">
+      <div className="spo-sum">
         <div><small>Total owed now</small><b>{kes(total)}</b></div>
         <div><small>Agents to pay</small><b>{stores.length}</b></div>
       </div>
-      <div className="sl-tabs">
-        <button className={'sl-tab' + (tab === 'owed' ? ' on' : '')} onClick={() => setTab('owed')}>To pay</button>
-        <button className={'sl-tab' + (tab === 'paid' ? ' on' : '')} onClick={() => setTab('paid')}>Paid</button>
-        <button className="sl-tab" onClick={load} disabled={loading}>{loading ? 'Loading…' : 'Refresh'}</button>
+      <div className="spo-tabs">
+        <button className={'spo-tab' + (tab === 'owed' ? ' on' : '')} onClick={() => setTab('owed')}>To pay</button>
+        <button className={'spo-tab' + (tab === 'paid' ? ' on' : '')} onClick={() => setTab('paid')}>Paid</button>
+        <button className="spo-tab" onClick={load} disabled={loading}>{loading ? 'Loading…' : 'Refresh'}</button>
       </div>
-      {err && <p className="sl-err">{err}</p>}
+      {err && <p className="spo-err">{err}</p>}
 
       {tab === 'owed' && (
         <>
-          {!loading && !stores.length && !err && <div className="sl-empty">Nothing is owed to any agent right now.</div>}
+          {!loading && !stores.length && !err && <div className="spo-empty">Nothing is owed to any agent right now.</div>}
           {stores.map((s) => (
             <StoreCard
               key={s.id + ':' + s.amount + ':' + s.payout_number}
@@ -224,14 +241,14 @@ export default function SitelinkAdmin() {
 
       {tab === 'paid' && (
         <>
-          {!payouts.length && <div className="sl-empty">No payments recorded yet.</div>}
+          {!payouts.length && <div className="spo-empty">No payments recorded yet.</div>}
           {payouts.map((p) => (
-            <div className="sl-card" key={p.id}>
-              <div className="sl-head">
+            <div className="spo-card" key={p.id}>
+              <div className="spo-top">
                 <div><h3>{p.name || 'Removed store'}</h3><small>@{p.username}</small></div>
-                <div className="sl-amt">{kes(p.amount)}</div>
+                <div className="spo-amt">{kes(p.amount)}</div>
               </div>
-              <div className="sl-meta">
+              <div className="spo-meta" style={{ marginTop: 6 }}>
                 Sent to {p.mode === 'till' ? 'TILL' : 'M-PESA'} {show(p.mode, p.number)} · {p.orders} order{p.orders === 1 ? '' : 's'}
                 <br />Ref {p.reference} · {when(p.created_at)}
               </div>

@@ -10,6 +10,7 @@ const makeCode = () => {
     if (/[A-Z]/.test(c) && /[2-9]/.test(c)) return c // always a mix of letters and numbers
   }
 }
+const cleanCode = (v) => String(v || '').toUpperCase().trim()
 
 export async function initReferralTables(pool) {
   await pool.query(`CREATE TABLE IF NOT EXISTS referral_codes (
@@ -37,12 +38,37 @@ async function ensureCode(pool, uid) {
 
 // Ties a new user to the code they typed at signup (kept in their signup data). Never changes an existing tie.
 async function attach(pool, user) {
-  const code = String((user.user_metadata || {}).ref_code || '').toUpperCase().trim()
+  const code = cleanCode((user.user_metadata || {}).ref_code)
   if (!/^[A-Z0-9]{5}$/.test(code)) return
   const owner = (await pool.query('SELECT user_id FROM referral_codes WHERE code=$1', [code])).rows[0]
   if (!owner || owner.user_id === user.id) return // no self-referral
-  await pool.query('INSERT INTO referrals (referred_id, referrer_id, email) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
-    [user.id, owner.user_id, user.email || ''])
+  await pool.query(
+    'INSERT INTO referrals (referred_id, referrer_id, email, created_at) VALUES ($1,$2,$3,COALESCE($4::timestamptz, now())) ON CONFLICT DO NOTHING',
+    [user.id, owner.user_id, user.email || '', user.created_at || null])
+}
+
+// All Supabase users, kept for one minute so that opening the page often stays cheap
+let userCache = { at: 0, list: [] }
+async function allUsers(sbAdmin) {
+  if (Date.now() - userCache.at < 60 * 1000) return userCache.list
+  const list = []
+  for (let page = 1; page <= 100; page++) {
+    const { data, error } = await sbAdmin.auth.admin.listUsers({ page, perPage: 1000 })
+    if (error) throw error
+    list.push(...data.users)
+    if (data.users.length < 1000) break
+  }
+  userCache = { at: Date.now(), list }
+  return list
+}
+
+// Links everyone who signed up with this code, even if their own app never reported it
+async function syncReferred(pool, sbAdmin, code) {
+  try {
+    for (const u of await allUsers(sbAdmin)) {
+      if (cleanCode((u.user_metadata || {}).ref_code) === code) await attach(pool, u)
+    }
+  } catch (e) { console.error('referral sync', e.message || e) } // the page still loads
 }
 
 const mask = (m) => String(m || '').replace(/^(.{1,2}).*(@.*)$/, '$1***$2') || 'Agent'
@@ -65,7 +91,7 @@ export function mountReferralRoutes({ app, pool, sbAdmin }) {
     rateLimit({ windowMs: 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false }),
     async (req, res) => {
       try {
-        const code = String(req.params.code || '').toUpperCase()
+        const code = cleanCode(req.params.code)
         if (!/^[A-Z0-9]{5}$/.test(code)) return res.json({ ok: false })
         const r = await pool.query('SELECT 1 FROM referral_codes WHERE code=$1', [code])
         res.json({ ok: r.rowCount > 0 })
@@ -77,8 +103,9 @@ export function mountReferralRoutes({ app, pool, sbAdmin }) {
     try {
       await attach(pool, req.user)
       res.json({ ok: true })
-    } catch (e) { res.status(500).json({ error: 'Could not attach.' }) }
+    } catch (e) { console.error('referral attach', e); res.status(500).json({ error: 'Could not attach.' }) }
   })
+
   // The app reports a bought Unlimited Weekly / Monthly token here (airtime or M-Pesa).
   // One reward per purchase: the key below is unique, so reporting twice changes nothing.
   app.post('/referral/report',
@@ -124,6 +151,7 @@ export function mountReferralRoutes({ app, pool, sbAdmin }) {
       const uid = req.user.id
       const code = await ensureCode(pool, uid)
       await attach(pool, req.user)
+      await syncReferred(pool, sbAdmin, code)
       const sum = (await pool.query(
         `SELECT (SELECT COALESCE(SUM(days),0) FROM referral_rewards WHERE referrer_id=$1)::int AS earned,
                 (SELECT COALESCE(SUM(days),0) FROM referral_withdrawals WHERE user_id=$1)::int AS taken`, [uid])).rows[0]

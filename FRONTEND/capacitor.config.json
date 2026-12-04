@@ -3,6 +3,9 @@
   "appName": "AutoBingwa",
   "webDir": "dist",
   "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false
+    },
     "LocalNotifications": {
       "smallIcon": "ic_stat_bolt"
     }
