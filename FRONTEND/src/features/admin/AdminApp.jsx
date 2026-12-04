@@ -12,6 +12,8 @@ import AnalyticsAdmin from './AnalyticsAdmin';
 import UpdatesAdmin from './UpdatesAdmin';
 import MessagesAdmin from './MessagesAdmin';
 import ConnectAdmin from './ConnectAdmin';
+import SitelinkAdmin from './SitelinkAdmin';
+
 const NAV = [
   ['home', 'Home', '⌂'],
   ['messages', 'Messages', '✉'],
@@ -22,7 +24,8 @@ const NAV = [
   ['tokens', 'Tokens', '▤'],
   ['portal', 'Portal subscriptions', '◎'],
   ['contacts', 'Contacts', '♧'],
-    ['connect', 'Connect plans', '₭'],
+  ['connect', 'Connect plans', '₭'],
+  ['sitelink', 'Sitelink payouts', '⇄'],
   ['settings', 'Settings', '⚙'],
   ['updates', 'Updates', '◷'],
 ];
@@ -31,7 +34,8 @@ const TITLES = {
   home: 'Home Dashboard', smart: 'Smart plans', tokens: 'Tokens', portal: 'Portal subscriptions',
   contacts: 'Contacts', settings: 'Settings', updates: 'Updates',
   users: 'Users', analytics: 'Analytics', income: 'Income', messages: 'Messages',
-    connect: 'Connect plans & coupons',
+  connect: 'Connect plans & coupons',
+  sitelink: 'Sitelink payouts',
 };
 
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
@@ -107,7 +111,8 @@ export default function AdminApp({ email, logout }) {
   else if (page === 'portal') body = <PortalAdmin />;
   else if (page === 'contacts') body = <ContactsAdmin />;
   else if (page === 'smart') body = <SmartPlansAdmin />;
-    else if (page === 'connect') body = <ConnectAdmin />;
+  else if (page === 'connect') body = <ConnectAdmin />;
+  else if (page === 'sitelink') body = <SitelinkAdmin />;
   else if (page === 'updates') body = <UpdatesAdmin />;
   else body = <Placeholder title={TITLES[page]} />;
 

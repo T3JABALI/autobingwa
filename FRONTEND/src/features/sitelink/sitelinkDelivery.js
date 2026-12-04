@@ -52,7 +52,7 @@ async function deliver(job) {
   const phone = parsePhone(String(job.phone || ''))
   if (!phone) return report(job, false, 'The customer number was not valid.')
   try {
-    const r = await engine.quickDial({ offerId: job.offerId, phone, id: txId })
+  const r = await engine.quickDial({ offerId: job.offerId, phone, id: txId, name: job.name, source: 'sitelink', label: 'Sitelink' })
     if (r.status === 'Duplicate' || r.status === 'Pending') {
       const done = await waitFinal(txId)
       if (done) await report(job, done.ok, done.text)

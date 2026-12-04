@@ -2,56 +2,57 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
 const CSS = `
-:root{--bg:#F4F3FB;--panel:#FFFFFF;--hover:#EEEAFE;--border:#E4E2F3;--text:#1B1740;--muted:#6B6A86;--primary:#5B3FE0;--primary-d:#4329C0;--on:#FFFFFF;--green:#12A150;--red:#D92D20;--warn:#B45309;--shadow:0 1px 2px rgba(27,23,64,.06),0 8px 20px rgba(27,23,64,.06);color-scheme:light}
+:root{--bg:#F4F3FB;--panel:#FFFFFF;--hover:#EEEAFE;--border:#E4E2F3;--text:#1B1740;--muted:#6B6A86;--primary:#5B3FE0;--primary-d:#4329C0;--on:#FFFFFF;--green:#12A150;--red:#D92D20;--warn:#B45309;--shadow:0 1px 2px rgba(27,23,64,.06),0 6px 16px rgba(27,23,64,.05);color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#121027;--panel:#1C1938;--hover:#2A2552;--border:#342F5E;--text:#F1EFFF;--muted:#A29FC8;--primary:#8C77FF;--primary-d:#A592FF;--on:#120E2E;--green:#4ADE9A;--red:#F58B7B;--warn:#E3B659;--shadow:none;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:15px/1.5 'Plus Jakarta Sans',Inter,system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,a{font:inherit}
+a{color:inherit;text-decoration:none}
 .wrap{max-width:560px;margin:0 auto;padding:0 16px}
 
-/* header */
-.hero{padding:26px 0 34px;border-radius:0 0 28px 28px;background:linear-gradient(160deg,#2B1D8F 0%,#5B3FE0 62%,#7D63F0 100%);color:#fff}
+.hero{padding:22px 0 26px;border-radius:0 0 26px 26px;background:linear-gradient(160deg,#2B1D8F 0%,#5B3FE0 62%,#7D63F0 100%);color:#fff}
 .top{display:flex;align-items:center;gap:14px}
-.mono{flex:0 0 56px;width:56px;height:56px;display:grid;place-items:center;border-radius:17px;background:#fff;color:#5B3FE0;font-size:25px;font-weight:800}
+.logo{flex:0 0 58px;width:58px;height:58px;display:grid;place-items:center;border-radius:18px;background:#fff;color:#5B3FE0;font-size:25px;font-weight:800;overflow:hidden}
+.logo img{width:42px;height:42px;object-fit:contain;display:block}
 .who{flex:1;min-width:0}
-.who h1{margin:0;font-size:21px;line-height:1.2;font-weight:800;letter-spacing:-.3px;overflow-wrap:anywhere}
+.who h1{margin:0;font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-.3px;overflow-wrap:anywhere}
 .tagline{margin:4px 0 0;font-size:13px;opacity:.85}
 .pill{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-size:12px;font-weight:700}
 .pill::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
 .pill.open::before{background:#5EF0A0}
 .pill.closed::before{background:#FFB38A}
 
-.body{padding-bottom:40px}
-.contact{display:flex;align-items:center;gap:12px;width:100%;margin-top:18px;padding:13px 14px;border:1px solid var(--border);border-radius:16px;background:var(--panel);box-shadow:var(--shadow);color:var(--text);text-align:left;cursor:pointer}
+.body{padding-bottom:36px}
+.contact{display:flex;align-items:center;gap:10px;margin-top:16px;padding:12px;border:1px solid var(--border);border-radius:18px;background:var(--panel);box-shadow:var(--shadow)}
 .contact[hidden]{display:none}
-.ci{flex:0 0 40px;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:var(--hover);color:var(--primary)}
-.ct{flex:1;min-width:0;display:flex;flex-direction:column}
-.ct b{font-size:14px}
-.ct small{color:var(--muted);font-size:12px}
-.cgo{color:var(--primary);font-size:12px;font-weight:800}
-.note{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:rgba(227,130,50,.14);color:var(--warn);font-size:13px;font-weight:600;line-height:1.5}
+.ct{flex:1;min-width:0;display:flex;flex-direction:column;padding-left:4px}
+.ct small{color:var(--muted);font-size:12px;font-weight:600}
+.ct b{font-size:16px;font-weight:800;letter-spacing:.2px}
+.cbtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:12px;font-size:13px;font-weight:800}
+.cbtn.call{background:var(--hover);color:var(--primary)}
+.cbtn.wa{background:#1FA855;color:#fff}
+.note{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:rgba(227,130,50,.14);color:var(--warn);font-size:13px;font-weight:600}
 .note[hidden]{display:none}
-h2{margin:26px 0 12px;font-size:17px;font-weight:800;letter-spacing:-.2px}
+h2{margin:22px 0 12px;font-size:16px;font-weight:800}
 
-/* offers */
-.chips{display:flex;gap:8px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none}
+.chips{display:flex;gap:8px;margin-bottom:12px;overflow-x:auto;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:0 0 auto;padding:9px 16px;border:1px solid var(--border);border-radius:999px;background:var(--panel);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer}
+.chip{flex:0 0 auto;padding:8px 15px;border:1px solid var(--border);border-radius:999px;background:var(--panel);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer}
 .chip.on{border-color:var(--primary);background:var(--primary);color:var(--on)}
-.list{display:grid;gap:14px}
-.offer{padding:16px;border-radius:20px;background:var(--panel);box-shadow:var(--shadow);border:1px solid var(--border)}
-.offer-name{margin:0;font-size:17px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
-.cat{display:inline-block;margin-top:8px;padding:3px 11px;border-radius:999px;background:var(--hover);color:var(--primary);font-size:11px;font-weight:700}
-.offer-price{display:flex;align-items:baseline;gap:6px;margin:14px 0 14px}
-.offer-price small{color:var(--muted);font-size:14px;font-weight:700}
-.offer-price strong{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1}
-.buy{display:block;width:100%;min-height:50px;border:0;border-radius:14px;background:var(--primary);color:var(--on);font-size:15px;font-weight:800;cursor:pointer}
+.list{display:grid;gap:10px}
+.offer{padding:14px;border-radius:18px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow)}
+.offer-name{margin:0;font-size:15px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
+.cat{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:999px;background:var(--hover);color:var(--primary);font-size:11px;font-weight:700}
+.offer-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+.offer-price{display:flex;align-items:baseline;gap:5px}
+.offer-price small{color:var(--muted);font-size:13px;font-weight:700}
+.offer-price strong{font-size:26px;font-weight:800;letter-spacing:-.8px;line-height:1}
+.buy{flex:0 0 auto;min-width:112px;min-height:42px;padding:0 20px;border:0;border-radius:12px;background:var(--primary);color:var(--on);font-size:14px;font-weight:800;cursor:pointer}
 .buy:active:not(:disabled){background:var(--primary-d)}
 .buy:disabled{opacity:.4;cursor:not-allowed}
-.empty{padding:30px 16px;border:1px dashed var(--border);border-radius:16px;color:var(--muted);text-align:center}
-.foot{margin:30px 0 0;color:var(--muted);font-size:12px;text-align:center}
+.empty{padding:28px 16px;border:1px dashed var(--border);border-radius:16px;color:var(--muted);text-align:center}
+.foot{margin:26px 0 0;color:var(--muted);font-size:12px;text-align:center}
 
-/* sheets */
 .scrim{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(20,14,60,.58)}
 .scrim[hidden]{display:none}
 .sheet{width:min(100%,520px);max-height:92vh;overflow-y:auto;padding:22px 18px 26px;border-radius:24px 24px 0 0;background:var(--panel);animation:up .22s ease-out}
@@ -68,12 +69,10 @@ input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--
 button:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .err{min-height:18px;margin:0 0 8px;color:var(--red);font-size:13px;font-weight:600}
 .row{display:grid;grid-template-columns:1fr 1.7fr;gap:10px}
-.go,.ghost{display:flex;align-items:center;justify-content:center;min-height:50px;padding:0 16px;border-radius:14px;font-size:15px;font-weight:800;text-decoration:none;cursor:pointer}
+.go,.ghost{display:flex;align-items:center;justify-content:center;min-height:50px;padding:0 16px;border-radius:14px;font-size:15px;font-weight:800;cursor:pointer}
 .go{border:0;background:var(--primary);color:var(--on)}
 .go:disabled{opacity:.5;cursor:not-allowed}
-.ghost{border:1.5px solid var(--border);background:transparent;color:var(--text);margin-top:10px}
-.row .ghost{margin-top:0}
-.link{display:block;margin:14px auto 0;border:0;background:transparent;color:var(--muted);cursor:pointer}
+.ghost{border:1.5px solid var(--border);background:transparent;color:var(--text)}
 .state{text-align:center;padding:10px 0 4px}
 .state h3{margin-top:16px}
 .state .sub{margin:6px auto 18px;max-width:340px}
@@ -99,7 +98,6 @@ const SCRIPT = String.raw`
   function okPhone(p) { return /^(?:254|0)?[71]\d{8}$/.test(String(p || '').replace(/[\s+\-]/g, '')); }
   var cat = 'All', cur = null, mode = 'me', run = 0;
 
-  $('mono').textContent = (D.name.charAt(0) || '?').toUpperCase();
   $('nm').textContent = D.name;
   if (D.tagline) $('tg').textContent = D.tagline; else $('tg').hidden = true;
 
@@ -130,29 +128,21 @@ const SCRIPT = String.raw`
       var card = h('article', 'offer');
       card.appendChild(h('h3', 'offer-name', o.name));
       card.appendChild(h('span', 'cat', o.category));
-      var price = h('div', 'offer-price'); price.appendChild(h('small', null, 'KES')); price.appendChild(h('strong', null, kes(o.price)));
-      card.appendChild(price);
+      var row = h('div', 'offer-row'), price = h('div', 'offer-price');
+      price.appendChild(h('small', null, 'KES')); price.appendChild(h('strong', null, kes(o.price)));
       var b = h('button', 'buy', 'Buy now'); b.type = 'button'; b.disabled = D.status !== 'open';
       b.onclick = function () { openBuy(o); };
-      card.appendChild(b);
+      row.appendChild(price); row.appendChild(b); card.appendChild(row);
       list.appendChild(card);
     });
   }
 
   if (D.phone) {
     $('contact').hidden = false;
-    $('cname').textContent = 'Contact ' + D.contactName;
     $('cnum').textContent = show(D.phone);
-    $('contact').onclick = function () {
-      $('ch').textContent = 'Contact ' + D.contactName;
-      $('cn').textContent = show(D.phone);
-      $('ccall').href = 'tel:+' + D.phone;
-      $('cwa').href = 'https://wa.me/' + D.phone + '?text=' + encodeURIComponent('Hello, I am buying from ' + D.name);
-      $('csheet').hidden = false;
-    };
+    $('ccall').href = 'tel:+' + D.phone;
+    $('cwa').href = 'https://wa.me/' + D.phone + '?text=' + encodeURIComponent('Hello, I am buying from ' + D.name);
   }
-  $('cclose').onclick = function () { $('csheet').hidden = true; };
-  $('csheet').onclick = function (e) { if (e.target === this) this.hidden = true; };
 
   function setMode(m) {
     mode = m;
@@ -174,7 +164,7 @@ const SCRIPT = String.raw`
     $('bform').hidden = false; $('bstate').hidden = true;
     $('be').textContent = ''; $('bg').disabled = false;
     $('bg').textContent = 'Pay KES ' + kes(o.price);
-    try { $('fn').value = localStorage.getItem('sl-n') || ''; $('fp').value = localStorage.getItem('sl-p') || ''; } catch (e) {}
+    try { $('fp').value = localStorage.getItem('sl-p') || ''; } catch (e) {}
     $('fr').value = '';
     setMode('me');
     $('bsheet').hidden = false;
@@ -201,15 +191,14 @@ const SCRIPT = String.raw`
     }).catch(function () { if (n < 80) setTimeout(function () { poll(id, my, n + 1); }, 4000); });
   }
   $('bg').onclick = function () {
-    var name = $('fn').value.trim(), payer = $('fp').value, rec = $('fr').value, other = mode === 'other';
-    if (name.length < 2) return fail('Enter your name.');
+    var payer = $('fp').value, rec = $('fr').value, other = mode === 'other';
     if (!okPhone(payer)) return fail('Enter a valid M-Pesa number, for example 0712 345 678.');
     if (other && !okPhone(rec)) return fail('Enter a valid number to receive the offer.');
     fail(''); $('bg').disabled = true;
-    try { localStorage.setItem('sl-n', name); localStorage.setItem('sl-p', payer); } catch (e) {}
+    try { localStorage.setItem('sl-p', payer); } catch (e) {}
     var my = ++run;
     fetch('/s/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: D.username, offerId: cur.id, name: name, payerPhone: payer, forOther: other, recipientPhone: rec }) })
+      body: JSON.stringify({ username: D.username, offerId: cur.id, payerPhone: payer, forOther: other, recipientPhone: rec }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         if (!x.ok) { $('bg').disabled = false; return fail(x.j.error || 'Could not start the payment.'); }
@@ -228,20 +217,25 @@ const SCRIPT = String.raw`
 })();
 `
 
-const ICON_PHONE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 3.5h3l1.4 4-2 1.3a11 11 0 0 0 5.2 5.2l1.3-2 4 1.4v3a2 2 0 0 1-2.2 2A15.5 15.5 0 0 1 4.6 5.7 2 2 0 0 1 6.6 3.5z"/></svg>'
+const ICON_PHONE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 3.5h3l1.4 4-2 1.3a11 11 0 0 0 5.2 5.2l1.3-2 4 1.4v3a2 2 0 0 1-2.2 2A15.5 15.5 0 0 1 4.6 5.7 2 2 0 0 1 6.6 3.5z"/></svg>'
+const ICON_CHAT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.2-4A8 8 0 1 1 8.4 19z"/></svg>'
 
 export function storePage(d) {
   const json = JSON.stringify(d).replace(/</g, '\\u003c')
   const title = esc(d.name)
+  const initial = esc((String(d.name || '?').trim().charAt(0) || '?').toUpperCase())
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="format-detection" content="telephone=no">
 <title>${title}</title>
 <meta name="description" content="Buy data bundles from ${title}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="Buy data bundles from ${title}">
+<meta property="og:image" content="/s/logo.png">
 <meta name="theme-color" content="#2B1D8F">
+<link rel="icon" href="/s/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -249,18 +243,18 @@ export function storePage(d) {
 </head><body>
 <header class="hero"><div class="wrap">
   <div class="top">
-    <div class="mono" id="mono"></div>
+    <div class="logo"><img src="/s/logo.png" alt="${initial}" width="42" height="42" onerror="this.replaceWith(this.alt)"></div>
     <div class="who"><h1 id="nm"></h1><p class="tagline" id="tg"></p></div>
     <span class="pill" id="pill"></span>
   </div>
 </div></header>
 
 <main class="wrap body">
-  <button type="button" class="contact" id="contact" hidden>
-    <span class="ci">${ICON_PHONE}</span>
-    <span class="ct"><b id="cname"></b><small id="cnum"></small></span>
-    <span class="cgo">Call or chat</span>
-  </button>
+  <section class="contact" id="contact" hidden>
+    <div class="ct"><small>Need help? Contact the seller</small><b id="cnum"></b></div>
+    <a class="cbtn call" id="ccall" href="#">${ICON_PHONE}Call</a>
+    <a class="cbtn wa" id="cwa" href="#" target="_blank" rel="noopener">${ICON_CHAT}Chat</a>
+  </section>
   <p class="note" id="note" hidden></p>
   <h2>Choose an offer</h2>
   <div class="chips" id="chips"></div>
@@ -268,18 +262,10 @@ export function storePage(d) {
   <p class="foot">Pay with M-Pesa. Your offer is sent right after payment.</p>
 </main>
 
-<div class="scrim" id="csheet" hidden><div class="sheet">
-  <h3 id="ch"></h3><p class="sub" id="cn"></p>
-  <a class="go" id="ccall" href="#">Call</a>
-  <a class="ghost" id="cwa" href="#" target="_blank" rel="noopener">Chat on WhatsApp</a>
-  <button class="link" type="button" id="cclose">Close</button>
-</div></div>
-
 <div class="scrim" id="bsheet" hidden><div class="sheet" role="dialog" aria-label="Buy offer">
   <div id="bform">
     <h3 id="bt"></h3><p id="bp"></p>
     <div class="seg"><button type="button" id="sm" aria-pressed="true">My number</button><button type="button" id="so" aria-pressed="false">Another number</button></div>
-    <label>Your name<input id="fn" autocomplete="name" maxlength="40" placeholder="e.g. Mary Wanjiku"></label>
     <label>Your M-Pesa number<input id="fp" inputmode="tel" autocomplete="tel" placeholder="0712 345 678"></label>
     <label id="lr" hidden>Number to receive the offer<input id="fr" inputmode="tel" placeholder="0712 345 678"></label>
     <p class="err" id="be"></p>

@@ -1,6 +1,9 @@
 import crypto from 'crypto'
 import rateLimit from 'express-rate-limit'
 import { storePage, notFoundPage } from './sitelinkPage.js'
+import path from 'path'
+import { fileURLToPath } from 'url'
+const HERE = path.dirname(fileURLToPath(import.meta.url))
 
 const DOMAIN = process.env.SITELINK_DOMAIN || 'autobingwaapp.co.ke'
 const FEE_PCT = Math.min(50, Math.max(0, Number(process.env.SITELINK_FEE_PERCENT) || 0))
@@ -342,7 +345,12 @@ export function mountSitelinkRoutes(ctx) {
   const publicData = (s, offers) => ({
     username: s.username, name: s.name, tagline: s.tagline, phone: s.phone,
     contactName: firstWord(s.name), ...openState(s), offers })
-
+app.get('/s/logo.png', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400')
+  res.sendFile(path.join(HERE, 'assets', 'sitelink-logo.png'), (err) => {
+    if (err && !res.headersSent) res.status(404).end()
+  })
+})
   app.get('/s/api/store/:username', pubLimit, async (req, res) => {
     try {
       const st = await loadStore(String(req.params.username || '').toLowerCase())
@@ -359,8 +367,7 @@ export function mountSitelinkRoutes(ctx) {
       // The price and the USSD code come from the database, never from the customer
       const o = (await pool.query('SELECT * FROM sitelink_offers WHERE sitelink_id=$1 AND offer_id=$2', [st.s.id, str(b.offerId, 64)])).rows[0]
       if (!o) return res.status(404).json({ error: 'That offer is no longer in this store.' })
-      const name = str(b.name, 40).trim()
-      if (name.length < 2) return res.status(400).json({ error: 'Enter your name.' })
+const name = 'M-Pesa customer' // the page no longer asks for a name
       const payer = normalizePhone(b.payerPhone)
       if (!payer) return res.status(400).json({ error: 'Enter a valid M-Pesa number, for example 0712 345 678.' })
       const recipient = b.forOther ? normalizePhone(b.recipientPhone) : payer
@@ -433,31 +440,72 @@ export function mountSitelinkRoutes(ctx) {
 
   /* ---------- admin: money owed to agents ---------- */
 
-  // Everything the customer paid to the till is owed to the agent, delivered or not
+  // Everything the customer paid to the till is owed to the agent, delivered or not.
+  // Only orders not yet covered by a payout are counted.
   app.get('/admin/sitelink/owed', requireAdmin, async (req, res) => {
     try {
       const r = await pool.query(
-        `SELECT s.id, s.username, s.name, s.payout_mode, s.payout_number, count(o.id)::int AS orders,
-                COALESCE(sum(o.price - o.fee),0)::int AS amount
+        `SELECT s.id, s.username, s.name, s.payout_mode, s.payout_number,
+                count(o.id)::int AS orders,
+                COALESCE(sum(o.price),0)::int AS gross,
+                COALESCE(sum(o.fee),0)::int AS fee,
+                COALESCE(sum(o.price - o.fee),0)::int AS amount,
+                (count(*) FILTER (WHERE o.status='failed'))::int AS undelivered,
+                min(o.paid_at) AS first_at, max(o.paid_at) AS last_at
          FROM sitelinks s JOIN sitelink_orders o ON o.sitelink_id=s.id AND o.status IN ${PAID_STATES} AND o.payout_id IS NULL
          GROUP BY s.id ORDER BY amount DESC`)
       res.json({ stores: r.rows })
     } catch (e) { console.error('sitelink owed', e); res.status(500).json(FAIL) }
   })
 
-  // Pay the agent by hand first, then record it here with the M-Pesa reference
+  // The orders behind one agent's owed amount
+  app.get('/admin/sitelink/owed/:id/orders', requireAdmin, async (req, res) => {
+    try {
+      const r = await pool.query(
+        `SELECT id, offer_name, price, fee, status, receipt, recipient_phone, paid_at
+         FROM sitelink_orders WHERE sitelink_id=$1 AND status IN ${PAID_STATES} AND payout_id IS NULL
+         ORDER BY paid_at DESC LIMIT 300`, [str(req.params.id, 64)])
+      res.json({ orders: r.rows.map((o) => ({
+        id: o.id, offer: o.offer_name, price: o.price, fee: o.fee, status: o.status,
+        receipt: o.receipt || '', to: local(o.recipient_phone), paidAt: o.paid_at })) })
+    } catch (e) { console.error('sitelink owed orders', e); res.status(500).json(FAIL) }
+  })
+
+  // Payments already recorded, newest first
+  app.get('/admin/sitelink/payouts', requireAdmin, async (req, res) => {
+    try {
+      const r = await pool.query(
+        `SELECT p.id, p.amount, p.orders, p.mode, p.number, p.reference, p.created_at, s.name, s.username
+         FROM sitelink_payouts p LEFT JOIN sitelinks s ON s.id=p.sitelink_id
+         ORDER BY p.created_at DESC LIMIT 100`)
+      res.json({ payouts: r.rows })
+    } catch (e) { console.error('sitelink payouts', e); res.status(500).json(FAIL) }
+  })
+
+  // Pay the agent by hand first, then record it here with the M-Pesa reference.
+  // The page sends the amount and number it showed. If either changed since, nothing is recorded.
   app.post('/admin/sitelink/settle', requireAdmin, async (req, res) => {
     const c = await pool.connect()
     try {
-      const sid = str(req.body && req.body.sitelinkId, 64)
-      const reference = str(req.body && req.body.reference, 60).trim()
-      if (!reference) return res.status(400).json({ error: 'Enter the M-Pesa reference of the payment you made.' })
+      const b = req.body || {}
+      const sid = str(b.sitelinkId, 64)
+      const reference = str(b.reference, 20).trim().toUpperCase()
+      const expAmount = Math.round(Number(b.amount))
+      const expNumber = String(b.number || '').replace(/\s+/g, '')
+      if (!/^[A-Z0-9]{8,12}$/.test(reference))
+        return res.status(400).json({ error: 'Enter the M-Pesa reference of the payment you made, for example UKS1A2B3C4.' })
       await c.query('BEGIN')
+      const dup = await c.query('SELECT 1 FROM sitelink_payouts WHERE reference=$1', [reference])
+      if (dup.rowCount) { await c.query('ROLLBACK'); return res.status(409).json({ error: 'That M-Pesa reference was already recorded for a payout.' }) }
       const s = (await c.query('SELECT * FROM sitelinks WHERE id=$1', [sid])).rows[0]
       if (!s) { await c.query('ROLLBACK'); return res.status(404).json({ error: 'Store not found.' }) }
       const rows = (await c.query(`SELECT id, price, fee FROM sitelink_orders WHERE sitelink_id=$1 AND status IN ${PAID_STATES} AND payout_id IS NULL FOR UPDATE`, [sid])).rows
       if (!rows.length) { await c.query('ROLLBACK'); return res.status(404).json({ error: 'Nothing is owed to this store.' }) }
       const amount = rows.reduce((t, r) => t + r.price - r.fee, 0)
+      if (amount !== expAmount || String(s.payout_number).replace(/\s+/g, '') !== expNumber) {
+        await c.query('ROLLBACK')
+        return res.status(409).json({ error: 'The amount or the payout details changed since you opened this page. Refresh and check again before paying.' })
+      }
       const pid = crypto.randomUUID()
       await c.query('INSERT INTO sitelink_payouts (id, sitelink_id, amount, orders, mode, number, reference) VALUES ($1,$2,$3,$4,$5,$6,$7)',
         [pid, sid, amount, rows.length, s.payout_mode, s.payout_number, reference])
@@ -470,7 +518,6 @@ export function mountSitelinkRoutes(ctx) {
       res.status(500).json(FAIL)
     } finally { c.release() }
   })
-
   /* ---------- the public page: autobingwaapp.co.ke/<username> ---------- */
   // Keep this last. It catches any single-word path that no other route used.
   app.get('/:username', async (req, res) => {

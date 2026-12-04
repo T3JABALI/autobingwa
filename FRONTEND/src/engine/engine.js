@@ -816,7 +816,7 @@ export function createEngine({
   // ---------- Quick Dial ----------
   // Same path as a customer payment. Resolves with { ok, status, text } when the result is known.
   // id (optional): the portal's transaction id, so the portal and the app show ONE transaction.
-  function quickDial({ offerId, phone, id }) {
+  function quickDial({ offerId, phone, id, name, source, label }) {
     const offer = getOffers().find((o) => sameId(o.id, offerId))
     if (!offer) return Promise.resolve({ ok: false, status: 'Failed', text: 'That offer no longer exists.' })
     if (!phone) return Promise.resolve({ ok: false, status: 'Failed', text: 'Enter a valid phone number.' })
@@ -827,8 +827,13 @@ if (id && (store.list().some((t) => sameId(t.id, id)) || wasDeleted(id))) {
       return Promise.resolve({ ok: false, status: 'Duplicate', text: 'This transaction was already received.' })
     }
 
-    const extra = { tag: 'QD', status: 'Pending', source: 'quickdial', responses: [] }
-    if (id) extra.id = String(id) // only when given, so a missing id never wipes the generated one
+const extra = { tag: 'QD', status: 'Pending', source: source || 'quickdial', responses: [] }
+if (id) extra.id = String(id) // only when given, so a missing id never wipes the generated one
+// Sitelink orders are saved as "M-Pesa customer" until the real payer name is connected.
+// Never store that placeholder as a name: it would end up in Clients and Contacts.
+const realName = String(name || '').trim()
+if (realName && !/^m-pesa customer$/i.test(realName)) extra.name = realName
+if (label) extra.label = String(label)
     const tx = store.add(directTx(offer, phone, extra))
     manual.add(tx.id)
 

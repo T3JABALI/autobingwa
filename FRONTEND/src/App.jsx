@@ -27,7 +27,7 @@ import PhoneSetupPage from './features/setup/PhoneSetupPage.jsx'
 import SupportPage from './features/support/SupportPage.jsx'
 import DialogHost from './features/ui/DialogHost.jsx'
 
-import Sitelink, { SitelinkIcon } from './features/sitelink/sitelink.jsx'
+import { startSitelinkDelivery } from './features/sitelink/sitelinkDelivery.js'
 
 import BottomNav from './features/home/BottomNav.jsx'
 import { AnalyticsScreen } from './features/home/AnalyticsPage.jsx'
@@ -1718,10 +1718,11 @@ useEffect(() => {
   
   // Ties this agent to the referral code they signed up with. Runs when the app opens
   // and again when the internet comes back. Silent: a failure here is never shown.
+  // Sitelink: pick up paid store orders and dial them, on any page
   useEffect(() => {
-    attachReferral()
-    window.addEventListener('online', attachReferral)
-    return () => window.removeEventListener('online', attachReferral)
+    const stop = startSitelinkDelivery()
+    return () => { if (typeof stop === 'function') stop() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
  
   // Connect follows automation: online while it runs, offline the moment it stops
