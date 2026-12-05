@@ -12,7 +12,8 @@ try {
 
 const CSS = `
 :root{--bg:#F4F3FB;--panel:#FFFFFF;--hover:#EEEAFE;--border:#E4E2F3;--text:#1B1740;--muted:#6B6A86;--primary:#5B3FE0;--primary-d:#4329C0;--on:#FFFFFF;--green:#12A150;--red:#D92D20;--warn:#B45309;--shadow:0 1px 2px rgba(27,23,64,.06),0 6px 16px rgba(27,23,64,.05);color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#121027;--panel:#1C1938;--hover:#2A2552;--border:#342F5E;--text:#F1EFFF;--muted:#A29FC8;--primary:#8C77FF;--primary-d:#A592FF;--on:#120E2E;--green:#4ADE9A;--red:#F58B7B;--warn:#E3B659;--shadow:none;color-scheme:dark}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121027;--panel:#1C1938;--hover:#2A2552;--border:#342F5E;--text:#F1EFFF;--muted:#A29FC8;--primary:#8C77FF;--primary-d:#A592FF;--on:#120E2E;--green:#4ADE9A;--red:#F58B7B;--warn:#E3B659;--shadow:none;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121027;--panel:#1C1938;--hover:#2A2552;--border:#342F5E;--text:#F1EFFF;--muted:#A29FC8;--primary:#8C77FF;--primary-d:#A592FF;--on:#120E2E;--green:#4ADE9A;--red:#F58B7B;--warn:#E3B659;--shadow:none;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:15px/1.5 'Plus Jakarta Sans',Inter,system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,a{font:inherit}
@@ -21,8 +22,8 @@ a{color:inherit;text-decoration:none}
 
 .hero{padding:22px 0 26px;border-radius:0 0 26px 26px;background:linear-gradient(160deg,#2B1D8F 0%,#5B3FE0 62%,#7D63F0 100%);color:#fff}
 .top{display:flex;align-items:center;gap:14px}
-.logo{flex:0 0 64px;width:64px;height:64px;display:grid;place-items:center;border-radius:18px;background:#fff;color:#5B3FE0;font-size:26px;font-weight:800;overflow:hidden}
-.logo img{width:100%;height:100%;padding:6px;object-fit:contain;display:block}
+.logo{flex:0 0 64px;width:64px;height:64px;display:grid;place-items:center;border-radius:18px;background:#0B0B0B;color:#fff;font-size:26px;font-weight:800;overflow:hidden}
+.logo img{width:100%;height:100%;padding:0;object-fit:cover;display:block}
 .who{flex:1;min-width:0}
 .who h1{display:block;margin:0;font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tagline{margin:3px 0 0;font-size:13px;opacity:.85}
@@ -30,7 +31,8 @@ a{color:inherit;text-decoration:none}
 .pill::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
 .pill.open::before{background:#5EF0A0}
 .pill.closed::before{background:#FFB38A}
-
+.mode{flex:0 0 auto;align-self:flex-start;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:12px;background:rgba(255,255,255,.18);color:#fff;font-size:18px;line-height:1;cursor:pointer}
+.mode:active{background:rgba(255,255,255,.3)}
 .body{padding-bottom:36px}
 .contact{display:flex;align-items:center;gap:10px;margin-top:16px;padding:12px;border:1px solid var(--border);border-radius:18px;background:var(--panel);box-shadow:var(--shadow)}
 .contact[hidden]{display:none}
@@ -93,20 +95,20 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-of
 .go[hidden],.help[hidden]{display:none}
 .help{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 .help .cbtn{justify-content:center}
-.hx{margin-top:34px;padding:24px 16px 20px;border-radius:24px;background:linear-gradient(160deg,#1B1259 0%,#3A28A8 100%);color:#fff;text-align:center}
-.hx-by{margin:0;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;opacity:.7}
-.hx-name{margin:6px 0 4px;font-size:21px;font-weight:800;letter-spacing:1.5px}
-.hx-line{margin:0 auto;max-width:320px;font-size:13px;opacity:.85}
-.hx-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}
-.hx-item{padding:14px 8px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(255,255,255,.08);font-size:12px;font-weight:700;line-height:1.35}
-.hx-item span{display:block;margin-bottom:6px;font-size:22px}
-.hx-ask{margin:0 0 10px;font-size:14px;font-weight:800}
-.hx-btns{display:grid;gap:10px}
-.hx-btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:8px 14px;border-radius:14px;font-size:14px;font-weight:800}
+.hx{margin-top:26px;padding:16px 14px 14px;border-radius:20px;background:linear-gradient(160deg,#1B1259 0%,#3A28A8 100%);color:#fff;text-align:center}
+.hx-by{margin:0;font-size:10px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;opacity:.7}
+.hx-name{margin:4px 0 3px;font-size:17px;font-weight:800;letter-spacing:1.2px}
+.hx-line{margin:0 auto;max-width:300px;font-size:12px;opacity:.85}
+.hx-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}
+.hx-item{padding:9px 6px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(255,255,255,.08);font-size:11px;font-weight:700;line-height:1.3}
+.hx-item span{display:block;margin-bottom:3px;font-size:17px}
+.hx-ask{margin:0 0 8px;font-size:13px;font-weight:800}
+.hx-btns{display:grid;gap:8px}
+.hx-btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:6px 12px;border-radius:12px;font-size:13px;font-weight:800}
 .hx-btn.wa{background:#1FA855;color:#fff}
 .hx-btn.mail{background:#fff;color:#2B1D8F}
-.hx-wa{width:22px;height:22px;background:#fff;-webkit-mask:url(https://cdn.jsdelivr.net/npm/simple-icons@13/icons/whatsapp.svg) center/contain no-repeat;mask:url(https://cdn.jsdelivr.net/npm/simple-icons@13/icons/whatsapp.svg) center/contain no-repeat}
-.hx-copy{margin:16px 0 0;font-size:11px;opacity:.65;overflow-wrap:anywhere}
+.hx-wa{width:18px;height:18px;background:#fff;-webkit-mask:url(https://cdn.jsdelivr.net/npm/simple-icons@13/icons/whatsapp.svg) center/contain no-repeat;mask:url(https://cdn.jsdelivr.net/npm/simple-icons@13/icons/whatsapp.svg) center/contain no-repeat}
+.hx-copy{margin:10px 0 0;font-size:10px;opacity:.65;overflow-wrap:anywhere}
 .nf{max-width:420px;margin:30vh auto 0;padding:0 20px;text-align:center}
 .nf h1{font-size:22px}
 @keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
@@ -251,7 +253,22 @@ const SCRIPT = String.raw`
       })
       .catch(function () { $('bg').disabled = false; fail('No connection. Check your internet and try again.'); });
   };
-
+  function isDark() {
+    var t = document.documentElement.dataset.theme;
+    return t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  function paintMode() {
+    var d = isDark();
+    $('mode').textContent = d ? '\u2600\uFE0F' : '\uD83C\uDF19';
+    $('mode').setAttribute('aria-label', d ? 'Switch to light mode' : 'Switch to dark mode');
+  }
+  $('mode').onclick = function () {
+    var n = isDark() ? 'light' : 'dark';
+    document.documentElement.dataset.theme = n;
+    try { localStorage.setItem('sl-theme', n); } catch (e) {}
+    paintMode();
+  };
+  paintMode();
   paintStatus(); paintChips(); paintList();
   setInterval(function () {
     fetch('/s/api/store/' + D.username).then(function (r) { return r.json(); }).then(function (j) {
@@ -286,6 +303,7 @@ export function storePage(d) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('sl-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>${CSS}</style>
 </head><body>
 <header class="hero"><div class="wrap">
@@ -296,6 +314,7 @@ export function storePage(d) {
       <span class="pill" id="pill"></span>
       <p class="tagline" id="tg"></p>
     </div>
+    <button class="mode" id="mode" type="button"></button>
   </div>
 </div></header>
 
