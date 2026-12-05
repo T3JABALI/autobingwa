@@ -97,7 +97,7 @@ async function post(path, body, headers = {}) {
 // Tells the portal how a command went
 async function report(c, auth, ok, msg, data) {
   try {
-    const body = { id: c.id, ok: Boolean(ok), msg: String(msg || '').slice(0, 600) }
+    const body = { id: c.id, ok: Boolean(ok), msg: String(msg || '').slice(0, 4000) }
     if (data !== undefined) body.data = data
     await post('/device/command-result', body, auth)
   } catch (e) {

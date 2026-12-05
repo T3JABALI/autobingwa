@@ -396,7 +396,7 @@ function cleanSnapshot(s = {}) {
     id: str(t.id, 64), name: str(t.name, 80), phone: str(t.phone, 20), amt: num(t.amt), offer: str(t.offer, 80),
     st: ['Completed', 'Failed', 'Pending', 'Processing', 'Scheduled', 'Unmatched', 'Paused', 'Skipped'].includes(t.st) ? t.st : 'Pending',
     ts: Number.isFinite(Date.parse(t.ts)) ? new Date(t.ts).toISOString() : new Date().toISOString(),
-    msg: str(t.msg, 600), ussd: str(t.ussd, 200), resp: str(t.resp, 600),
+    msg: str(t.msg, 600), ussd: str(t.ussd, 200), resp: str(t.resp, 4000),
   }))
   return {
     ok: num(s.ok), failed: num(s.failed), tokens: num(s.tokens),
@@ -538,7 +538,7 @@ app.post('/device/ping',
 // The phone reports how a command went (quickdial, buy_tokens, credit_tokens, offer and signature commands)
 app.post('/device/command-result', deviceAuth, async (req, res) => {
   try {
-    const b = req.body || {}, id = num(b.id), msg = str(b.msg, 600)
+    const b = req.body || {}, id = num(b.id), msg = str(b.msg, 4000)
     let ok = !!b.ok
     const { data: c } = await sbAdmin.from('device_commands').select('*').eq('id', id).eq('device_id', req.dev.id).maybeSingle()
     if (!c) return res.status(404).json({ error: 'Unknown command.' })
