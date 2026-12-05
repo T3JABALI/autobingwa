@@ -31,7 +31,10 @@ a{color:inherit;text-decoration:none}
 .pill::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
 .pill.open::before{background:#5EF0A0}
 .pill.closed::before{background:#FFB38A}
-.mode{flex:0 0 auto;align-self:flex-start;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:12px;background:rgba(255,255,255,.18);color:#fff;font-size:18px;line-height:1;cursor:pointer}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.meta .pill{margin-top:0}
+.mode{flex:0 0 auto;width:30px;height:30px;display:grid;place-items:center;padding:0;border:0;border-radius:10px;background:rgba(255,255,255,.18);color:#fff;cursor:pointer}
+.mode svg{width:16px;height:16px}
 .mode:active{background:rgba(255,255,255,.3)}
 .body{padding-bottom:36px}
 .contact{display:flex;align-items:center;gap:10px;margin-top:16px;padding:12px;border:1px solid var(--border);border-radius:18px;background:var(--panel);box-shadow:var(--shadow)}
@@ -51,8 +54,12 @@ h2{margin:22px 0 12px;font-size:16px;font-weight:800}
 .chip{flex:0 0 auto;padding:8px 15px;border:1px solid var(--border);border-radius:999px;background:var(--panel);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer}
 .chip.on{border-color:var(--primary);background:var(--primary);color:var(--on)}
 .list{display:grid;gap:10px}
-.offer{padding:14px;border-radius:18px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow)}
-.offer-name{margin:0;font-size:15px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
+.offer{position:relative;padding:14px;border-radius:18px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow)}
+.offer-name{margin:0;padding-right:46px;font-size:15px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
+.olg{display:none;position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:10px;background-color:#0B0B0B;background-position:center;background-size:cover;background-repeat:no-repeat}
+.sheet{position:relative}
+.sheet .olg{top:18px;right:18px;width:40px;height:40px}
+#bt{padding-right:52px}
 .cat{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:999px;background:var(--hover);color:var(--primary);font-size:11px;font-weight:700}
 .offer-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
 .offer-price{display:flex;align-items:baseline;gap:5px}
@@ -162,6 +169,7 @@ const SCRIPT = String.raw`
     if (!items.length) { list.appendChild(h('p', 'empty', 'No offers in this store yet.')); return; }
     items.forEach(function (o) {
       var card = h('article', 'offer');
+            card.appendChild(h('span', 'olg'));
       card.appendChild(h('h3', 'offer-name', o.name));
       card.appendChild(h('span', 'cat', o.category));
       var row = h('div', 'offer-row'), price = h('div', 'offer-price');
@@ -200,7 +208,7 @@ const SCRIPT = String.raw`
     $('bform').hidden = false; $('bstate').hidden = true;
     $('be').textContent = ''; $('bg').disabled = false;
     $('bg').textContent = 'Pay KES ' + kes(o.price);
-    try { $('fp').value = localStorage.getItem('sl-p') || ''; } catch (e) {}
+     $('fp').value = '';
     $('fr').value = '';
     setMode('me');
     $('bsheet').hidden = false;
@@ -241,7 +249,7 @@ const SCRIPT = String.raw`
     if (!okPhone(payer)) return fail('Enter a valid M-Pesa number, for example 0712 345 678.');
     if (other && !okPhone(rec)) return fail('Enter a valid number to receive the offer.');
     fail(''); $('bg').disabled = true;
-    try { localStorage.setItem('sl-p', payer); } catch (e) {}
+    
     var my = ++run;
     fetch('/s/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: D.username, offerId: cur.id, payerPhone: payer, forOther: other, recipientPhone: rec }) })
@@ -257,9 +265,11 @@ const SCRIPT = String.raw`
     var t = document.documentElement.dataset.theme;
     return t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
   }
+  var SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  var MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
   function paintMode() {
     var d = isDark();
-    $('mode').textContent = d ? '\u2600\uFE0F' : '\uD83C\uDF19';
+    $('mode').innerHTML = d ? SUN : MOON;
     $('mode').setAttribute('aria-label', d ? 'Switch to light mode' : 'Switch to dark mode');
   }
   $('mode').onclick = function () {
@@ -305,16 +315,16 @@ export function storePage(d) {
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <script>try{var t=localStorage.getItem('sl-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>${CSS}</style>
+${LOGO ? `<style>.olg{display:block;background-image:url("${LOGO}")}</style>` : ''}
 </head><body>
 <header class="hero"><div class="wrap">
   <div class="top">
     <div class="logo">${logoHtml}</div>
     <div class="who">
       <h1 id="nm"></h1>
-      <span class="pill" id="pill"></span>
+      <div class="meta"><span class="pill" id="pill"></span><button class="mode" id="mode" type="button"></button></div>
       <p class="tagline" id="tg"></p>
     </div>
-    <button class="mode" id="mode" type="button"></button>
   </div>
 </div></header>
 
@@ -349,10 +359,11 @@ export function storePage(d) {
 </main>
 
 <div class="scrim" id="bsheet" hidden><div class="sheet" role="dialog" aria-label="Buy offer">
-  <div id="bform">
+   <span class="olg" aria-hidden="true"></span>
+<div id="bform">
     <h3 id="bt"></h3><p id="bp"></p>
     <div class="seg"><button type="button" id="sm" aria-pressed="true">My number</button><button type="button" id="so" aria-pressed="false">Another number</button></div>
-    <label>Your M-Pesa number<input id="fp" inputmode="tel" autocomplete="tel" placeholder="0712 345 678"></label>
+    <label>Your M-Pesa number<input id="fp" inputmode="tel" autocomplete="off" placeholder="0712 345 678"></label>
     <label id="lr" hidden>Number to receive the offer<input id="fr" inputmode="tel" placeholder="0712 345 678"></label>
     <p class="err" id="be"></p>
     <div class="row"><button class="ghost" id="bc" type="button">Cancel</button><button class="go" id="bg" type="button">Pay</button></div>
