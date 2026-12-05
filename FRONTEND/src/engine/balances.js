@@ -135,10 +135,15 @@ export function commissionByDay(now = Date.now()) {
   const ws = startOfWeek(now)
   const today = new Date(now).getDay()
   const values = [0, 0, 0, 0, 0, 0, 0]
+
+  // Weekday (0-6) of the first message ever stored. If it was in an earlier week, start at Sunday (0).
+  const firstT = snaps.length ? snaps[0].t : null
+  const startIdx = firstT !== null && firstT >= ws ? new Date(firstT).getDay() : 0
+
   let prev = null
   for (const s of snaps) {
     let delta
-    if (!prev) delta = new Date(s.t).getDay() === 0 ? s.total : 0                                    // first message: only a Sunday one can be counted in full
+    if (!prev) delta = 0                                              // first message: the tally starts here, earlier earnings are not counted
     else if (startOfWeek(prev.t) !== startOfWeek(s.t)) delta = new Date(s.t).getDay() === 0 ? s.total : 0  // a new week began
     else if (s.total >= prev.total) delta = s.total - prev.total  // normal growth
     else if (dayKey(s.t) > dayKey(prev.t)) delta = s.total        // total fell on a later day: week reset
@@ -152,7 +157,7 @@ export function commissionByDay(now = Date.now()) {
     d.setDate(d.getDate() + i)
     values[i] += Number(adj[dayKey(d.getTime())]) || 0
   }
-  return { values: values.map((v, i) => (i > today ? null : round2(v))), today }
+  return { values: values.map((v, i) => (i < startIdx || i > today ? null : round2(v))), today }
 }
 // One-time repair: gives the week's missing commission back to the day it was lost on
 // One-time cleanup: removes the old "healing" amounts that put the whole week's total on one day

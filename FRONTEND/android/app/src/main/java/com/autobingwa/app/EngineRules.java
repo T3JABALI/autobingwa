@@ -122,12 +122,17 @@ final class EngineRules {
     private static final Pattern P_BINGWA = Pattern.compile("recommendation\\s+for\\s+(\\d{9,12})\\s+submitted\\s+successfully", CI);
     private static final Pattern P_BINGWA2 = Pattern.compile("recommendation\\b.{0,40}submitted\\s+successfully", CI);
     private static final Pattern P_OK = Pattern.compile("successfully\\s+recommended\\s+offer\\s+to\\s+(\\d{9,12})", CI);
+       private static final Pattern P_GIVEN = Pattern.compile("you\\s+have\\s+successfully\\s+recommended\\s+.+?\\s+to\\s+(\\d{9,12})", CI);
     private static final Pattern P_THANKS = Pattern.compile("thank\\s+you\\s+for\\s+choosing\\s+safaricom", CI);
     private static final Pattern P_SCREEN_ERR = Pattern.compile(
         "connection\\s+problem|invalid\\s+mmi|invalid\\s+input|insufficient|not\\s+enough|unable\\s+to|failed|error|try\\s+again", CI);
 
     static Conf classifyConfirmation(String text) {
         String t = text == null ? "" : text;
+        // "You have successfully recommended Sh20=250MB,24hr to 0700194989 ... already been recommended today."
+        // The offer was given, so it is a success. This must come before the already-recommended check.
+        Matcher given = P_GIVEN.matcher(t);
+        if (given.find()) return new Conf("success", given.group(1), null);
         if (P_FAILED.matcher(t).find()) {
             Matcher p = P_CUSTOMER.matcher(t);
             return new Conf("failed", p.find() ? p.group(1) : null, "Already recommended");

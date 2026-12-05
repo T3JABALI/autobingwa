@@ -10,7 +10,7 @@ function snapshot() {
     airtime: getAirtimeBalance(), // { value, slot, t } or null if never refreshed
     used: airtimeUsedToday(now),
     week: commissionThisWeek(now),
-    days: values, // 7 values, Sun to Sat, null for days not reached yet
+    days: values, // 7 values, Sun to Sat. null before the first day of use and for days not reached yet
     today,
   }
 }

@@ -217,9 +217,12 @@ const HOME_EXTRA = `
     text-align: center; white-space: nowrap;
   }
   .hm-bal.tok.expired .hm-exp-title { font-size: 20px; font-weight: 800; color: #fff !important; line-height: 1.1; }
+  .hm-bal.tok .hm-bal-val { padding-right: 0 !important; }
 
   /* Daily commissions: give the chart enough height so it is not squeezed */
-  .hm-page .hm-card.hm-chart { height: 190px !important; display: flex !important; flex-direction: column !important; }
+  .hm-page.hm-s-home > section:nth-of-type(3) { flex: 0 0 auto !important; min-height: 0 !important; max-height: none !important; }
+  .hm-page .hm-card.hm-chart { flex: 0 0 auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; padding: 8px 4px !important; display: flex !important; flex-direction: column !important; }
+  .app.dark .hm-page .hm-card.hm-chart { background: #171c19 !important; border-color: #2a322e !important; }
 
   /* Top bar: the Advanced Mode button no longer takes space from the name. It sits slightly lower, above the eye icon. */
   .topbar .topbar-actions {
@@ -513,7 +516,7 @@ export default function HomePage({
 
   // Commission comes from the Safaricom messages: "Total commission this week is Ksh..."
   const commission = commissionByDay(now)
-  const values = commission.values.map((v) => v || 0)
+  const values = commission.values // keep null: days before the first day of use, and days not reached yet
   const todayIndex = commission.today
   const weekTotal = commissionThisWeek(now)
 
@@ -1147,8 +1150,8 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
   <button className="hm-bal tok" onClick={onOpenTokens} aria-label="Open tokens">
     {unlimitedActive ? (
       <>
-        <span className="hm-bal-val">{mask(`∞ ${unlimitedLeft(wallet.unlimitedUntil, now)}`)}</span>
-        <span className="hm-bal-label">Unlimited</span>
+        <span className="hm-bal-val">{mask(unlimitedLeft(wallet.unlimitedUntil, now))}</span>
+        <span className="hm-bal-label">∞ Unlimited</span>
       </>
     ) : (
       <>

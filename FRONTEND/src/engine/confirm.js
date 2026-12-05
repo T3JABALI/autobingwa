@@ -2,6 +2,12 @@
 export function classifyConfirmation(text) {
   const t = String(text || '')
 
+  // "You have successfully recommended Sh20=250MB,24hr to 0700194989. You will not earn commission ...
+  //  as the number has already been recommended today."
+  // The offer WAS given, so this is a success. It must be checked before the "already been recommended" rule below.
+  const given = t.match(/you\s+have\s+successfully\s+recommended\s+.+?\s+to\s+(\d{9,12})/i)
+  if (given) return { status: 'success', phone: given[1] }
+
   // "Recommendation failed. The customer 0768028259 has already been recommended..."
   if (/recommendation\s+failed|already\s+been\s+recommended/i.test(t)) {
     const p = t.match(/customer\s+(\d{9,12})/i)

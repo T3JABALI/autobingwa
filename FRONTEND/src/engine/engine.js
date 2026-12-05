@@ -105,6 +105,7 @@ const PROVISIONAL_SCREEN = /recommendation\s+for\s+\d{9,12}\s+submitted\s+succes
 // ONLY these decide Verified. Add the key words of any other *180 offer's success SMS to this list.
 const VERIFY_SMS = [
   /successfully\s+recommended\s+offer\s+to/i,
+  /you\s+have\s+successfully\s+recommended\s+.+?\s+to\s+(?:\+?254|0)?[17]\d{8}/i, // "...recommended Sh20=250MB,24hr to 0700194989. You will not earn commission..."
   /you\s+have\s+purchased/i, // "Thank you for choosing Safaricom. You have purchased a gift bundle of 250 MBs for 07..."
 ]
 // This SMS has no number in it, so it is never matched to one purchase. It only counts as a warning.

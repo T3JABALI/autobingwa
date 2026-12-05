@@ -94,6 +94,18 @@ button.hm-bal { cursor: pointer; }
 }
 .hm-bal-label { font-size: 14px; font-weight: 600; }
 .hm-bal-sub { font-size: 13px; }
+.app .hm-page .hm-bals > .hm-bal.tok { padding-left: 3px !important; padding-right: 3px !important; }
+.app .hm-page .hm-bals > .hm-bal.tok .hm-bal-val {
+  padding: 0 !important;
+  white-space: normal !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  text-align: center !important;
+  font-size: clamp(11px, 3.6vw, 15px) !important;
+  line-height: 1.15 !important;
+}
+.app .hm-page .hm-bals > .hm-bal.tok .hm-bal-label { white-space: nowrap !important; font-size: 10px !important; }
+
 .hm-bal .hm-icon {
   position: absolute;
   top: 8px;

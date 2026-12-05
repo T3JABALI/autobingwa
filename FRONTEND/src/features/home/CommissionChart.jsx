@@ -2,13 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
+// Fixed medium canvas. A narrow phone shrinks the whole picture evenly, so it never looks squeezed.
+// To make the chart taller or shorter, change H only.
+const MIN_W = 320 // on a phone narrower than this, the whole chart shrinks evenly instead of squeezing
+const H = 160
+
+// Always 5 values on the Y axis: 0 and four equal steps up
 function scale(max) {
   if (!(max > 0)) return { top: 40, step: 10 }
   const rough = max / 4
   const mag = Math.pow(10, Math.floor(Math.log10(rough)))
   let step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= rough)
-  step = Math.max(1, step) // never finer than KES 1, so small values do not get crowded labels
-  return { top: step * Math.ceil(max / step), step }
+  step = Math.max(1, step) // never finer than KES 1
+  return { top: step * 4, step }
 }
 
 const short = (v) =>
@@ -23,82 +29,87 @@ const curve = (pts) =>
     return `${d} C${mx},${qy} ${mx},${py} ${px},${py}`
   }, '')
 
-// series: [{ values: number[], color: 'var(--primary)', fill?: boolean }]
+// series: [{ values: number[], color: '#22E07A', fill?: boolean }]
 // upto: last index that has real data (later points are not drawn)
-export function GlowChart({ series = [], labels = [], upto = -1, highlight = -1, showValues = false, uid = 'g', hidden = false }) {
+export function GlowChart({ series = [], labels = [], upto = -1, from = 0, highlight = -1, showValues = false, uid = 'g', hidden = false }) {
   const box = useRef(null)
-  const [size, setSize] = useState({ w: 320, h: 110 })
-
+  const [width, setWidth] = useState(MIN_W)
   useEffect(() => {
     const el = box.current
     if (!el || typeof ResizeObserver === 'undefined') return undefined
     const ro = new ResizeObserver((entries) => {
-      const r = entries[0].contentRect
-      if (r.width > 0 && r.height > 0) setSize({ w: Math.floor(r.width), h: Math.floor(r.height) })
+      const w = Math.floor(entries[0].contentRect.width)
+      if (w > 0) setWidth(w)
     })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-
-  const { w, h } = size
+  const W = Math.max(MIN_W, width)
   const n = labels.length
   const lastIdx = Math.min(upto, n - 1)
   let max = 0
   series.forEach((s) => {
-    for (let i = 0; i <= lastIdx; i++) max = Math.max(max, val(s.values[i]))
+    for (let i = from; i <= lastIdx; i++) max = Math.max(max, val(s.values[i]))
   })
   const { top, step } = scale(max)
-  const ticks = []
-  for (let v = 0; v <= top + 1e-9; v += step) ticks.push(v)
+  const ticks = [0, 1, 2, 3, 4].map((i) => i * step)
 
-const padL = 32
-const padR = 14
-const padT = 22
-const padB = 22
-  const inset = 12
-  const cw = Math.max(10, w - padL - padR)
-  const ch = Math.max(10, h - padT - padB)
-  const x = (i) => padL + inset + (n > 1 ? ((cw - 2 * inset) * i) / (n - 1) : (cw - 2 * inset) / 2)
+  const padL = 34
+  const padR = 10
+  const padT = 16
+  const padB = 24
+  const inset = 16
+  const left = padL
+  const right = W - padR
+  const cw = right - left
+  const ch = H - padT - padB
+  const x = (i) => left + inset + (n > 1 ? ((cw - 2 * inset) * i) / (n - 1) : (cw - 2 * inset) / 2)
   const y = (v) => padT + ch - (v / top) * ch
   const base = y(0)
-  const txt = { fontFamily: 'inherit', fontSize: 9 }
+  const txt = { fontFamily: 'inherit', fontSize: 8 }
+  const axis = { stroke: 'var(--soft)', strokeWidth: 1.2, opacity: 0.75 }
 
   return (
-    <div ref={box} style={{ position: 'relative', flex: '1 1 0', width: '100%', minWidth: 0, minHeight: 0 }}>
+       <div ref={box} style={{ width: '100%', flex: '0 0 auto' }}>
       <svg
-        width={w}
-        height={h}
-        viewBox={`0 0 ${w} ${h}`}
-        style={{ position: 'absolute', inset: 0, display: 'block' }}
+        viewBox={`0 0 ${W} ${H}`}
+        style={{ display: 'block', width: '100%', height: 'auto' }}
         role="img"
         aria-label="Chart"
       >
         <defs>
-          <filter id={`${uid}-glow`} filterUnits="userSpaceOnUse" x="0" y="0" width={w} height={h}>
+          <filter id={`${uid}-glow`} filterUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
             <feGaussianBlur stdDeviation="3.5" />
           </filter>
           {series.map((s, k) => (
             <linearGradient key={k} id={`${uid}-f${k}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" style={{ stopColor: s.color, stopOpacity: 0.5 }} />
-              <stop offset="1" style={{ stopColor: s.color, stopOpacity: 0.03 }} />
+              <stop offset="0" style={{ stopColor: s.color, stopOpacity: 0.62 }} />
+              <stop offset="1" style={{ stopColor: s.color, stopOpacity: 0.04 }} />
             </linearGradient>
           ))}
         </defs>
 
-<text x={padL - 5} y="10" textAnchor="end" style={{ ...txt, fill: 'var(--soft)', fontSize: 8 }}>KES</text>
+        <text x={left - 5} y="9" textAnchor="end" style={{ ...txt, fill: 'var(--soft)', fontSize: 7.5 }}>KES</text>
 
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={padL} x2={w - padR} y1={y(t)} y2={y(t)} style={{ stroke: 'var(--border)', strokeWidth: 1, strokeDasharray: t === 0 ? 'none' : '3 4' }} />
-<text x={padL - 5} y={y(t) + 3} textAnchor="end" style={{ ...txt, fill: 'var(--soft)' }}>
-             {hidden ? '•••' : short(t)}
+        {/* Dotted lines start at the Y axis and cut the graph into 4 equal spaces */}
+        {ticks.map((t, i) => (
+          <g key={i}>
+            {i > 0 && (
+              <line x1={left} x2={right} y1={y(t)} y2={y(t)} style={{ stroke: 'var(--border)', strokeWidth: 1, strokeDasharray: '3 4' }} />
+            )}
+            <text x={left - 5} y={y(t) + 2.8} textAnchor="end" style={{ ...txt, fill: 'var(--soft)' }}>
+              {hidden ? '•••' : short(t)}
             </text>
           </g>
         ))}
 
+        {/* The two lines that define the graph */}
+        <line x1={left} x2={left} y1={padT} y2={base} style={axis} />
+        <line x1={left} x2={right} y1={base} y2={base} style={axis} />
+
         {series.map((s, k) => {
           const pts = []
-          for (let i = 0; i <= lastIdx; i++) pts.push([x(i), y(val(s.values[i]))])
+          for (let i = from; i <= lastIdx; i++) pts.push([x(i), y(val(s.values[i]))])
           if (!pts.length) return null
           const line = curve(pts)
           const area = pts.length > 1 ? `${line} L${pts[pts.length - 1][0]},${base} L${pts[0][0]},${base} Z` : ''
@@ -114,13 +125,13 @@ const padB = 22
               {pts.length > 1 && (
                 <path d={line} style={{ fill: 'none', stroke: s.color, strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' }} />
               )}
-              {pts.map(([px, py], i) => (
-                <g key={i}>
+              {pts.map(([px, py], j) => (
+                               <g key={j}>
                   <circle cx={px} cy={py} r="7" style={{ fill: s.color, opacity: 0.22 }} />
                   <circle cx={px} cy={py} r="3.2" style={{ fill: 'var(--bg)', stroke: s.color, strokeWidth: 1.8 }} />
-                  {showValues && !hidden && k === 0 && val(s.values[i]) > 0 && (
+                  {showValues && !hidden && k === 0 && val(s.values[from + j]) > 0 && (
                     <text x={px} y={Math.max(9, py - 9)} textAnchor="middle" style={{ ...txt, fill: 'var(--text)', fontWeight: 700 }}>
-                      {short(val(s.values[i]))}
+                      {short(val(s.values[from + j]))}
                     </text>
                   )}
                 </g>
@@ -133,9 +144,9 @@ const padB = 22
           <text
             key={d}
             x={x(i)}
-            y={h - 4}
+            y={H - 7}
             textAnchor="middle"
-            style={{ ...txt, fill: i === highlight ? 'var(--primary)' : 'var(--soft)', fontWeight: i === highlight ? 700 : 400 }}
+            style={{ ...txt, fontSize: 7.5, fill: i === highlight ? '#22E07A' : 'var(--soft)', fontWeight: i === highlight ? 700 : 400 }}
           >
             {d}
           </text>
@@ -145,18 +156,33 @@ const padB = 22
   )
 }
 
+const two = (n) => String(n).padStart(2, '0')
+
+// "Sun - 06", "Mon - 07" ... for the week that today is in, Sunday first
+function weekLabels() {
+  const now = new Date()
+  return WEEKDAYS.map((d, i) => {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + i)
+    return `${d} - ${two(day.getDate())}`
+  })
+}
+
 // The Home screen chart: daily commissions, Sunday to Saturday
 export default function CommissionChart({ values = [], todayIndex = -1, hidden = false }) {
   const last = todayIndex >= 0 ? Math.min(todayIndex, values.length - 1) : values.length - 1
+  // First day that has a real value (earlier days are null, before the person started using the app)
+  const first = values.findIndex((v) => v !== null && v !== undefined)
+  const from = first < 0 ? 0 : first
   return (
     <GlowChart
       uid="hm"
-      labels={WEEKDAYS}
+      labels={weekLabels()}
       upto={last}
+      from={from}
       highlight={todayIndex}
       showValues
       hidden={hidden}
-      series={[{ values, color: 'var(--primary)', fill: true }]}
+      series={[{ values, color: '#22E07A', fill: true }]}
     />
   )
 }

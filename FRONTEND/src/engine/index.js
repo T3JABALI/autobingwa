@@ -29,7 +29,7 @@ import {
   removeDemoData,
   applyNativeCharges,
   wasDeleted,
-    whenSaved,
+  whenSaved,
 } from '../features/home/dataStore.js'
 import { startNativeSync } from './nativeSync.js'
 import { refreshPhonebook } from './unmask.js'
@@ -136,7 +136,7 @@ const realBridge = {
     }
 
     // SIGNATURE: dial step by step and pick each option by what it says, not by its number
-        const sig = mode === 'Express' ? null : sigOf(offer)
+    const sig = mode === 'Express' ? null : sigOf(offer)
     if (sig) {
       return runFlow({ ussd, phone, slot, express: false, sig: sig.steps, ...timeouts })
     }
@@ -446,10 +446,10 @@ export async function importNative() {
     }
     // Tell the background engine which finished transactions are now safely saved,
     // so it never throws away one the app has not saved yet
-const savedById = new Map(loadTransactions().map((t) => [t.id, t]))
-const items = []
-for (const nt of list) {
-  const rev = Number(nt.rev) || 1
+    const savedById = new Map(loadTransactions().map((t) => [t.id, t]))
+    const items = []
+    for (const nt of list) {
+      const rev = Number(nt.rev) || 1
       if (Number(nt.appRev) >= rev) continue // already acknowledged
       const mine = savedById.get(nt.id)
       const safe = mine
@@ -495,15 +495,6 @@ const onVisible = () => {
 }
 document.addEventListener('visibilitychange', onVisible)
 
-if (import.meta.hot) {
-  import.meta.hot.dispose(() => {
-        clearInterval(scanTimer)
-    clearInterval(timer)
-    clearInterval(importTimer)
-    document.removeEventListener('visibilitychange', onVisible)
-    document.removeEventListener('visibilitychange', onShow)
-  })
-}
 // Reads the SMS inbox for payments the live receiver may have missed (a phone's battery manager can block it)
 function scanInbox() {
   if (isNative()) Promise.resolve(AutoBingwa.scanInbox()).catch(() => {})
@@ -512,6 +503,17 @@ setTimeout(scanInbox, 3000)
 const scanTimer = setInterval(scanInbox, 60000)
 const onScan = () => { if (!document.hidden) scanInbox() }
 document.addEventListener('visibilitychange', onScan)
+
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    clearInterval(scanTimer)
+    clearInterval(timer)
+    clearInterval(importTimer)
+    document.removeEventListener('visibilitychange', onVisible)
+    document.removeEventListener('visibilitychange', onShow)
+    document.removeEventListener('visibilitychange', onScan)
+  })
+}
 // Testing helper (development only)
 if (import.meta.env.DEV) {
   window.fakeSms = (
