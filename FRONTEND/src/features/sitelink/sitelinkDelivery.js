@@ -8,10 +8,12 @@ import { parsePhone } from '../quickdial/ussd.js'
 import { loadTransactions } from '../home/dataStore.js'
 import { api } from './sitelinkApi.js'
 import { loadContacts, writeContacts, newContactId } from '../../engine/contactsStore.js'
-import { last9 } from '../../engine/config.js'
+import { last9, loadConfig } from '../../engine/config.js'
 
 const INTERVAL = 10000
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+// The SiteLink messages switch in Settings
+const sitelinkOn = () => loadConfig().processSitelink !== false
 let started = false
 let working = false
 let hasStore = null // null = not checked yet
@@ -85,7 +87,7 @@ async function deliver(job) {
   const phone = parsePhone(String(job.phone || ''))
   if (!phone) return report(job, false, 'The customer number was not valid.')
   try {
-  const r = await engine.quickDial({ offerId: job.offerId, phone, id: txId, name: job.name, source: 'sitelink', label: 'Sitelink' })
+    const r = await engine.quickDial({ offerId: job.offerId, phone, id: txId, name: job.name, source: 'sitelink', label: 'Sitelink' })
     if (r.status === 'Duplicate' || r.status === 'Pending') {
       const done = await waitFinal(txId)
       if (done) await report(job, done.ok, done.text)
@@ -118,8 +120,9 @@ async function tick() {
       } catch (e) { /* offline: try again in 5 minutes */ }
     }
     for (let i = 0; i < 20; i++) {
-      // Orders only go out while automation is running and a token is active. Otherwise they wait, already paid.
-      if (!engine.isRunning() || !tokensActive()) break
+      // Orders only go out while the SiteLink switch is on, automation is running and a token is active.
+      // Otherwise they wait, already paid.
+      if (!sitelinkOn() || !engine.isRunning() || !tokensActive()) break
       const { jobs } = await api('GET', '/sitelink/queue')
       if (!jobs || !jobs.length) break
       for (const job of jobs) await deliver(job)

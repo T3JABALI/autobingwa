@@ -64,6 +64,9 @@ if (hasTable.rowCount && !hasUserId.rowCount) {
   await pool.query(`CREATE TABLE IF NOT EXISTS sitelink_payouts (
     id TEXT PRIMARY KEY, sitelink_id TEXT NOT NULL, amount INT NOT NULL, orders INT NOT NULL,
     mode TEXT, number TEXT, reference TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
+  await pool.query('ALTER TABLE sitelinks ADD COLUMN IF NOT EXISTS seen_at TIMESTAMPTZ')
+  await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS queued_at TIMESTAMPTZ')
+  await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ')
 }
 
 export function mountSitelinkRoutes(ctx) {
@@ -257,7 +260,18 @@ export function mountSitelinkRoutes(ctx) {
         at: new Date(o.created_at).getTime() })) })
     } catch (e) { console.error('sitelink orders', e); res.status(500).json(FAIL) }
   })
+  // The seller's app was heard from
+  const seen = (id) => pool.query('UPDATE sitelinks SET seen_at=now() WHERE id=$1', [id])
 
+  // Paid orders that an offline seller never picked up leave the automatic queue
+  const expireOffline = () => pool.query(
+    `UPDATE sitelink_orders o SET status='failed', message='The seller was offline.'
+     FROM sitelinks s
+     WHERE s.id=o.sitelink_id AND o.status='paid'
+       AND COALESCE(o.queued_at, o.paid_at) < now() - interval '3 minutes'
+       AND (s.seen_at IS NULL OR s.seen_at < now() - interval '2 minutes')
+       AND NOT EXISTS (SELECT 1 FROM sitelink_orders d WHERE d.sitelink_id=s.id
+                       AND d.status='delivering' AND d.claimed_at > now() - interval '12 minutes')`)
   /* ---------- delivery: the app picks up paid orders and dials them ---------- */
 
   // The app calls this while it is running. Each paid order is handed out once.
@@ -265,16 +279,16 @@ export function mountSitelinkRoutes(ctx) {
     try {
       const s = await getStore(req.agent.id)
       if (!s) return res.json({ jobs: [] })
+      await expireOffline() // first, so an old order is never dialed after the buyer was told it failed
+      await seen(s.id)
       const r = await pool.query(
-        `UPDATE sitelink_orders SET status='delivering'
+        `UPDATE sitelink_orders SET status='delivering', claimed_at=now()
          WHERE id IN (SELECT id FROM sitelink_orders WHERE sitelink_id=$1 AND status='paid'
                       ORDER BY paid_at LIMIT 1 FOR UPDATE SKIP LOCKED)
          RETURNING id, offer_id, offer_name, ussd, price, recipient_phone, customer_name, paid_at`, [s.id])
-      const jobs = r.rows
-        .sort((a, b) => new Date(a.paid_at) - new Date(b.paid_at))
-        .map((o) => ({
-          id: o.id, offerId: o.offer_id, offer: o.offer_name, price: o.price, name: o.customer_name,
-          phone: local(o.recipient_phone), ussd: o.ussd.replace(/AB/g, local(o.recipient_phone)) }))
+      const jobs = r.rows.map((o) => ({
+        id: o.id, offerId: o.offer_id, offer: o.offer_name, price: o.price, name: o.customer_name,
+        phone: local(o.recipient_phone), ussd: o.ussd.replace(/AB/g, local(o.recipient_phone)) }))
       res.json({ jobs })
     } catch (e) { console.error('sitelink queue', e); res.status(500).json(FAIL) }
   })
@@ -284,6 +298,7 @@ export function mountSitelinkRoutes(ctx) {
     try {
       const s = await getStore(req.agent.id)
       if (!s) return res.status(404).json({ error: 'Create your store first.' })
+      await seen(s.id)
       const ok = !!(req.body && req.body.ok)
       const msg = str(req.body && req.body.msg, 300)
       const r = ok
@@ -299,12 +314,11 @@ export function mountSitelinkRoutes(ctx) {
     try {
       const s = await getStore(req.agent.id)
       if (!s) return res.status(404).json({ error: 'Create your store first.' })
-      const r = await pool.query("UPDATE sitelink_orders SET status='paid', message='' WHERE id=$1 AND sitelink_id=$2 AND status='failed' RETURNING id", [req.params.id, s.id])
+      const r = await pool.query("UPDATE sitelink_orders SET status='paid', message='', queued_at=now() WHERE id=$1 AND sitelink_id=$2 AND status='failed' RETURNING id", [req.params.id, s.id])
       if (!r.rowCount) return res.status(404).json({ error: 'Only a failed order can be retried.' })
       res.json({ ok: true })
     } catch (e) { console.error('sitelink retry', e); res.status(500).json(FAIL) }
   })
-
   /* ---------- paying ---------- */
 
   async function markPaid(id, receipt) {
@@ -333,6 +347,7 @@ export function mountSitelinkRoutes(ctx) {
     for (const o of pend) { try { await checkOrder(o) } catch (e) { console.error('sitelink check', e.message) } }
   }
   setInterval(() => { sweep().catch((e) => console.error('sitelink sweep', e.message)) }, MIN)
+  setInterval(() => { expireOffline().catch((e) => console.error('sitelink expire', e.message)) }, MIN)
 
   /* ---------- customer side (public) ---------- */
 
@@ -406,10 +421,15 @@ const name = 'M-Pesa customer' // the page no longer asks for a name
   app.get('/s/api/order/:id', pubLimit, async (req, res) => {
     try {
       if (!/^[0-9a-f-]{36}$/.test(req.params.id)) return res.status(404).json({ error: 'Not found.' })
-      let o = (await pool.query('SELECT * FROM sitelink_orders WHERE id=$1', [req.params.id])).rows[0]
+      const find = async () => (await pool.query('SELECT * FROM sitelink_orders WHERE id=$1', [req.params.id])).rows[0]
+      let o = await find()
       if (!o) return res.status(404).json({ error: 'Not found.' })
       o = await checkOrder(o)
-      res.json({ status: o.status, message: o.message || '', offer: o.offer_name, price: o.price, to: o.recipient_phone })
+      if (o.status === 'paid') { await expireOffline(); o = await find() }
+      // Picked up by the seller's phone, but no result for a long time
+      const stalled = o.status === 'delivering' && (!o.claimed_at || Date.now() - new Date(o.claimed_at).getTime() > 6 * MIN)
+      res.set('Cache-Control', 'no-store')
+      res.json({ status: o.status, stalled, message: o.message || '', offer: o.offer_name, price: o.price, to: o.recipient_phone })
     } catch (e) { console.error('sitelink order status', e); res.status(500).json(FAIL) }
   })
 

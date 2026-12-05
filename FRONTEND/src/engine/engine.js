@@ -820,20 +820,40 @@ export function createEngine({
     const offer = getOffers().find((o) => sameId(o.id, offerId))
     if (!offer) return Promise.resolve({ ok: false, status: 'Failed', text: 'That offer no longer exists.' })
     if (!phone) return Promise.resolve({ ok: false, status: 'Failed', text: 'Enter a valid phone number.' })
-    if (!hasToken()) return Promise.resolve({ ok: false, status: 'Failed', text: 'You have no active token. Buy a token to continue.' })
+
+    // The SiteLink messages switch in Settings
+    const sitelinkOff =
+      (source === 'sitelink' || String(id || '').startsWith('sl-')) &&
+      getConfig().processSitelink === false
+
+    if (!sitelinkOff && !hasToken()) return Promise.resolve({ ok: false, status: 'Failed', text: 'You have no active token. Buy a token to continue.' })
 
     // The portal may send the same command again on the next sync. Never dial twice for one id.
-if (id && (store.list().some((t) => sameId(t.id, id)) || wasDeleted(id))) {
+    if (id && (store.list().some((t) => sameId(t.id, id)) || wasDeleted(id))) {
       return Promise.resolve({ ok: false, status: 'Duplicate', text: 'This transaction was already received.' })
     }
 
-const extra = { tag: 'QD', status: 'Pending', source: source || 'quickdial', responses: [] }
-if (id) extra.id = String(id) // only when given, so a missing id never wipes the generated one
-// Sitelink orders are saved as "M-Pesa customer" until the real payer name is connected.
-// Never store that placeholder as a name: it would end up in Clients and Contacts.
-const realName = String(name || '').trim()
-if (realName && !/^m-pesa customer$/i.test(realName)) extra.name = realName
-if (label) extra.label = String(label)
+    const extra = { tag: 'QD', status: 'Pending', source: source || 'quickdial', responses: [] }
+    if (id) extra.id = String(id) // only when given, so a missing id never wipes the generated one
+    // Sitelink orders are saved as "M-Pesa customer" until the real payer name is connected.
+    // Never store that placeholder as a name: it would end up in Clients and Contacts.
+    const realName = String(name || '').trim()
+    if (realName && !/^m-pesa customer$/i.test(realName)) extra.name = realName
+    if (label) extra.label = String(label)
+
+    // Switched off: keep the order in the list as Skipped, so a paid order is never lost. Nothing is dialed.
+    if (sitelinkOff) {
+      const reason = 'SiteLink messages are switched off in Settings'
+      const skipped = store.add(directTx(offer, phone, {
+        ...extra,
+        source: 'sitelink',
+        status: 'Skipped',
+        responses: [{ input: '-', text: reason }],
+      }))
+      emit('added', skipped)
+      return Promise.resolve({ ok: false, status: 'Skipped', text: reason })
+    }
+
     const tx = store.add(directTx(offer, phone, extra))
     manual.add(tx.id)
 
@@ -867,7 +887,6 @@ if (label) extra.label = String(label)
     pump()
     return result
   }
-
   return {
      ingest,
     confirm,

@@ -1,5 +1,14 @@
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+
+let LOGO = ''
+try {
+  const p = join(dirname(fileURLToPath(import.meta.url)), 'assets', 'sitelink-logo.png')
+  LOGO = 'data:image/png;base64,' + readFileSync(p).toString('base64')
+} catch (e) { LOGO = '' }
 
 const CSS = `
 :root{--bg:#F4F3FB;--panel:#FFFFFF;--hover:#EEEAFE;--border:#E4E2F3;--text:#1B1740;--muted:#6B6A86;--primary:#5B3FE0;--primary-d:#4329C0;--on:#FFFFFF;--green:#12A150;--red:#D92D20;--warn:#B45309;--shadow:0 1px 2px rgba(27,23,64,.06),0 6px 16px rgba(27,23,64,.05);color-scheme:light}
@@ -12,12 +21,12 @@ a{color:inherit;text-decoration:none}
 
 .hero{padding:22px 0 26px;border-radius:0 0 26px 26px;background:linear-gradient(160deg,#2B1D8F 0%,#5B3FE0 62%,#7D63F0 100%);color:#fff}
 .top{display:flex;align-items:center;gap:14px}
-.logo{flex:0 0 58px;width:58px;height:58px;display:grid;place-items:center;border-radius:18px;background:#fff;color:#5B3FE0;font-size:25px;font-weight:800;overflow:hidden}
-.logo img{width:42px;height:42px;object-fit:contain;display:block}
+.logo{flex:0 0 64px;width:64px;height:64px;display:grid;place-items:center;border-radius:18px;background:#fff;color:#5B3FE0;font-size:26px;font-weight:800;overflow:hidden}
+.logo img{width:100%;height:100%;padding:6px;object-fit:contain;display:block}
 .who{flex:1;min-width:0}
-.who h1{margin:0;font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-.3px;overflow-wrap:anywhere}
-.tagline{margin:4px 0 0;font-size:13px;opacity:.85}
-.pill{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-size:12px;font-weight:700}
+.who h1{display:block;margin:0;font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tagline{margin:3px 0 0;font-size:13px;opacity:.85}
+.pill{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-size:12px;font-weight:700}
 .pill::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
 .pill.open::before{background:#5EF0A0}
 .pill.closed::before{background:#FFB38A}
@@ -81,6 +90,23 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-of
 .spin.ok{background:rgba(18,161,80,.15);color:var(--green)}
 .spin.bad{background:rgba(217,45,32,.13);color:var(--red)}
 .spin.warn{background:rgba(227,130,50,.16);color:var(--warn)}
+.go[hidden],.help[hidden]{display:none}
+.help{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.help .cbtn{justify-content:center}
+.hx{margin-top:34px;padding:24px 16px 20px;border-radius:24px;background:linear-gradient(160deg,#1B1259 0%,#3A28A8 100%);color:#fff;text-align:center}
+.hx-by{margin:0;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;opacity:.7}
+.hx-name{margin:6px 0 4px;font-size:21px;font-weight:800;letter-spacing:1.5px}
+.hx-line{margin:0 auto;max-width:320px;font-size:13px;opacity:.85}
+.hx-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}
+.hx-item{padding:14px 8px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(255,255,255,.08);font-size:12px;font-weight:700;line-height:1.35}
+.hx-item span{display:block;margin-bottom:6px;font-size:22px}
+.hx-ask{margin:0 0 10px;font-size:14px;font-weight:800}
+.hx-btns{display:grid;gap:10px}
+.hx-btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:8px 14px;border-radius:14px;font-size:14px;font-weight:800}
+.hx-btn.wa{background:#1FA855;color:#fff}
+.hx-btn.mail{background:#fff;color:#2B1D8F}
+.hx-wa{width:22px;height:22px;background:#fff;-webkit-mask:url(https://cdn.jsdelivr.net/npm/simple-icons@13/icons/whatsapp.svg) center/contain no-repeat;mask:url(https://cdn.jsdelivr.net/npm/simple-icons@13/icons/whatsapp.svg) center/contain no-repeat}
+.hx-copy{margin:16px 0 0;font-size:11px;opacity:.65;overflow-wrap:anywhere}
 .nf{max-width:420px;margin:30vh auto 0;padding:0 20px;text-align:center}
 .nf h1{font-size:22px}
 @keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
@@ -99,6 +125,14 @@ const SCRIPT = String.raw`
   var cat = 'All', cur = null, mode = 'me', run = 0;
 
   $('nm').textContent = D.name;
+    function fit() {
+    var e = $('nm'), s = 20;
+    e.style.fontSize = s + 'px';
+    while (e.scrollWidth > e.clientWidth && s > 11) { s -= 0.5; e.style.fontSize = s + 'px'; }
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
   if (D.tagline) $('tg').textContent = D.tagline; else $('tg').hidden = true;
 
   function paintStatus() {
@@ -170,25 +204,35 @@ const SCRIPT = String.raw`
     $('bsheet').hidden = false;
   }
   function fail(msg) { $('be').textContent = msg; }
-  function state(kind, title, text, done) {
+  function state(kind, title, text, done, help) {
     $('bform').hidden = true; $('bstate').hidden = false;
     var s = $('spin'); s.className = 'spin' + (kind === 'ok' ? ' ok' : kind === 'bad' ? ' bad' : kind === 'warn' ? ' warn' : '');
     s.textContent = kind === 'ok' ? '\u2713' : kind === 'bad' ? '\u2715' : kind === 'warn' ? '!' : '';
     $('st').textContent = title; $('sd').textContent = text; $('sx').hidden = !done;
+    $('help').hidden = !(help && D.phone);
+    if (help && D.phone) {
+      $('hcall').href = 'tel:+' + D.phone;
+      $('hwa').href = 'https://wa.me/' + D.phone + '?text=' + encodeURIComponent('Hello, I paid for ' + help + ' but I need help with my order.');
+    }
   }
   function poll(id, my, n) {
     if (my !== run) return;
     fetch('/s/api/order/' + id).then(function (r) { return r.json(); }).then(function (s) {
       if (my !== run) return;
       var to = s.to ? show(s.to) : '';
+      var what = s.offer + ' to ' + to;
       if (s.status === 'delivered') return state('ok', 'Done', s.offer + ' was sent to ' + to + '.', true);
-      if (s.status === 'failed') return state('warn', 'Payment received', 'Your payment reached the store, but the offer has not been sent yet. Contact the store and they will sort it out.', true);
-      if (s.status === 'review') return state('warn', 'Checking your order', 'The store is checking your payment. Contact the store if the offer does not arrive.', true);
+      if (s.status === 'failed') return state('bad', 'Purchase failed', 'Kindly contact the seller. Your payment was received, so please do not pay again.', true, what);
+      if (s.status === 'review') return state('warn', 'Checking your order', 'Kindly contact the seller if the offer does not arrive.', true, what);
       if (s.status === 'cancelled') return state('bad', 'Payment not completed', s.message || 'You were not charged.', true);
-      if (n >= 80) return state('warn', 'Still working', 'You can close this page. Contact the store if the offer does not arrive.', true);
-      if (s.status === 'paid' || s.status === 'delivering') state('wait', 'Payment received', 'Sending ' + s.offer + ' to ' + to + '...', false);
+      if (s.stalled) {
+        state('warn', 'Not confirmed yet', 'If you have not received your offer, kindly contact the seller. Please do not pay again.', true, what);
+      } else if (s.status === 'paid' || s.status === 'delivering') {
+        state('wait', 'Payment received', 'Kindly wait as we process your request...', true);
+      }
+      if (n >= 220) return state('warn', 'Taking longer than usual', 'Kindly contact the seller if the offer does not arrive.', true, what);
       setTimeout(function () { poll(id, my, n + 1); }, 3000);
-    }).catch(function () { if (n < 80) setTimeout(function () { poll(id, my, n + 1); }, 4000); });
+    }).catch(function () { if (n < 220) setTimeout(function () { poll(id, my, n + 1); }, 4000); });
   }
   $('bg').onclick = function () {
     var payer = $('fp').value, rec = $('fr').value, other = mode === 'other';
@@ -224,6 +268,9 @@ export function storePage(d) {
   const json = JSON.stringify(d).replace(/</g, '\\u003c')
   const title = esc(d.name)
   const initial = esc((String(d.name || '?').trim().charAt(0) || '?').toUpperCase())
+    const logoHtml = LOGO
+    ? `<img src="${LOGO}" alt="${initial}" onerror="this.replaceWith(this.alt)">`
+    : initial
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -243,9 +290,12 @@ export function storePage(d) {
 </head><body>
 <header class="hero"><div class="wrap">
   <div class="top">
-    <div class="logo"><img src="/s/logo.png" alt="${initial}" width="42" height="42" onerror="this.replaceWith(this.alt)"></div>
-    <div class="who"><h1 id="nm"></h1><p class="tagline" id="tg"></p></div>
-    <span class="pill" id="pill"></span>
+    <div class="logo">${logoHtml}</div>
+    <div class="who">
+      <h1 id="nm"></h1>
+      <span class="pill" id="pill"></span>
+      <p class="tagline" id="tg"></p>
+    </div>
   </div>
 </div></header>
 
@@ -260,6 +310,23 @@ export function storePage(d) {
   <div class="chips" id="chips"></div>
   <div class="list" id="list"></div>
   <p class="foot">Pay with M-Pesa. Your offer is sent right after payment.</p>
+    <footer class="hx">
+    <p class="hx-by">Powered by</p>
+    <h3 class="hx-name">HYBRIX CODEWORKS</h3>
+    <p class="hx-line">We turn your business ideas into working technology.</p>
+    <div class="hx-grid">
+      <div class="hx-item"><span aria-hidden="true">🧩</span>Custom Business Systems</div>
+      <div class="hx-item"><span aria-hidden="true">🌐</span>Websites &amp; Online Stores</div>
+      <div class="hx-item"><span aria-hidden="true">📱</span>Mobile App Creation</div>
+      <div class="hx-item"><span aria-hidden="true">🤖</span>Smart AI Automation</div>
+    </div>
+    <p class="hx-ask">Need something built? Talk to us</p>
+    <div class="hx-btns">
+      <a class="hx-btn wa" href="https://wa.me/254797411114?text=Hello%20HYBRIX%20CODEWORKS%2C%20I%20would%20like%20to%20ask%20about%20your%20services." target="_blank" rel="noopener"><i class="hx-wa" aria-hidden="true"></i>WhatsApp 0797 411 114</a>
+      <a class="hx-btn mail" href="mailto:hybrixprimeservices@gmail.com?subject=Service%20enquiry"><span aria-hidden="true">✉️</span>Email Us</a>
+    </div>
+    <p class="hx-copy">hybrixprimeservices@gmail.com<br>Designed and developed by HYBRIX CODEWORKS</p>
+  </footer>
 </main>
 
 <div class="scrim" id="bsheet" hidden><div class="sheet" role="dialog" aria-label="Buy offer">
@@ -273,6 +340,10 @@ export function storePage(d) {
   </div>
   <div class="state" id="bstate" hidden>
     <div class="spin" id="spin"></div><h3 id="st"></h3><p class="sub" id="sd"></p>
+    <div class="help" id="help" hidden>
+      <a class="cbtn call" id="hcall" href="#">${ICON_PHONE}Call seller</a>
+      <a class="cbtn wa" id="hwa" href="#" target="_blank" rel="noopener">${ICON_CHAT}Chat seller</a>
+    </div>
     <button class="go" id="sx" type="button" hidden style="width:100%">Close</button>
   </div>
 </div></div>
