@@ -402,7 +402,7 @@ function cleanSnapshot(s = {}) {
     ok: num(s.ok), failed: num(s.failed), tokens: num(s.tokens),
     airUsed: num(s.airUsed), airBal: num(s.airBal),
     battery: Math.max(0, Math.min(100, Math.round(num(s.battery)))), charging: !!s.charging,
-    commission: num(s.commission), running: !!s.running, unlimitedUntil: str(s.unlimitedUntil, 10), recent,
+    commission: num(s.commission), running: !!s.running, unlimitedUntil: str(s.unlimitedUntil, 30), recent,
     hidden: (Array.isArray(s.hidden) ? s.hidden : []).slice(0, 300).map((x) => str(x, 64)),
     offers: (Array.isArray(s.offers) ? s.offers : []).slice(0, 150).filter((o) => o && typeof o === 'object').map(cleanOffer).filter((o) => o.id && o.ussd),
   }

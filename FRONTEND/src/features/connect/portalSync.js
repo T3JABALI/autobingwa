@@ -272,7 +272,7 @@ async function buildSnapshot() {
     ok: todays.filter((t) => t.status === 'Completed').length,
     failed: todays.filter((t) => t.status === 'Failed').length,
     tokens: Number(wallet.units) || 0,
-    unlimitedUntil: wallet.unlimitedUntil > now ? dateOnly(wallet.unlimitedUntil) : '',
+    unlimitedUntil: wallet.unlimitedUntil > now ? new Date(wallet.unlimitedUntil).toISOString() : '',
     airUsed,
     airBal,
     battery: lastBattery.level,
