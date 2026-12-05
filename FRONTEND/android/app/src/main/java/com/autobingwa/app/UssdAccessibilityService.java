@@ -482,4 +482,39 @@ boolean complete = send != null && input[0] && box != null;
                 pause(okDelayMs);
         if (b == null || !click(b)) performGlobalAction(GLOBAL_ACTION_BACK);
     }
+        // True when a USSD dialog (menu, message or progress window) is really on screen
+    private boolean dialogShowing(AccessibilityNodeInfo r) {
+        if (r == null) return false;
+        if (byId(r, "android:id/button1") != null || byId(r, "android:id/button2") != null) return true;
+        if (findEditable(r) != null) return true;
+        StringBuilder sb = new StringBuilder();
+        walk(r, sb, new boolean[] { false });
+        String norm = sb.toString().replace('\n', ' ').trim().toLowerCase(Locale.ROOT);
+        return !norm.isEmpty() && PROGRESS.matcher(norm).matches();
+    }
+
+    // Closes the USSD window and checks that it is really gone. Returns true when it is closed.
+    public boolean closeAll() {
+        lastRoot = null; // never trust an old window
+        for (int i = 0; i < 6; i++) {
+            AccessibilityNodeInfo root = phoneRoot();
+            if (!dialogShowing(root)) { lastRoot = null; return true; }
+            AccessibilityNodeInfo b = byId(root, "android:id/button2"); // Cancel
+            if (b == null) b = byId(root, "android:id/button1");        // OK
+            if (b == null) b = byText(root, "cancel", "ok", "dismiss", "close");
+            boolean clicked = b != null && click(b);
+            if (!clicked || i >= 2) performGlobalAction(GLOBAL_ACTION_BACK); // Back as a fallback
+            pause(400);
+            lastRoot = null;
+        }
+        return !dialogShowing(phoneRoot());
+    }
+        // Hides or restores the on-screen keyboard right now (used around a USSD run)
+    public static void keyboard(final boolean hide) {
+        final UssdAccessibilityService s = instance;
+        if (s == null) return;
+        s.mainHandler.post(new Runnable() {
+            @Override public void run() { s.keyboardHidden(hide); }
+        });
+    }
 }

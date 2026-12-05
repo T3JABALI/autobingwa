@@ -23,6 +23,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.regex.Matcher;
 import android.content.SharedPreferences;
+
 public class UssdFlow {
     private static final String TAG = "AutoBingwa";
     private static final Object LOCK = new Object();
@@ -57,12 +58,13 @@ public class UssdFlow {
     }
     // True while a USSD run is in progress. The app never comes forward or goes back during this time.
     public static volatile boolean busy = false;
-
+    // True when the run ended with a menu still open on the network (cancelled mid-flow)
+    private static volatile boolean lastLive = false;
     // ---------- weak network settings ----------
     // How many times a run may be dialed AGAIN when the network dropped it before the last step was sent.
     // Dialing again is only ever done while nothing has been bought.
-    public static volatile int redials = 1;
-        // False = never dial or send again on our own. The native engine sets this per payment.
+    public static volatile int redials = 2;
+    // False = never dial or send again on our own. The native engine sets this per payment.
     public static volatile boolean allowRetry = true;
     // Express: how many extra tries when the network refuses the request
     public static volatile int expressRetries = 2;
@@ -151,7 +153,7 @@ public class UssdFlow {
         final CountDownLatch latch = new CountDownLatch(1);
         final String[] reply = { null };
         final int[] failure = { 0 };
-                nap(initialDialDelayMs);
+        nap(initialDialDelayMs);
         final long sentAt = System.currentTimeMillis();
         try {
             tm.sendUssdRequest(ussd, new TelephonyManager.UssdResponseCallback() {
@@ -226,7 +228,7 @@ public class UssdFlow {
         }
         ed.apply();
     }
-    
+
     // ---------- Quick Bingwa chain: pause after a miss ----------
     // After the chained dial misses the phone number screen, this many Bingwa (*180) purchases
     // are dialed step by step before chaining is tried again.
@@ -239,7 +241,7 @@ public class UssdFlow {
     private static void setChainSkip(Context ctx, int n) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("chainSkip", Math.max(0, n)).apply();
     }
-    // True when the network or phone refused the Express request outright (not a real answer, not a hang)
+
     // True when the phone refused the Express request outright (not a real answer, not a hang).
     // A reply that arrived, even "connection problem", may mean the purchase went through, so it is never a refusal.
     private static boolean isExpressRefusal(JSObject r) {
@@ -307,16 +309,15 @@ public class UssdFlow {
         }
         return n;
     }
-        private static final Pattern STALE_FIRST = Pattern.compile("invalid choice|try again", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern STALE_FIRST = Pattern.compile("invalid choice|try again", Pattern.CASE_INSENSITIVE);
 
     // Closes any USSD window still open from an earlier run, and waits until it is really gone
     private static void clearStaleWindow() {
         UssdAccessibilityService s = UssdAccessibilityService.instance;
         if (s == null) return;
-        for (int i = 0; i < 6 && s.windowOpen(); i++) {
-            s.dismiss();
-            nap(400);
-        }
+        s.closeAll();
+        nap(800);
     }
 
     // Is this the screen the code expects first? Works for signatures and for any code (*188, *180, ...)
@@ -396,7 +397,7 @@ public class UssdFlow {
                 // carry on with the default SIM
             }
         }
-                nap(initialDialDelayMs);
+        nap(initialDialDelayMs);
         UssdAccessibilityService.events.clear();
         dial(ctx, slot, first);
         String sent = first;
@@ -439,8 +440,9 @@ public class UssdFlow {
             }
             Log.d(TAG, "TIMING screen " + i + " came back " + (System.currentTimeMillis() - sentAt) + "ms after sending '" + sent + "'");
             add(responses, sent, d.text);
+                      lastLive = d.hasInput && i < steps.length; // a menu is open before the last step: cancelling it leaves a live session
             if (!d.hasInput) {
-                if (beforeLast && TRANSIENT.matcher(d.text).find()) {
+                if (beforeLast && (i == 0 || TRANSIENT.matcher(d.text).find())) {
                     // The network refused or dropped the session before the last step. Nothing was bought.
                     r.status = "ended_early";
                     r.safeRedial = true;
@@ -454,13 +456,14 @@ public class UssdFlow {
             if (i == steps.length) {
                 r.message = "Menu still open after the last step";
                 return r;
-            }            // First screen of a fresh dial: it must be the real menu, not a leftover or a different menu.
+            }
+            // First screen of a fresh dial: it must be the real menu, not a leftover or a different menu.
             // Nothing has been typed yet, so dialing again is safe.
-                if (i == 0 && !firstScreenOk(d.text, sig, steps, chained)) {
+            if (i == 0 && !firstScreenOk(d.text, sig, steps, chained)) {
                 Log.d(TAG, "first screen is not the expected menu: " + d.text.replace('\n', ' '));
                 // The real menu may still be arriving behind a stale window: give it 3 seconds
                 UssdAccessibilityService.Dialog better = null;
-                long until = System.currentTimeMillis() + 3000;
+                long until = System.currentTimeMillis() + (STALE_FIRST.matcher(d.text).find() ? 0 : 3000);
                 while (System.currentTimeMillis() < until) {
                     UssdAccessibilityService.Dialog n = poll(300);
                     if (n != null && !n.text.equals(d.text)) { better = n; break; }
@@ -471,12 +474,25 @@ public class UssdFlow {
                 } else {
                     r.status = "ended_early";
                     r.safeRedial = true;   // nothing typed, nothing bought
+                    r.slowNet = false;     // a cancelled leftover session ends at once, no long wait needed
+                                     UssdAccessibilityService s1 = UssdAccessibilityService.instance;
+                    if (s1 != null) s1.closeAll();   // cancel the leftover session right now
+                    nap(300);
                     r.retryNote = "The first screen was not the expected menu (an old or wrong window). Nothing was typed. Dialing again";
                     r.message = "The first screen was not the expected menu. Nothing was typed or bought.";
                     return r;
                 }
             }
-                   // Chained dial: the first screen must be the phone number prompt, not a menu.
+                        // Mid-flow "Invalid choice" means the last value was refused. Typing the next step here would send wrong input.
+            if (i > 0 && STALE_FIRST.matcher(d.text).find()) {
+                r.status = "ended_early";
+                r.safeRedial = true;   // the purchase step was not sent yet
+                r.slowNet = true;
+                r.retryNote = "The network said 'Invalid choice' at step " + (i + 1) + ". Nothing more was typed. Dialing again";
+                r.message = "The network refused an earlier step ('Invalid choice'). Nothing more was typed or bought.";
+                return r;
+            }
+            // Chained dial: the first screen must be the phone number prompt, not a menu.
             if (chained && i == 0 && menuLineCount(d.text) >= 2) {
                 r.status = "wrong_path";
                 r.safeRedial = true; // only menus were opened: nothing was typed or bought
@@ -484,7 +500,7 @@ public class UssdFlow {
                 r.message = "The chained dial landed on a menu, not the phone number prompt. Nothing was typed or bought. Check the USSD path.";
                 return r;
             }
-     
+
             // What to type: the saved number, or the number the saved option has NOW
             String value = steps[i];
             if (sig != null) {
@@ -495,9 +511,8 @@ public class UssdFlow {
                         r.status = "sig_mismatch";
                         r.message = "Step " + (i + 1) + ": could not find '" + st.optString("label")
                             + "' in the menu. Nothing was bought. Learn the signature again.";
-                                                    r.safeRedial = i < steps.length - 1; // the purchase step has not been sent yet
+                        r.safeRedial = i < steps.length - 1; // the purchase step has not been sent yet
                         r.retryNote = "The menu did not match the saved signature. Nothing was bought. Dialing again";
-
                         return r; // nothing was sent for this step
                     }
                     if (!pick.equals(st.optString("hint"))) {
@@ -535,7 +550,7 @@ public class UssdFlow {
             sent = value;
             sentAt = System.currentTimeMillis();
             Log.d(TAG, "TIMING step " + i + " typed and sent in " + (sentAt - typeStart) + "ms");
-                        nap(failureCheckDelayMs);
+            nap(failureCheckDelayMs);
             carry = learn ? null : ((i < steps.length - 1) ? resendIfStuck(d.text, value) : resendLastIfNotAccepted(d.text, value));
         }
         return r;
@@ -575,12 +590,13 @@ public class UssdFlow {
             String message = "";
             long started = System.currentTimeMillis();
             // A weak network gets more time than the normal limit
-                        final long budget = Math.max(totalMs, 10_000);
+            final long budget = Math.max(totalMs, 10_000);
             PowerManager pm = ctx.getSystemService(PowerManager.class);
             PowerManager.WakeLock cpu = null;
             PowerManager.WakeLock screen = null;
             boolean usedDialog = false;
             busy = true;
+                        lastLive = false;
             try {
                 cpu = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoBingwa:ussd");
                 cpu.acquire(budget + 15000);
@@ -603,6 +619,7 @@ public class UssdFlow {
 
                 // Dialog route. The screen has to be on for the dialog to be readable.
                 usedDialog = true;
+                UssdAccessibilityService.keyboard(true); // keep the keyboard hidden for the whole run, including the cleanup
                 if (!pm.isInteractive()) {
                     screen = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "AutoBingwa:screen");
                     screen.acquire(budget + 15000);
@@ -634,15 +651,14 @@ public class UssdFlow {
                     Log.d(TAG, "chain " + k + " step(s) into the first dial: " + dialFirst);
                 }
 
-                UssdAccessibilityService s00 = UssdAccessibilityService.instance;
-                              clearStaleWindow(); // a window from the previous transaction must not be read as screen 1
+                clearStaleWindow(); // a window from the previous transaction must not be read as screen 1
                 UssdAccessibilityService.begin();
                 String note = "";
                 long pause = 1000;
                 int tries = 0;
                 boolean gaveUp = false;
-final int maxRedials = learn ? 0 : redials; // learning is one pass, never dialed again
-for (int attempt = 0; attempt <= maxRedials; attempt++) {
+                final int maxRedials = learn ? 0 : redials; // learning is one pass, never dialed again
+                for (int attempt = 0; attempt <= maxRedials; attempt++) {
                     if (attempt > 0) {
                         clearStaleWindow();
                         Thread.sleep(pause);
@@ -650,10 +666,10 @@ for (int attempt = 0; attempt <= maxRedials; attempt++) {
                         UssdAccessibilityService.begin();
                     }
                     tries++;
-Step r = interactiveOnce(ctx, slot, dialFirst, dialSteps, stepMs, keyDelayMs, budget, started, responses, sig, learn, chained);
+                    Step r = interactiveOnce(ctx, slot, dialFirst, dialSteps, stepMs, keyDelayMs, budget, started, responses, sig, learn, chained);
                     status = r.status;
                     message = r.message;
-        note = r.retryNote;
+                    note = r.retryNote;
                     if ("wrong_path".equals(r.status) && chained) {
                         // the chained dial did not land on the phone prompt: this purchase finishes step by step,
                         // and so do the next CHAIN_SKIP_RUNS Bingwa purchases
@@ -666,17 +682,17 @@ Step r = interactiveOnce(ctx, slot, dialFirst, dialSteps, stepMs, keyDelayMs, bu
                         chained = false;
                     }
                     gaveUp = false;
-                   
+
                     long left = budget - (System.currentTimeMillis() - started);
                     if (!r.safeRedial) break;      // finished, or the last step was already sent: never dial again
                     gaveUp = true;                 // safe to dial again, unless the tries or the time run out
-                                        // The saved option is not in the menu, so dialing again will not change that: one more try, then stop
+                    // The saved option is not in the menu, so dialing again will not change that: one more try, then stop
                     if ("sig_mismatch".equals(r.status) && attempt >= 1) break;
                     if (left < 15000) break;
                     // weak network: wait 2s, then 4s, then 8s. Other failures: 1s.
-                    pause = r.slowNet ? Math.min(8000L, 2000L << Math.min(attempt, 2)) : 1000;
+                    pause = r.slowNet ? Math.min(8000L, 2000L << Math.min(attempt, 2)) : 300;
                 }
-if (gaveUp && !learn && !"complete".equals(status)) {
+                if (gaveUp && !learn && !"complete".equals(status)) {
                     String base = message.isEmpty() ? "The network dropped the request" : message.replaceAll("[.\\s]+$", "");
                     message = base + ". Tried " + tries + (tries == 1 ? " time" : " times") + ". Nothing was bought.";
                 }
@@ -686,10 +702,14 @@ if (gaveUp && !learn && !"complete".equals(status)) {
                 message = String.valueOf(e.getMessage());
             } finally {
                 if (usedDialog) {
-                                        nap(cleanupDelayMs);
-                    UssdAccessibilityService.end();
+                    nap(cleanupDelayMs);
                     UssdAccessibilityService s = UssdAccessibilityService.instance;
-                    if (s != null) s.dismiss();
+                    if (s != null) {
+                        boolean closed = s.closeAll();
+                        Log.d(TAG, "USSD window closed=" + closed);
+                        nap(lastLive ? 2000 : 1500); // normal payments keep the short wait
+                    }
+                    UssdAccessibilityService.end(); // stops reading and gives the keyboard back, only after the window is closed
                 }
                 if (screen != null && screen.isHeld()) screen.release();
                 if (cpu != null && cpu.isHeld()) cpu.release();

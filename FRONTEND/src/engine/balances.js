@@ -138,8 +138,8 @@ export function commissionByDay(now = Date.now()) {
   let prev = null
   for (const s of snaps) {
     let delta
-    if (!prev) delta = 0                                          // first message: baseline only
-    else if (startOfWeek(prev.t) !== startOfWeek(s.t)) delta = s.total  // a new week began
+    if (!prev) delta = new Date(s.t).getDay() === 0 ? s.total : 0                                    // first message: only a Sunday one can be counted in full
+    else if (startOfWeek(prev.t) !== startOfWeek(s.t)) delta = new Date(s.t).getDay() === 0 ? s.total : 0  // a new week began
     else if (s.total >= prev.total) delta = s.total - prev.total  // normal growth
     else if (dayKey(s.t) > dayKey(prev.t)) delta = s.total        // total fell on a later day: week reset
     else continue                                                 // total fell on the same day: stale message, ignore it
@@ -155,21 +155,21 @@ export function commissionByDay(now = Date.now()) {
   return { values: values.map((v, i) => (i > today ? null : round2(v))), today }
 }
 // One-time repair: gives the week's missing commission back to the day it was lost on
+// One-time cleanup: removes the old "healing" amounts that put the whole week's total on one day
 export function healCommissionWeek(now = Date.now()) {
   const ws = startOfWeek(now)
-  const flag = 'ab:commission:healed:' + dayKey(ws)
+  const flag = 'ab:commission:unhealed:' + dayKey(ws)
   try {
     if (localStorage.getItem(flag)) return
-    const first = read(COMM_KEY, []).find((s) => s.t >= ws)
-    if (!first) return
-    const sum = commissionByDay(now).values.reduce((a, v) => a + (v || 0), 0)
-    const gap = round2(commissionThisWeek(now) - sum)
-    if (gap > 0.5) {
-      const adj = read(ADJ_KEY, {})
-      const k = dayKey(first.t)
-      adj[k] = round2((adj[k] || 0) + gap)
-      write(ADJ_KEY, adj)
+    const adj = read(ADJ_KEY, {})
+    let touched = false
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(ws)
+      d.setDate(d.getDate() + i)
+      const k = dayKey(d.getTime())
+      if (adj[k]) { delete adj[k]; touched = true }
     }
+    if (touched) write(ADJ_KEY, adj)
     localStorage.setItem(flag, '1')
     changed()
   } catch (e) {

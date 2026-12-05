@@ -56,14 +56,14 @@ final class EngineCore {
     private static final long ATTEMPT_GRACE_MS = 30_000;
     // One payment (all its retries) may use this long. No retry starts if it could not finish inside it.
     private static final long TX_BUDGET_MS = 4 * 60_000;
-        // The longest one USSD attempt may take. Settings can override it with "ussdTimeoutSec".
+    // The longest one USSD attempt may take. Settings can override it with "ussdTimeoutSec".
     private static final long DEFAULT_USSD_TIMEOUT_SEC = 60;
     private static volatile Thread lastUssdThread = null;
-// How many payments in a row ended with no reply from the phone (cut-off or timed out)
-private static int stallStreak = 0;
-// After this many in a row, the queue waits STALL_PAUSE_MS before dialing the next payment
-private static final int STALL_LIMIT = 2;
-private static final long STALL_PAUSE_MS = 5_000;
+    // How many payments in a row ended with no reply from the phone (cut-off or timed out)
+    private static int stallStreak = 0;
+    // After this many in a row, the queue waits STALL_PAUSE_MS before dialing the next payment
+    private static final int STALL_LIMIT = 2;
+    private static final long STALL_PAUSE_MS = 5_000;
     private static final Pattern SUCCESS_SCREEN = Pattern.compile(
         "successfully\\s+(purchased|bought|subscribed|activated|recommended)", Pattern.CASE_INSENSITIVE);
     private static final Pattern FAIL_SCREEN = Pattern.compile(
@@ -282,7 +282,7 @@ private static final long STALL_PAUSE_MS = 5_000;
         return "Completed".equals(s) || "Failed".equals(s) || "Skipped".equals(s) || "Unmatched".equals(s);
     }
     private static final int KEEP_SAVED = 300;    // finished rows the app has saved: newest 300 kept
-private static final int KEEP_UNSAVED = 4000; // finished rows the app has NOT saved yet: never dropped before this
+    private static final int KEEP_UNSAVED = 4000; // finished rows the app has NOT saved yet: never dropped before this
 
     // True when the app has saved this row exactly as it is now
     private static boolean saved(JSONObject o) {
@@ -340,7 +340,7 @@ private static final int KEEP_UNSAVED = 4000; // finished rows the app has NOT s
                     }
                     o.put("rev", o.optLong("rev", 1) + 1);
                 } catch (Exception e) {
-                           Log.e(TAG, "update", e);
+                    Log.e(TAG, "update", e);
                 }
                 CloudSync.onTx(c, o);
                 save(c, a);
@@ -350,31 +350,31 @@ private static final int KEEP_UNSAVED = 4000; // finished rows the app has NOT s
         }
     }
 
-      // What the app reads: the switches, the token charge counter and the transactions the app still needs.
+    // What the app reads: the switches, the token charge counter and the transactions the app still needs.
     // Finished rows the app has already saved are NOT sent again. At most 300 finished rows go in one call,
     // oldest first; the app asks again every 3 seconds, so a big backlog arrives in pieces.
     private static final int MAX_SYNC = 300;
-private static final int MAX_OPEN = 100;
+    private static final int MAX_OPEN = 100;
     static JSONObject state(Context c) {
         synchronized (LOCK) {
             JSONArray log = new JSONArray();
             try { log = new JSONArray(sp(c).getString("diag", "[]")); } catch (Exception ignored) { }
             JSONArray a = load(c);
             JSONArray out = new JSONArray();
-         int finished = 0;
-int opened = 0;
+            int finished = 0;
+            int opened = 0;
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.optJSONObject(i);
                 if (o == null) continue;
-boolean open = !terminal(o.optString("status"));
-if (saved(o)) continue; // the app already has this exact revision
-if (open) {
-    if (opened >= MAX_OPEN) continue;
-    opened++;
-} else {
-    if (finished >= MAX_SYNC) continue;
-    finished++;
-}
+                boolean open = !terminal(o.optString("status"));
+                if (saved(o)) continue; // the app already has this exact revision
+                if (open) {
+                    if (opened >= MAX_OPEN) continue;
+                    opened++;
+                } else {
+                    if (finished >= MAX_SYNC) continue;
+                    finished++;
+                }
                 try { out.put(new JSONObject(o.toString())); } catch (Exception ignored) { }
             }
             return obj("owner", owns(c), "running", running(c),
@@ -461,7 +461,7 @@ if (open) {
             String letters = (sender == null ? "" : sender).toLowerCase().replaceAll("[^a-z]", "");
             if (!letters.contains("mpesa") && !AuthorizedSenders.has(c, sender)) return; // numbers on the Authorized senders list also count
             if (time < ownerSince(c)) return; // older payments stay with the app's engine
-                        ingest(c, text, time);
+            ingest(c, text, time);
         } catch (Exception e) {
             Log.e(TAG, "native onSms", e);
         }
@@ -553,7 +553,7 @@ if (open) {
             "createdAt", now, "maskedPhone", p.maskedPhone,
             "smsAt", smsTime > 0 ? smsTime : now,
             "engine", "native");
-             add(c, tx);
+        add(c, tx);
         saveCustomerContact(c, cfg, p, blacklisted);
         Log.d(TAG, "native ingest " + p.code + " " + status);
         pump(c);
@@ -747,9 +747,9 @@ if (open) {
                             Notifier.alert(c, "idle", "", "");
                         }
                         if (stallStreak >= STALL_LIMIT) {
-    diag(c, stallStreak + " stalled payments in a row, pausing " + (STALL_PAUSE_MS / 1000) + "s so the phone can recover");
-    Thread.sleep(STALL_PAUSE_MS);
-}
+                            diag(c, stallStreak + " stalled payments in a row, pausing " + (STALL_PAUSE_MS / 1000) + "s so the phone can recover");
+                            Thread.sleep(STALL_PAUSE_MS);
+                        }
                         JSONObject usGap = EngineStore.snapshot(c).optJSONObject("ussd");
                         long gap = usGap != null ? usGap.optLong("betweenMs", 250)
                             : (EngineStore.snapshot(c).optJSONObject("config") == null ? 400
@@ -785,7 +785,7 @@ if (open) {
                         o.put("rev", o.optLong("rev", 1) + 1);
                         o.put("completedAt", System.currentTimeMillis());
                         o.put("responses", new JSONArray().put(resp("-",
-                                           "The app closed while this was processing. Check your balance, then retry.")));
+                            "The app closed while this was processing. Check your balance, then retry.")));
                         o.put("outcome", "pending");
                         CloudSync.onTx(c, o);
                         n++;
@@ -910,15 +910,10 @@ if (open) {
     }
 
     // Presses Back on whatever USSD dialog is still open, so the next payment starts from a clean screen
-    private static void closeUssdDialog() {
+     private static void closeUssdDialog() {
         try {
             UssdAccessibilityService s = UssdAccessibilityService.instance;
-            if (s == null) return;
-            s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
-            Thread.sleep(500);
-            s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            if (s != null) s.closeAll();
         } catch (Throwable ignored) { }
     }
 
@@ -1048,9 +1043,9 @@ if (open) {
             if ("Express".equals(mode)) totalMs = positive(us.optLong("expressTimeoutSec", 20), 20) * 1000;
         }
         long hardMs = positive(us != null ? us.optLong("ussdTimeoutSec", 0) : 0,
-    positive(cfg.optLong("ussdTimeoutSec", 0), DEFAULT_USSD_TIMEOUT_SEC)) * 1000;
-totalMs = hardMs;                    // this is now the real limit for the whole attempt
-stepMs = Math.min(stepMs, hardMs);
+            positive(cfg.optLong("ussdTimeoutSec", 0), DEFAULT_USSD_TIMEOUT_SEC)) * 1000;
+        totalMs = hardMs;                    // this is now the real limit for the whole attempt
+        stepMs = Math.min(stepMs, hardMs);
         int maxRetries = offer.optBoolean("autoRetry", false) ? Math.max(0, offer.optInt("retryCount", 0))
             : (us != null && us.optBoolean("autoRetry", false) ? 1 : 0);
         boolean retryFailed = offer.optBoolean("retryFailed", true);
@@ -1064,12 +1059,22 @@ stepMs = Math.min(stepMs, hardMs);
         for (;;) {
             attempt++;
             Waiter w = arm(phone);
-                        UssdFlow.allowRetry = maxRetries > 0;   // hidden re-dials only when auto-retry is on
+            UssdFlow.allowRetry = maxRetries > 0;   // hidden re-dials only when auto-retry is on
             JSONObject result = runUssdGuarded(c, ussd, mode, offer, slot, stepMs, keyMs, totalMs);
             String status = result.optString("status", "error");
             if ("no_reply".equals(status)) stallStreak++; else stallStreak = 0;
             String message = result.optString("message", "");
             boolean resultOk = "complete".equals(status);
+            diag(c, "attempt " + attempt + " status=" + status + " msg=" + brief(message));
+
+            // If the last step was never sent, nothing was bought. An SMS without this customer's
+            // number (e.g. "Thank you for choosing Safaricom" for the previous customer) must not count.
+            boolean sentLast = resultOk || "no_reply".equals(status);
+            if (!sentLast) {
+                synchronized (w) {
+                    if (w.got != null && !w.numbered) { w.got = null; w.text = ""; }
+                }
+            }
 
             rs = new JSONArray();
             JSONArray src = result.optJSONArray("responses");
@@ -1116,12 +1121,12 @@ stepMs = Math.min(stepMs, hardMs);
                 ok = "success".equals(conf.status);
                 if (!smsText.isEmpty()) rs.put(resp("SMS", smsText));
                 kind = ok ? "ok" : conf.reason != null ? "stop" : "failed";
-} else if (connAfterSend) {
-    kind = "conn";
-    rs.put(resp("-", "Connection problem screen and no success SMS came back."));
-} else if ("sig_mismatch".equals(status) || "wrong_path".equals(status) || message.toLowerCase().contains("accessibility")) {
-    kind = "stop";
-} else if ("no_reply".equals(status) || resultOk) {
+            } else if (connAfterSend) {
+                kind = "conn";
+                rs.put(resp("-", "Connection problem screen and no success SMS came back."));
+            } else if ("sig_mismatch".equals(status) || "wrong_path".equals(status) || message.toLowerCase().contains("accessibility")) {
+                kind = "stop";
+            } else if ("no_reply".equals(status) || resultOk) {
                 kind = "pending";
                 rs.put(resp("-", "No final reply or success message came back. Check the customer before retrying."));
             } else {
@@ -1135,7 +1140,6 @@ stepMs = Math.min(stepMs, hardMs);
             long spent = System.currentTimeMillis() - t0;
             // no retry unless a full extra attempt (pause + timeout + grace + SMS wait) still fits in the budget
             if (spent + retryMs + hardMs + 5_000 + confirmMs > TX_BUDGET_MS) {
-
                 rs.put(resp("-", "Stopped retrying: this payment used its time limit so the next customers are not kept waiting."));
                 update(c, id, obj("responses", rs));
                 diag(c, "retry budget used up for " + phone + " after " + attempt + " attempt(s)");
@@ -1149,7 +1153,7 @@ stepMs = Math.min(stepMs, hardMs);
             }
             Thread.sleep(retryMs);
         }
-if ("conn".equals(kind)) kind = "pending"; // still unknown after the last try: the owner must check, no backup offer
+        if ("conn".equals(kind)) kind = "pending"; // still unknown after the last try: the owner must check, no backup offer
         charge(c); // the engine dialed: one token, whatever the outcome
         // Fallback: only after a DEFINITE failure (all retries used) or "already recommended".
         // A timeout or no reply may have sold, so it never triggers a backup.
@@ -1251,7 +1255,7 @@ if ("conn".equals(kind)) kind = "pending"; // still unknown after the last try: 
             "fallbackNote", note, "fallbackTrigger", trigger, "fallbackFromId", tx.optString("id"),
             "fallbackFromName", offer.optString("name", ""), "fallbackNotify", m.optBoolean("notify", false),
             "fallbackPending", wait, "delayMin", delayMin, "engine", "native",
-                        "smsAt", tx.optLong("smsAt", tx.optLong("createdAt", now)),
+            "smsAt", tx.optLong("smsAt", tx.optLong("createdAt", now)),
             "cloudJobId", tx.optString("cloudJobId", ""),
             "autoRescheduled", !tx.optString("cloudJobId", "").isEmpty());
         add(c, fb);
@@ -1341,7 +1345,7 @@ if ("conn".equals(kind)) kind = "pending"; // still unknown after the last try: 
         }
     }
 
-     // The phone always takes a cloud job; the queue itself decides whether it can dial it
+    // The phone always takes a cloud job; the queue itself decides whether it can dial it
     static String cloudBlocker(Context c) {
         return null;
     }

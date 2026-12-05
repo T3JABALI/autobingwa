@@ -446,13 +446,15 @@ public void portalBeat(PluginCall call) {
         }
     }
 
-    // Runs a USSD code on one SIM without opening the dialer, and returns the reply text.
+    // Runs a short USSD code (like *144#) and returns the reply text.
+    // It goes through UssdFlow, so it waits behind any payment that is dialing,
+    // and if the phone refuses the silent request it uses the dialer window instead.
     @PluginMethod
     public void runUssd(final PluginCall call) {
         final String code = call.getString("code", "");
-                final long timeoutMs = call.getLong("timeoutMs", 40000L);
         final Integer slotArg = call.getInt("slot", 0);
         final int slot = slotArg == null ? 0 : slotArg;
+        final long timeoutMs = call.getLong("timeoutMs", 60000L);
         if (code == null || code.trim().isEmpty()) {
             call.reject("No USSD code given");
             return;
@@ -461,57 +463,41 @@ public void portalBeat(PluginCall call) {
             call.reject("Phone permission not granted");
             return;
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            call.reject("This Android version cannot run USSD silently");
-            return;
-        }
-        try {
-            SubscriptionManager sm = getContext().getSystemService(SubscriptionManager.class);
-            SubscriptionInfo info = sm.getActiveSubscriptionInfoForSimSlotIndex(slot);
-            if (info == null) {
-                // a phone with one SIM: use it whatever slot was chosen
-                List<SubscriptionInfo> actives = sm.getActiveSubscriptionInfoList();
-                if (actives != null && actives.size() == 1) info = actives.get(0);
-            }
-            if (info == null) {
-                call.reject("No SIM found in slot " + (slot + 1));
-                return;
-            }
-            TelephonyManager base = (TelephonyManager) getContext().getSystemService(android.content.Context.TELEPHONY_SERVICE);
-            TelephonyManager tm = base.createForSubscriptionId(info.getSubscriptionId());
-
-            final AtomicBoolean done = new AtomicBoolean(false);
-            final Handler handler = new Handler(Looper.getMainLooper());
-            handler.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    if (done.compareAndSet(false, true)) call.reject("The USSD request timed out");
-                }
-                 }, timeoutMs);
-
-            tm.sendUssdRequest(code.trim(), new TelephonyManager.UssdResponseCallback() {
-                @Override
-                public void onReceiveUssdResponse(TelephonyManager t, String request, CharSequence response) {
-                    if (!done.compareAndSet(false, true)) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    JSObject r = null;
+                    String text = "";
+                    for (int tryNo = 0; tryNo < 4; tryNo++) {
+                        r = UssdFlow.run(getContext(), slot, code.trim(), new String[0],
+                            20000L, 80L, timeoutMs, true);
+                        text = "";
+                        JSONArray rs = r.optJSONArray("responses");
+                        if (rs != null && rs.length() > 0) {
+                            JSONObject last = rs.optJSONObject(rs.length() - 1);
+                            if (last != null) text = last.optString("text", "");
+                        }
+                        // "Invalid choice" means the dial hit an old session: wait for it to end, then ask again
+                        if (!text.toLowerCase().contains("invalid choice")) break;
+                        text = "";
+                        try { Thread.sleep(800); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                    }
+                    if (text.isEmpty()) {
+                        String msg = r.optString("message", "");
+                        call.reject(msg.isEmpty() ? "No answer came back (" + r.optString("status", "error") + ")" : msg);
+                        return;
+                    }
                     JSObject out = new JSObject();
                     out.put("ok", true);
-                    out.put("text", response == null ? "" : response.toString());
+                    out.put("text", text);
                     call.resolve(out);
+                } catch (Exception e) {
+                    call.reject("USSD error: " + e.getMessage());
                 }
-
-                @Override
-                public void onReceiveUssdResponseFailed(TelephonyManager t, String request, int failureCode) {
-                    if (!done.compareAndSet(false, true)) return;
-                    call.reject("USSD failed, code " + failureCode);
-                }
-            }, handler);
-        } catch (SecurityException e) {
-            call.reject("Not allowed to run USSD: " + e.getMessage());
-        } catch (Exception e) {
-            call.reject("USSD error: " + e.getMessage());
-        }
+            }
+        }).start();
     }
-
     // True when the accessibility service is switched on
     @PluginMethod
     public void ussdServiceStatus(PluginCall call) {

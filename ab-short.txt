@@ -1,0 +1,600 @@
+﻿callbackId: 103731841, 
+pluginId: AutoBingwa, 
+methodName: runUssd
+12-05 18:18:18.454 
+V/Capacitor(19494): callback: 
+103731841, pluginId: 
+AutoBingwa, methodName: 
+runUssd, methodData: 
+{"code":"*144#","slot":0}
+12-05 18:18:18.459 
+W/TelephonyPermissions(28126): 
+reportAccessDeniedToReadIdentif
+iers:com.autobingwa.app:getActi
+veSubscriptionInfoForSimSlotInd
+ex:2
+12-05 18:18:18.878 
+I/BufferQueueProducer( 1358): [
+VRI-com.autobingwa.app/com.auto
+bingwa.app.MainActivity$_19494#
+564723](this:0xb400007ae235e670
+,id:-1,api:0,p:-1,c:1358) 
+queueBuffer: fps=31.65 
+dur=1011.06 max=666.90 
+min=10.93
+12-05 18:18:19.406 
+D/SurfaceFlinger( 1358):       
+ DEVICE |           
+83726092468249 | 00002102 | 
+RGBA_8888    |    0.0    0.0 
+1080.0 2340.0 |    0    0 1080 
+2340 | VRI-com.autobingwa.app/c
+om.autobingwa.app.MainActivity$
+_19494#564723 (160)
+12-05 18:18:19.878 
+I/BufferQueueProducer( 1358): [
+VRI-com.autobingwa.app/com.auto
+bingwa.app.MainActivity$_19494#
+564723](this:0xb400007ae235e670
+,id:-1,api:0,p:-1,c:1358) 
+queueBuffer: fps=84.99 
+dur=1000.11 max=22.31 min=9.94
+12-05 18:18:20.097 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731842, 
+pluginId: AutoBingwa, 
+methodName: nativeState
+12-05 18:18:20.097 
+V/Capacitor(19494): callback: 
+103731842, pluginId: 
+AutoBingwa, methodName: 
+nativeState, methodData: {}
+12-05 18:18:20.106 
+I/Capacitor/Console(19494): 
+File:  - Line 333 - Msg: {"owne
+r":true,"running":true,"charges
+Total":0,"transactions":[],"dia
+g":["12-05 17:38:26 contacts: 
+emilio ltachamwa lesupeer 
+AutoBingwa -> saved","12-05 
+18:07:06 LAST EXIT 12-05 
+16:14:50 USER REQUESTED | 
+[REMOVE TASK] remove 
+task","12-05 18:07:06 LAST 
+EXIT 12-05 16:16:20 USER 
+REQUESTED | [REMOVE TASK] 
+remove task","12-05 18:07:06 
+LAST EXIT 12-05 16:19:48 USER 
+REQUESTED | [REMOVE TASK] 
+remove task","12-05 18:07:06 
+LAST EXIT 12-05 16:24:31 USER 
+REQUESTED | [REMOVE TASK] 
+remove task","12-05 18:07:06 
+LAST EXIT 12-05 18:06:47 USER 
+REQUESTED | [FORCE STOP] stop 
+com.autobingwa.app due to from 
+pid 19073","12-05 18:07:06 
+LAST EXIT 12-05 18:06:47 OTHER 
+| [ISOLATED NOT NEEDED] 
+isolated not needed","12-05 
+18:07:06 cleared 1 payment(s) 
+left in Processing","12-05 
+18:07:06 attempt 1 
+status=error msg=Turn on the 
+AutoBingwa accessibility 
+service first","12-05 18:07:24 
+attempt 1 status=ended_early 
+msg=","12-05 18:07:58 attempt 
+2 status=complete msg=","12-05 
+18:08:16 attempt 1 
+status=complete msg=","12-05 
+18:09:20 attempt 1 
+status=ended_early msg=The 
+first screen was not the 
+expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:09:38 
+attempt 2 status=complete 
+msg=","12-05 18:13:36 attempt 
+1 status=ended_early msg=The 
+first screen was not the 
+expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:13:54 
+attempt 2 status=complete 
+msg=","12-05 18:14:05 attempt 
+1 status=complete msg=","12-05 
+18:15:25 attempt 1 
+status=complete msg=","12-05 
+18:15:41 attempt 1 
+status=ended_early msg=The 
+first screen was not the 
+expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:16:02 
+attempt 2 status=ended_early 
+msg=The first screen was not 
+the expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:16:13 
+attempt 1 status=complete 
+msg=","12-05 18:16:59 attempt 
+1 status=complete msg=","12-05 
+18:17:52 attempt 1 
+status=complete msg=","12-05 
+18:18:12 attempt 1 
+status=complete msg="]}
+12-05 18:18:20.829 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731843, 
+pluginId: AutoBingwa, 
+methodName: peekSms
+12-05 18:18:20.829 
+V/Capacitor(19494): callback: 
+103731843, pluginId: 
+AutoBingwa, methodName: 
+peekSms, methodData: {}
+12-05 18:18:20.841 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731844, 
+pluginId: AutoBingwa, 
+methodName: nativeOwner
+12-05 18:18:20.842 
+V/Capacitor(19494): callback: 
+103731844, pluginId: 
+AutoBingwa, methodName: 
+nativeOwner, methodData: {}
+12-05 18:18:20.854 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731845, 
+pluginId: AutoBingwa, 
+methodName: cloudStatus
+12-05 18:18:20.854 
+V/Capacitor(19494): callback: 
+103731845, pluginId: 
+AutoBingwa, methodName: 
+cloudStatus, methodData: {}
+12-05 18:18:21.444 
+I/SurfaceFlinger( 1358): [VRI-c
+om.autobingwa.app/com.autobingw
+a.app.MainActivity$_19494#56472
+3] setFrameRateCategory: 
+NoPreference
+12-05 18:18:22.982 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731846, 
+pluginId: AutoBingwa, 
+methodName: heartbeat
+12-05 18:18:22.983 
+V/Capacitor(19494): callback: 
+103731846, pluginId: 
+AutoBingwa, methodName: 
+heartbeat, methodData: {}
+12-05 18:18:23.089 
+I/SurfaceFlinger( 1358): [VRI-c
+om.autobingwa.app/com.autobingw
+a.app.MainActivity$_19494#56472
+3] setFrameRateCategory: 
+HighHint
+12-05 18:18:23.096 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731847, 
+pluginId: AutoBingwa, 
+methodName: nativeState
+12-05 18:18:23.096 
+V/Capacitor(19494): callback: 
+103731847, pluginId: 
+AutoBingwa, methodName: 
+nativeState, methodData: {}
+12-05 18:18:23.099 
+I/Capacitor/Console(19494): 
+File:  - Line 333 - Msg: {"owne
+r":true,"running":true,"charges
+Total":0,"transactions":[],"dia
+g":["12-05 17:38:26 contacts: 
+emilio ltachamwa lesupeer 
+AutoBingwa -> saved","12-05 
+18:07:06 LAST EXIT 12-05 
+16:14:50 USER REQUESTED | 
+[REMOVE TASK] remove 
+task","12-05 18:07:06 LAST 
+EXIT 12-05 16:16:20 USER 
+REQUESTED | [REMOVE TASK] 
+remove task","12-05 18:07:06 
+LAST EXIT 12-05 16:19:48 USER 
+REQUESTED | [REMOVE TASK] 
+remove task","12-05 18:07:06 
+LAST EXIT 12-05 16:24:31 USER 
+REQUESTED | [REMOVE TASK] 
+remove task","12-05 18:07:06 
+LAST EXIT 12-05 18:06:47 USER 
+REQUESTED | [FORCE STOP] stop 
+com.autobingwa.app due to from 
+pid 19073","12-05 18:07:06 
+LAST EXIT 12-05 18:06:47 OTHER 
+| [ISOLATED NOT NEEDED] 
+isolated not needed","12-05 
+18:07:06 cleared 1 payment(s) 
+left in Processing","12-05 
+18:07:06 attempt 1 
+status=error msg=Turn on the 
+AutoBingwa accessibility 
+service first","12-05 18:07:24 
+attempt 1 status=ended_early 
+msg=","12-05 18:07:58 attempt 
+2 status=complete msg=","12-05 
+18:08:16 attempt 1 
+status=complete msg=","12-05 
+18:09:20 attempt 1 
+status=ended_early msg=The 
+first screen was not the 
+expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:09:38 
+attempt 2 status=complete 
+msg=","12-05 18:13:36 attempt 
+1 status=ended_early msg=The 
+first screen was not the 
+expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:13:54 
+attempt 2 status=complete 
+msg=","12-05 18:14:05 attempt 
+1 status=complete msg=","12-05 
+18:15:25 attempt 1 
+status=complete msg=","12-05 
+18:15:41 attempt 1 
+status=ended_early msg=The 
+first screen was not the 
+expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:16:02 
+attempt 2 status=ended_early 
+msg=The first screen was not 
+the expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:16:13 
+attempt 1 status=complete 
+msg=","12-05 18:16:59 attempt 
+1 status=complete msg=","12-05 
+18:17:52 attempt 1 
+status=complete msg=","12-05 
+18:18:12 attempt 1 
+status=complete msg="]}
+12-05 18:18:23.164 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731848, 
+pluginId: AutoBingwa, 
+methodName: getSims
+12-05 18:18:23.164 
+V/Capacitor(19494): callback: 
+103731848, pluginId: 
+AutoBingwa, methodName: 
+getSims, methodData: {}
+12-05 18:18:23.170 
+W/TelephonyPermissions(28126): 
+reportAccessDeniedToReadIdentif
+iers:com.autobingwa.app:getActi
+veSubscriptionInfoList:2
+12-05 18:18:23.201 
+I/BufferQueueProducer( 1358): [
+VRI-com.autobingwa.app/com.auto
+bingwa.app.MainActivity$_19494#
+564723](this:0xb400007ae235e670
+,id:-1,api:0,p:-1,c:1358) 
+queueBuffer: fps=8.43 
+dur=3322.80 max=2966.88 
+min=10.71
+12-05 18:18:23.730 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731849, 
+pluginId: AutoBingwa, 
+methodName: runUssd
+12-05 18:18:23.730 
+V/Capacitor(19494): callback: 
+103731849, pluginId: 
+AutoBingwa, methodName: 
+runUssd, methodData: 
+{"code":"*144#","slot":0}
+12-05 18:18:23.735 
+W/TelephonyPermissions(28126): 
+reportAccessDeniedToReadIdentif
+iers:com.autobingwa.app:getActi
+veSubscriptionInfoForSimSlotInd
+ex:2
+12-05 18:18:24.212 
+I/BufferQueueProducer( 1358): [
+VRI-com.autobingwa.app/com.auto
+bingwa.app.MainActivity$_19494#
+564723](this:0xb400007ae235e670
+,id:-1,api:0,p:-1,c:1358) 
+queueBuffer: fps=39.56 
+dur=1011.05 max=577.74 
+min=10.92
+12-05 18:18:25.212 
+I/BufferQueueProducer( 1358): [
+VRI-com.autobingwa.app/com.auto
+bingwa.app.MainActivity$_19494#
+564723](this:0xb400007ae235e670
+,id:-1,api:0,p:-1,c:1358) 
+queueBuffer: fps=83.97 
+dur=1000.37 max=22.35 min=10.60
+12-05 18:18:25.834 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731850, 
+pluginId: AutoBingwa, 
+methodName: peekSms
+12-05 18:18:25.835 
+V/Capacitor(19494): callback: 
+103731850, pluginId: 
+AutoBingwa, methodName: 
+peekSms, methodData: {}
+12-05 18:18:25.845 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731851, 
+pluginId: AutoBingwa, 
+methodName: nativeOwner
+12-05 18:18:25.845 
+V/Capacitor(19494): callback: 
+103731851, pluginId: 
+AutoBingwa, methodName: 
+nativeOwner, methodData: {}
+12-05 18:18:25.853 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731852, 
+pluginId: AutoBingwa, 
+methodName: cloudStatus
+12-05 18:18:25.853 
+V/Capacitor(19494): callback: 
+103731852, pluginId: 
+AutoBingwa, methodName: 
+cloudStatus, methodData: {}
+12-05 18:18:26.098 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731853, 
+pluginId: AutoBingwa, 
+methodName: nativeState
+12-05 18:18:26.098 
+V/Capacitor(19494): callback: 
+103731853, pluginId: 
+AutoBingwa, methodName: 
+nativeState, methodData: {}
+12-05 18:18:26.109 
+I/Capacitor/Console(19494): 
+File:  - Line 333 - Msg: {"owne
+r":true,"running":true,"charges
+Total":0,"transactions":[],"dia
+g":["12-05 17:38:26 contacts: 
+emilio ltachamwa lesupeer 
+AutoBingwa -> saved","12-05 
+18:07:06 LAST EXIT 12-05 
+16:14:50 USER REQUESTED | 
+[REMOVE TASK] remove 
+task","12-05 18:07:06 LAST 
+EXIT 12-05 16:16:20 USER 
+REQUESTED | [REMOVE TASK] 
+remove task","12-05 18:07:06 
+LAST EXIT 12-05 16:19:48 USER 
+REQUESTED | [REMOVE TASK] 
+remove task","12-05 18:07:06 
+LAST EXIT 12-05 16:24:31 USER 
+REQUESTED | [REMOVE TASK] 
+remove task","12-05 18:07:06 
+LAST EXIT 12-05 18:06:47 USER 
+REQUESTED | [FORCE STOP] stop 
+com.autobingwa.app due to from 
+pid 19073","12-05 18:07:06 
+LAST EXIT 12-05 18:06:47 OTHER 
+| [ISOLATED NOT NEEDED] 
+isolated not needed","12-05 
+18:07:06 cleared 1 payment(s) 
+left in Processing","12-05 
+18:07:06 attempt 1 
+status=error msg=Turn on the 
+AutoBingwa accessibility 
+service first","12-05 18:07:24 
+attempt 1 status=ended_early 
+msg=","12-05 18:07:58 attempt 
+2 status=complete msg=","12-05 
+18:08:16 attempt 1 
+status=complete msg=","12-05 
+18:09:20 attempt 1 
+status=ended_early msg=The 
+first screen was not the 
+expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:09:38 
+attempt 2 status=complete 
+msg=","12-05 18:13:36 attempt 
+1 status=ended_early msg=The 
+first screen was not the 
+expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:13:54 
+attempt 2 status=complete 
+msg=","12-05 18:14:05 attempt 
+1 status=complete msg=","12-05 
+18:15:25 attempt 1 
+status=complete msg=","12-05 
+18:15:41 attempt 1 
+status=ended_early msg=The 
+first screen was not the 
+expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:16:02 
+attempt 2 status=ended_early 
+msg=The first screen was not 
+the expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:16:13 
+attempt 1 status=complete 
+msg=","12-05 18:16:59 attempt 
+1 status=complete msg=","12-05 
+18:17:52 attempt 1 
+status=complete msg=","12-05 
+18:18:12 attempt 1 
+status=complete msg="]}
+12-05 18:18:26.723 
+I/SurfaceFlinger( 1358): [VRI-c
+om.autobingwa.app/com.autobingw
+a.app.MainActivity$_19494#56472
+3] setFrameRateCategory: 
+NoPreference
+12-05 18:18:27.975 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731854, 
+pluginId: AutoBingwa, 
+methodName: heartbeat
+12-05 18:18:27.975 
+V/Capacitor(19494): callback: 
+103731854, pluginId: 
+AutoBingwa, methodName: 
+heartbeat, methodData: {}
+12-05 18:18:29.112 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731855, 
+pluginId: AutoBingwa, 
+methodName: nativeState
+12-05 18:18:29.113 
+V/Capacitor(19494): callback: 
+103731855, pluginId: 
+AutoBingwa, methodName: 
+nativeState, methodData: {}
+12-05 18:18:29.124 
+I/Capacitor/Console(19494): 
+File:  - Line 333 - Msg: {"owne
+r":true,"running":true,"charges
+Total":0,"transactions":[],"dia
+g":["12-05 17:38:26 contacts: 
+emilio ltachamwa lesupeer 
+AutoBingwa -> saved","12-05 
+18:07:06 LAST EXIT 12-05 
+16:14:50 USER REQUESTED | 
+[REMOVE TASK] remove 
+task","12-05 18:07:06 LAST 
+EXIT 12-05 16:16:20 USER 
+REQUESTED | [REMOVE TASK] 
+remove task","12-05 18:07:06 
+LAST EXIT 12-05 16:19:48 USER 
+REQUESTED | [REMOVE TASK] 
+remove task","12-05 18:07:06 
+LAST EXIT 12-05 16:24:31 USER 
+REQUESTED | [REMOVE TASK] 
+remove task","12-05 18:07:06 
+LAST EXIT 12-05 18:06:47 USER 
+REQUESTED | [FORCE STOP] stop 
+com.autobingwa.app due to from 
+pid 19073","12-05 18:07:06 
+LAST EXIT 12-05 18:06:47 OTHER 
+| [ISOLATED NOT NEEDED] 
+isolated not needed","12-05 
+18:07:06 cleared 1 payment(s) 
+left in Processing","12-05 
+18:07:06 attempt 1 
+status=error msg=Turn on the 
+AutoBingwa accessibility 
+service first","12-05 18:07:24 
+attempt 1 status=ended_early 
+msg=","12-05 18:07:58 attempt 
+2 status=complete msg=","12-05 
+18:08:16 attempt 1 
+status=complete msg=","12-05 
+18:09:20 attempt 1 
+status=ended_early msg=The 
+first screen was not the 
+expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:09:38 
+attempt 2 status=complete 
+msg=","12-05 18:13:36 attempt 
+1 status=ended_early msg=The 
+first screen was not the 
+expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:13:54 
+attempt 2 status=complete 
+msg=","12-05 18:14:05 attempt 
+1 status=complete msg=","12-05 
+18:15:25 attempt 1 
+status=complete msg=","12-05 
+18:15:41 attempt 1 
+status=ended_early msg=The 
+first screen was not the 
+expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:16:02 
+attempt 2 status=ended_early 
+msg=The first screen was not 
+the expected menu. Nothing was 
+typed or bought. Tried 2 
+times. Nothing was 
+bought.","12-05 18:16:13 
+attempt 1 status=complete 
+msg=","12-05 18:16:59 attempt 
+1 status=complete msg=","12-05 
+18:17:52 attempt 1 
+status=complete msg=","12-05 
+18:18:12 attempt 1 
+status=complete msg="]}
+12-05 18:18:30.833 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731856, 
+pluginId: AutoBingwa, 
+methodName: peekSms
+12-05 18:18:30.834 
+V/Capacitor(19494): callback: 
+103731856, pluginId: 
+AutoBingwa, methodName: 
+peekSms, methodData: {}
+12-05 18:18:30.852 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731857, 
+pluginId: AutoBingwa, 
+methodName: nativeOwner
+12-05 18:18:30.852 
+V/Capacitor(19494): callback: 
+103731857, pluginId: 
+AutoBingwa, methodName: 
+nativeOwner, methodData: {}
+12-05 18:18:30.866 
+V/Capacitor/Plugin(19494): To 
+native (Capacitor plugin): 
+callbackId: 103731858, 
+pluginId: AutoBingwa, 
+methodName: cloudStatus
+12-05 18:18:30.866 
+V/Capacitor(19494): callback: 
+103731858, pluginId: 
+AutoBingwa, methodName: 
+cloudStatus, methodData: {}
