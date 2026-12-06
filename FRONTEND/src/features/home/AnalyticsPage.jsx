@@ -3,9 +3,9 @@ import { GlowChart, WEEKDAYS } from './CommissionChart.jsx'
 import { subscribe, loadTransactions, loadCustomers } from './dataStore.js'
 import CustomersView from './CustomersView.jsx'
 const DAY = 86400000
-const HOUR_START = 6 // first 3-hour block starts at 6 AM
-const BLOCKS = 6 // 6 blocks of 3 hours: 6 AM to midnight
-const BLOCK_LABELS = ['6AM', '9AM', '12PM', '3PM', '6PM', '9PM']
+const HOUR_START = 0 // first 3-hour block starts at midnight
+const BLOCKS = 8 // 8 blocks of 3 hours: the whole day
+const BLOCK_LABELS = ['12AM', '3AM', '6AM', '9AM', '12PM', '3PM', '6PM', '9PM']
 const PERIODS = [['today', 'Today'], ['week', 'This week'], ['month', 'This month']]
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100
@@ -86,7 +86,7 @@ export default function AnalyticsPage({ txs = [], now = Date.now() }) {
   done.forEach((t) => {
     if (t.at >= dayStart && t.at < dayStart + DAY) {
       const b = Math.floor((new Date(t.at).getHours() - HOUR_START) / 3)
-      if (b >= 0 && b < BLOCKS) hourly[b] += t.money - t.air
+      if (b >= 0 && b < BLOCKS) hourly[b] += 1
     }
   })
   const nowBlock = Math.max(-1, Math.min(BLOCKS - 1, Math.floor((new Date(now).getHours() - HOUR_START) / 3)))
@@ -170,9 +170,9 @@ export default function AnalyticsPage({ txs = [], now = Date.now() }) {
 
           <div className="an-card">
             <h3 className="an-title">Hourly performance</h3>
-            <p className="an-sub">Revenue by the hour (today), every 3 hours</p>
+            <p className="an-sub">Number of transactions today, every 3 hours</p>
             <div className="an-chart">
-              <GlowChart uid="hr" labels={BLOCK_LABELS} upto={nowBlock} highlight={nowBlock} showValues
+              <GlowChart uid="hr" labels={BLOCK_LABELS} upto={nowBlock} highlight={nowBlock} showValues unit="Txns"
                 series={[{ values: hourly, color: 'var(--primary)', fill: true }]} />
             </div>
           </div>

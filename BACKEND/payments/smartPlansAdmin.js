@@ -63,6 +63,7 @@ export async function initSmartTables(pool) {
     ussd TEXT NOT NULL, steps JSONB NOT NULL DEFAULT '[]', sig JSONB, tw JSONB NOT NULL DEFAULT '{}',
     active BOOLEAN NOT NULL DEFAULT true, sort INT NOT NULL DEFAULT 0, pub JSONB,
     rev BIGINT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
+  await pool.query(`ALTER TABLE smart_plans ADD COLUMN IF NOT EXISTS price INT NOT NULL DEFAULT 0`)
   await pool.query(`CREATE TABLE IF NOT EXISTS admin_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '')`)
   const { rows } = await pool.query('SELECT count(*)::int AS n FROM smart_plans')
   if (rows[0].n === 0) {
@@ -76,13 +77,15 @@ export async function initSmartTables(pool) {
     }
     console.log('Smart plans seeded:', SEED.length)
   }
+  // Plans made before the offer price existed: start the offer price at the Safaricom price
+  await pool.query('UPDATE smart_plans SET price = saf_price WHERE price = 0')
 }
 
 // What users receive: the last published copy of a plan
-const pubOf = (r) => ({ group: r.grp, name: r.name, safPrice: r.saf_price, ussd: r.ussd, steps: r.steps, sig: r.sig, tw: r.tw })
+const pubOf = (r) => ({ group: r.grp, name: r.name, safPrice: r.saf_price, price: r.price, ussd: r.ussd, steps: r.steps, sig: r.sig, tw: r.tw })
 
 const toAdmin = (r) => ({
-  sid: r.sid, group: r.grp, name: r.name, safPrice: r.saf_price, ussd: r.ussd, tw: r.tw, active: r.active, sort: r.sort,
+  sid: r.sid, group: r.grp, name: r.name, safPrice: r.saf_price, price: r.price, ussd: r.ussd, tw: r.tw, active: r.active, sort: r.sort,
   // draft = never published, relearn = USSD changed and users still have the old copy, published = live
   status: !r.pub ? 'draft' : r.sig ? 'published' : 'relearn',
   hasSig: !!r.sig,
@@ -114,7 +117,7 @@ export function mountSmartRoutes({ app, pool, requireAdmin, sbAdmin }) {
         const groups = []
         const plans = rows.map((r) => {
           if (!groups.includes(r.pub.group)) groups.push(r.pub.group)
-          return { sid: r.sid, ...r.pub, rev: Number(r.rev) }
+          return { sid: r.sid, ...r.pub, price: r.pub.price ?? r.pub.safPrice, rev: Number(r.rev) }
         })
         res.json({ version, groups, plans })
       } catch (e) {
@@ -152,18 +155,20 @@ export function mountSmartRoutes({ app, pool, requireAdmin, sbAdmin }) {
     try {
       const b = req.body || {}
       const grp = str(b.group, 30).trim(), name = str(b.name, 80).trim(), ussd = normUssd(b.ussd), price = Math.round(num(b.safPrice))
+      const offer = Math.round(num(b.price))
       if (!grp) return res.status(400).json({ error: 'Choose or type a group.' })
       if (!name) return res.status(400).json({ error: 'Enter the plan name.' })
       const e = ussdError(ussd)
       if (e) return res.status(400).json({ error: e })
       if (!(price > 0) || price > 100000) return res.status(400).json({ error: 'Enter the Safaricom price.' })
+      if (!(offer > 0) || offer > 100000) return res.status(400).json({ error: 'Enter the offer price.' })
       const tw = b.tw ? cleanTw(b.tw) : NO_TW
       if (tw.on && tw.from === tw.until) return res.status(400).json({ error: 'The start and end time cannot be the same.' })
       const sid = 'sd-' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex')
       const { rows } = await pool.query('SELECT COALESCE(MAX(sort),0)+10 AS s FROM smart_plans')
       await pool.query(
-        `INSERT INTO smart_plans (sid,grp,name,saf_price,ussd,steps,tw,sort,rev) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9)`,
-        [sid, grp, name, price, ussd, JSON.stringify(stepsOf(ussd)), JSON.stringify(tw), rows[0].s, Date.now()])
+        `INSERT INTO smart_plans (sid,grp,name,saf_price,price,ussd,steps,tw,sort,rev) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10)`,
+        [sid, grp, name, price, offer, ussd, JSON.stringify(stepsOf(ussd)), JSON.stringify(tw), rows[0].s, Date.now()])
       res.json({ ok: true, sid })
     } catch (e) { fail(res, 'smart add')(e) }
   })
@@ -177,6 +182,7 @@ export function mountSmartRoutes({ app, pool, requireAdmin, sbAdmin }) {
       if (b.name !== undefined) n.name = str(b.name, 80).trim()
       if (b.group !== undefined) n.grp = str(b.group, 30).trim()
       if (b.safPrice !== undefined) n.saf_price = Math.round(num(b.safPrice))
+      if (b.price !== undefined) n.price = Math.round(num(b.price))
       if (b.tw !== undefined) n.tw = cleanTw(b.tw)
       if (b.active !== undefined) n.active = !!b.active
       if (b.sort !== undefined) n.sort = Math.round(num(b.sort))
@@ -193,13 +199,14 @@ export function mountSmartRoutes({ app, pool, requireAdmin, sbAdmin }) {
       if (!n.name) return res.status(400).json({ error: 'Enter the plan name.' })
       if (!n.grp) return res.status(400).json({ error: 'Choose or type a group.' })
       if (!(n.saf_price > 0) || n.saf_price > 100000) return res.status(400).json({ error: 'Enter the Safaricom price.' })
+      if (!(n.price > 0) || n.price > 100000) return res.status(400).json({ error: 'Enter the offer price.' })
       if (n.tw.on && n.tw.from === n.tw.until) return res.status(400).json({ error: 'The start and end time cannot be the same.' })
       // Users keep the old USSD and signature until the new signature is saved. Everything else goes live now.
-      if (cur.pub) n.pub = { ...cur.pub, group: n.grp, name: n.name, safPrice: n.saf_price, tw: n.tw }
+      if (cur.pub) n.pub = { ...cur.pub, group: n.grp, name: n.name, safPrice: n.saf_price, price: n.price, tw: n.tw }
       await pool.query(
-        `UPDATE smart_plans SET grp=$2,name=$3,saf_price=$4,ussd=$5,steps=$6::jsonb,sig=$7::jsonb,tw=$8::jsonb,active=$9,sort=$10,pub=$11::jsonb,rev=$12 WHERE sid=$1`,
+        `UPDATE smart_plans SET grp=$2,name=$3,saf_price=$4,ussd=$5,steps=$6::jsonb,sig=$7::jsonb,tw=$8::jsonb,active=$9,sort=$10,pub=$11::jsonb,rev=$12,price=$13 WHERE sid=$1`,
         [cur.sid, n.grp, n.name, n.saf_price, n.ussd, JSON.stringify(n.steps), n.sig ? JSON.stringify(n.sig) : null,
-          JSON.stringify(n.tw), n.active, n.sort, n.pub ? JSON.stringify(n.pub) : null, Date.now()])
+          JSON.stringify(n.tw), n.active, n.sort, n.pub ? JSON.stringify(n.pub) : null, Date.now(), n.price])
       res.json({ ok: true, needsLearn: ussdChanged })
     } catch (e) { fail(res, 'smart edit')(e) }
   })

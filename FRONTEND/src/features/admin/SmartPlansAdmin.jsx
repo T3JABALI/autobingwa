@@ -19,7 +19,7 @@ const STATUS = {
   relearn: ['Re-learn needed', 'warn'],
 }
 const blank = () => ({
-  sid: '', group: '', name: '', ussd: '', safPrice: '', active: true,
+  sid: '', group: '', name: '', ussd: '', safPrice: '', price: '', active: true,
   tw: { on: false, from: '19:00', until: '23:00' },
 })
 
@@ -119,12 +119,12 @@ export default function SmartPlansAdmin() {
             <button className="sa-head" onClick={() => setOpenSid(open ? null : p.sid)} aria-expanded={open}>
               <div className="sa-line1">
                 <span className="sa-name">{p.name}</span>
-                <span className="sa-price">KES {p.safPrice}</span>
+                <span className="sa-price" title="Offer price">KES {p.price || p.safPrice}</span>
               </div>
               <code className="sa-ussd">{p.ussd}</code>
               <div className="sa-line3">
                 <span className="sa-meta">
-                  {p.group}
+                  {p.group} · Safaricom {p.safPrice}
                   {p.tw && p.tw.on ? ` · 🕒 ${t12(p.tw.from)} to ${t12(p.tw.until)}` : ''}
                   {p.active ? '' : ' · hidden'}
                 </span>
@@ -163,7 +163,8 @@ export default function SmartPlansAdmin() {
 }
 
 function EditSheet({ start, isNew, groups, onClose, onSaved }) {
-  const [f, setF] = useState({ ...start, safPrice: String(start.safPrice || ''), tw: { ...start.tw } })
+  const [f, setF] = useState({ ...start, safPrice: String(start.safPrice || ''), price: String(start.price || ''), tw: { ...start.tw } })
+  const profit = Number(f.price) - Number(f.safPrice)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }))
@@ -177,10 +178,11 @@ function EditSheet({ start, isNew, groups, onClose, onSaved }) {
     if (!f.name.trim()) return setErr('Enter the plan name')
     if (!ussd.includes('AB')) return setErr('The USSD code must contain AB where the phone number goes')
     if (!(Number(f.safPrice) > 0)) return setErr('Enter the Safaricom price')
+    if (!(Number(f.price) > 0)) return setErr('Enter the offer price')
     if (f.tw.on && f.tw.from === f.tw.until) return setErr('The start and end time cannot be the same')
     setBusy(true)
     try {
-      const body = { group: f.group.trim(), name: f.name.trim(), ussd, safPrice: Number(f.safPrice), tw: f.tw }
+      const body = { group: f.group.trim(), name: f.name.trim(), ussd, safPrice: Number(f.safPrice), price: Number(f.price), tw: f.tw }
       if (isNew) {
         const j = await api('/admin/smart-plans', 'POST', body)
         await onSaved(j.sid, true) // a new plan always needs its signature
@@ -216,25 +218,30 @@ function EditSheet({ start, isNew, groups, onClose, onSaved }) {
           The USSD changed, so this plan's signature must be learned again. Users keep the old one until you save the new signature, then their apps update by themselves.
         </p>
       )}
-      <label className="sa-field"><span>Safaricom price (KES)</span>
-        <input type="number" inputMode="decimal" value={f.safPrice} onChange={(e) => set('safPrice', e.target.value)} />
-      </label>
 
-      <div className="sa-switch">
-        <div><b>Only sold in a time window</b><small>Users choose what to sell outside these hours</small></div>
-        <input type="checkbox" checked={Boolean(f.tw.on)} onChange={(e) => setTw('on', e.target.checked)} />
+      <div className="sa-two">
+        <label className="sa-field"><span>Safaricom price</span>
+          <div className="sa-money">
+            <i>KES</i>
+            <input type="number" inputMode="numeric" min="1" step="1" value={f.safPrice} placeholder="19"
+              onChange={(e) => set('safPrice', e.target.value)} />
+          </div>
+          <small>Your cost from Safaricom</small>
+        </label>
+        <label className="sa-field"><span>Offer price</span>
+          <div className="sa-money">
+            <i>KES</i>
+            <input type="number" inputMode="numeric" min="1" step="1" value={f.price} placeholder="20"
+              onChange={(e) => set('price', e.target.value)} />
+          </div>
+          <small>What the customer pays</small>
+        </label>
       </div>
-      {f.tw.on && (
-        <div className="sa-two">
-          <label className="sa-field"><span>From</span>
-            <input type="time" value={f.tw.from} onChange={(e) => setTw('from', e.target.value)} />
-          </label>
-          <label className="sa-field"><span>Until</span>
-            <input type="time" value={f.tw.until} onChange={(e) => setTw('until', e.target.value)} />
-          </label>
-        </div>
+      {Number(f.safPrice) > 0 && Number(f.price) > 0 && (
+        <p className={`sa-profit ${profit < 0 ? 'neg' : ''}`}>
+          {profit >= 0 ? `Profit per sale: KES ${profit}` : `Loss per sale: KES ${Math.abs(profit)}. The offer price is below the Safaricom price.`}
+        </p>
       )}
-
       {!isNew && (
         <div className="sa-switch">
           <div><b>Visible to users</b><small>Untick to hide this plan from the catalog</small></div>

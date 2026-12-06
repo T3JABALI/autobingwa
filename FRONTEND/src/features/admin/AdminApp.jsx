@@ -83,7 +83,7 @@ export default function AdminApp({ email, logout }) {
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const name = cap((email || 'admin').split('@')[0]);
-
+  const light = (() => { try { return localStorage.getItem('ab-theme') === 'light'; } catch (e) { return false; } })();
   // Counts the messages from users that nobody has opened yet
   const refreshUnread = useCallback(async () => {
     try {
@@ -117,7 +117,7 @@ export default function AdminApp({ email, logout }) {
   else body = <Placeholder title={TITLES[page]} />;
 
   return (
-    <div className="ad-root">
+    <div className={'ad-root' + (light ? ' light' : '')}>
       {open && <button className="ad-backdrop" aria-label="Close menu" onClick={() => setOpen(false)} />}
 
       <aside className={'ad-drawer' + (open ? ' open' : '')}>

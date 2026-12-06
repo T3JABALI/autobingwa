@@ -465,7 +465,14 @@ export default function SettingsPage({ onBack, onProfileChange, onModeChange, li
               <strong>Light mode</strong>
               <Switch on={light} onChange={() => onToggleTheme && onToggleTheme()} label="Light mode" />
             </div>
-
+            <p className="sx-label">Processing mode</p>
+            {MODES.map((m) => (
+              <button key={m.id} role="radio" aria-checked={config.mode === m.id}
+                className={`sx-item sx-radio ${config.mode === m.id ? 'on' : ''}`} onClick={() => chooseMode(m.id)}>
+                <span><strong>{m.label}</strong><small>{m.desc}</small></span>
+                <span className="sx-dot" />
+              </button>
+            ))}
             <p className="sx-label">USSD SIM</p>
             {simRows('bingwaSim')}
 
@@ -518,14 +525,7 @@ export default function SettingsPage({ onBack, onProfileChange, onModeChange, li
               <p className="sx-pad st-desc">Switch this on first. The portal will not work while it is off.</p>
             )}
 
-            <p className="sx-label">Processing mode</p>
-            {MODES.map((m) => (
-              <button key={m.id} role="radio" aria-checked={config.mode === m.id}
-                className={`sx-item sx-radio ${config.mode === m.id ? 'on' : ''}`} onClick={() => chooseMode(m.id)}>
-                <span><strong>{m.label}</strong><small>{m.desc}</small></span>
-                <span className="sx-dot" />
-              </button>
-            ))}
+  
             <p className="sx-label">Background engine</p>
             <div className="sx-item">
               <span><strong>Process payments in the background</strong><small>Payments keep processing even when the app is closed</small></span>

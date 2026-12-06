@@ -31,7 +31,7 @@ const curve = (pts) =>
 
 // series: [{ values: number[], color: '#22E07A', fill?: boolean }]
 // upto: last index that has real data (later points are not drawn)
-export function GlowChart({ series = [], labels = [], upto = -1, from = 0, highlight = -1, showValues = false, uid = 'g', hidden = false }) {
+export function GlowChart({ series = [], labels = [], upto = -1, from = 0, highlight = -1, showValues = false, uid = 'g', hidden = false, unit = 'KES' }) {
   const box = useRef(null)
   const [width, setWidth] = useState(MIN_W)
   useEffect(() => {
@@ -89,7 +89,7 @@ export function GlowChart({ series = [], labels = [], upto = -1, from = 0, highl
           ))}
         </defs>
 
-        <text x={left - 5} y="9" textAnchor="end" style={{ ...txt, fill: 'var(--soft)', fontSize: 7.5 }}>KES</text>
+        <text x={left - 5} y="9" textAnchor="end" style={{ ...txt, fill: 'var(--soft)', fontSize: 7.5 }}>{unit}</text>
 
         {/* Dotted lines start at the Y axis and cut the graph into 4 equal spaces */}
         {ticks.map((t, i) => (

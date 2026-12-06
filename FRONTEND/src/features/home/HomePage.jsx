@@ -263,6 +263,12 @@ const HOME_EXTRA = `
   .topbar .greet-name {
     white-space: normal !important; overflow: visible !important;
     text-overflow: clip !important; max-width: none !important; overflow-wrap: anywhere;
+      /* Scanner and eye sit at the top right of the screen */
+  .hm-s-home .hm-sec-acts { position: fixed; top: 10px; right: 12px; z-index: 45; }
+  .topbar .greeting { padding-right: 100px !important; }
+
+  /* Dark mode: scanner looks like the eye */
+  .app.dark .hm-qrbtn { background: transparent !important; color: inherit !important; }
   }
 
 `
