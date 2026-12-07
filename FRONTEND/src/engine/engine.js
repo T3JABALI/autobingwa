@@ -8,6 +8,9 @@ import { findFallback, fallbackDelayMinutes } from './fallbackStore.js'
 import { wasDeleted } from '../features/home/dataStore.js'
 import { loadUssd } from './ussdSettings.js'
 import { resolveMasked } from './unmask.js'
+// The Sitelink delivery code registers here, so a payment that belongs to a Sitelink order is not dialed a second time
+let paymentHook = null
+export function setPaymentHook(hook) { paymentHook = hook }
 // ---------- Phone numbers ----------
 // Reads a Kenyan number written any common way:
 // 0797411114, +254797411114, 254797411114, 0117818996, 07 97411114, 0797-411-114, 0797***114
@@ -179,6 +182,14 @@ export function createEngine({
         return bad
       }
       return null // not a payment received, so it is not a transaction
+    }
+        // A payment to the till may belong to a Sitelink order: ask the server first, then carry on as usual if it does not
+    if (paymentHook && p.type === 'till' && !(sms && typeof sms === 'object' && sms.sitelinkChecked) && paymentHook.maybe(p.amount)) {
+      const again = () => ingest({ ...(typeof sms === 'string' ? { body: sms } : sms), sitelinkChecked: true })
+      Promise.resolve(paymentHook.claim({ amount: p.amount, phone: p.phone || p.maskedPhone, receipt: p.code, name: p.name }))
+        .then((r) => { if (!r || !r.handled) again() })
+        .catch(again)
+      return null
     }
     let unmaskNote = ''
     if (p.masked && !p.phone && getConfig().unmaskPhones) {

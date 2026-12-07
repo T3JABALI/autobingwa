@@ -403,7 +403,7 @@ function cleanSnapshot(s = {}) {
     airUsed: num(s.airUsed), airBal: num(s.airBal),
     battery: Math.max(0, Math.min(100, Math.round(num(s.battery)))), charging: !!s.charging,
     commission: num(s.commission), running: !!s.running, unlimitedUntil: str(s.unlimitedUntil, 30), recent,
-    hidden: (Array.isArray(s.hidden) ? s.hidden : []).slice(0, 300).map((x) => str(x, 64)),
+    hidden: (Array.isArray(s.hidden) ? s.hidden : []).slice(0, 600).map((x) => str(x, 64)),
     offers: (Array.isArray(s.offers) ? s.offers : []).slice(0, 150).filter((o) => o && typeof o === 'object').map(cleanOffer).filter((o) => o.id && o.ussd),
   }
 }
@@ -490,12 +490,15 @@ app.post('/device/sync',
       const { error: upErr } = await sbAdmin.from('devices').update(patch).eq('id', req.dev.id)
       if (upErr) console.error('device update failed', upErr.message)
       if (portalOn && patch.snapshot) {
+        try { await saveTx(req.dev.id, patch.snapshot.recent) } catch (e) { console.error('saveTx', e.message) }
+        try { await saveContactsFromTx(pool, req.dev.id, patch.snapshot.recent) } catch (e) { console.error('contacts', e.message) }
+        // Own try, so a failed save above can never skip the delete
         try {
-          await saveTx(req.dev.id, patch.snapshot.recent)
-          await saveContactsFromTx(pool, req.dev.id, patch.snapshot.recent) // CHANGED: saves buyers as contacts
-          if (hidden.length)
-            await pool.query('DELETE FROM portal_tx WHERE device_id=$1 AND tx_id=ANY($2::text[]) AND NOT qd', [String(req.dev.id), hidden])
-        } catch (e) { console.error('saveTx', e.message) }
+          if (hidden.length) {
+            const del = await pool.query('DELETE FROM portal_tx WHERE device_id=$1 AND tx_id=ANY($2::text[])', [String(req.dev.id), hidden])
+            if (del.rowCount) console.log('portal_tx removed', del.rowCount)
+          }
+        } catch (e) { console.error('hidden delete', e.message) }
       }
 
       const cutoff = new Date(Date.now() - 120000).toISOString()

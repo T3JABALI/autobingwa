@@ -2,7 +2,8 @@
 // Needs only the signed-in app account.
 import { App } from '@capacitor/app'
 import { engine } from '../../engine/index.js'
-import { isNative } from '../../engine/native.js'
+import { setPaymentHook } from '../../engine/engine.js'
+import { isNative, AutoBingwa } from '../../engine/native.js'
 import { tokensActive } from '../../engine/tokens.js'
 import { parsePhone } from '../quickdial/ussd.js'
 import { loadTransactions } from '../home/dataStore.js'
@@ -10,7 +11,7 @@ import { api } from './sitelinkApi.js'
 import { loadContacts, writeContacts, newContactId } from '../../engine/contactsStore.js'
 import { last9, loadConfig } from '../../engine/config.js'
 
-const INTERVAL = 10000
+const INTERVAL = 5000
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // The SiteLink messages switch in Settings
 const sitelinkOn = () => loadConfig().processSitelink !== false
@@ -21,6 +22,8 @@ let checkedAt = 0
 let timer = null
 let worker = null
 let contactsAt = 0
+let openOrders = [] // orders waiting for a till payment: { id, price, expiresAt }
+let pendingClaims = [] // payments seen while the server could not be reached
 
 // Puts the people who bought from the Sitelink store into Contacts > Sitelink Contacts
 export function saveSitelinkContacts(orders) {
@@ -86,6 +89,7 @@ async function deliver(job) {
   const txId = 'sl-' + job.id
   const phone = parsePhone(String(job.phone || ''))
   if (!phone) return report(job, false, 'The customer number was not valid.')
+  if (!tokensActive()) return report(job, false, 'No active token. Buy a token, then tap Retry.')
   try {
     const r = await engine.quickDial({ offerId: job.offerId, phone, id: txId, name: job.name, source: 'sitelink', label: 'Sitelink' })
     if (r.status === 'Duplicate' || r.status === 'Pending') {
@@ -99,6 +103,69 @@ async function deliver(job) {
   }
 }
 
+async function refreshOpen() {
+  try {
+    const r = await api('GET', '/sitelink/open')
+    openOrders = Array.isArray(r.orders) ? r.orders : []
+  } catch (e) { /* keep the last list */ }
+}
+
+async function tryClaim(c) {
+  const r = await api('POST', '/sitelink/claim', c)
+  if (r && r.job) {
+    openOrders = openOrders.filter((o) => o.id !== r.job.id)
+    deliver(r.job).catch((e) => console.error('sitelink deliver', e && e.message ? e.message : e))
+  }
+  return r || {}
+}
+
+// Called by the engine for EVERY payment message to the till, before it does anything with it.
+// { handled: true } means it belongs to a Sitelink order: the engine must not process it again.
+// Instant yes/no for the engine: does any open order have this amount?
+export function sitelinkMaybe(amount) {
+  if (!hasStore || !sitelinkOn()) return false
+  const amt = Math.round(Number(amount))
+  const now = Date.now()
+  return amt > 0 && openOrders.some((o) => o.price === amt && o.expiresAt + 120000 > now)
+}
+export async function sitelinkClaim({ amount, phone, receipt, name }) {
+  try {
+    if (!sitelinkOn() || !hasStore) return { handled: false }
+    const amt = Math.round(Number(amount))
+    const now = Date.now()
+    // Quick answer for ordinary customers: no open order has this amount
+    if (!(amt > 0) || !openOrders.some((o) => o.price === amt && o.expiresAt + 120000 > now)) return { handled: false }
+    const c = { amount: amt, phone: String(phone || ''), receipt: String(receipt || ''), name: String(name || '') }
+    for (let i = 0; i < 3; i++) {
+      try {
+        const r = await tryClaim(c)
+        return { handled: Boolean(r.match || r.duplicate) }
+      } catch (e) { await sleep(1500) }
+    }
+    pendingClaims.push({ ...c, at: now }) // likely a Sitelink order, but the server was unreachable: retry later, do not dial it twice
+    return { handled: true }
+  } catch (e) {
+    return { handled: false }
+  }
+}
+// Gives the background service its own key, so it can claim Sitelink payments while the web view sleeps
+let keySent = false
+async function ensureNativeKey() {
+  if (keySent || !isNative()) return
+  try {
+    const me = await api('GET', '/sitelink/me')
+    if (!me.store) return
+    const slot = 'sl-devkey:' + me.store.username
+    let key = localStorage.getItem(slot)
+    if (!key) {
+      const r = await api('POST', '/sitelink/devicekey')
+      key = r.key
+      localStorage.setItem(slot, key)
+    }
+    await AutoBingwa.saveSitelinkKey({ key })
+    keySent = true
+  } catch (e) { /* an older build or offline: tried again on the next tick */ }
+}
 async function tick() {
   if (working) return
   working = true
@@ -111,6 +178,12 @@ async function tick() {
       } catch (e) { return } // not signed in yet, or offline: try again next tick
     }
     if (!hasStore) return
+        await ensureNativeKey()
+    await refreshOpen()
+    for (const c of pendingClaims.splice(0)) {
+      if (Date.now() - c.at > 30 * 60000) continue
+      try { await tryClaim(c) } catch (e) { pendingClaims.push(c) }
+    }
     // Every 5 minutes, save the store's customers into Contacts (works on any page)
     if (Date.now() - contactsAt > 300000) {
       contactsAt = Date.now()
@@ -137,6 +210,7 @@ async function tick() {
 export function startSitelinkDelivery() {
   if (started) return
   started = true
+    setPaymentHook({ maybe: sitelinkMaybe, claim: sitelinkClaim })
   const kick = () => { tick() }
   // A Worker's timer is throttled less than the page's when the screen is off (same trick as PortalSync)
   try {

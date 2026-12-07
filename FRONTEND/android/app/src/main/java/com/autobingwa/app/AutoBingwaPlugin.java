@@ -892,6 +892,7 @@ public void stopKeepAlive(PluginCall call) {
         }
                CloudSync.saveDevice(getContext(), id, secret, call.getString("role", "dialer"));
         CloudSync.startLoop(getContext());
+               SitelinkNative.startLoop(getContext());
         CloudSync.beat(getContext());
         call.resolve();
     }
@@ -901,7 +902,12 @@ public void stopKeepAlive(PluginCall call) {
         LanClient.save(getContext(), call.getString("addr", ""), call.getString("key", ""));
         call.resolve();
     }
-
+    // The store's key, so the background service can claim Sitelink payments while the web view sleeps
+    @PluginMethod
+    public void saveSitelinkKey(PluginCall call) {
+        SitelinkNative.saveKey(getContext(), call.getString("key", ""));
+        call.resolve();
+    }
     @PluginMethod
     public void lanInfo(PluginCall call) {
         JSObject out = new JSObject();

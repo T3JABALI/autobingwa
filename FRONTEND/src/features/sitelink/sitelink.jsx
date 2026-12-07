@@ -11,10 +11,7 @@ const USERNAME_RE = /^[a-z0-9][a-z0-9_-]{2,19}$/
 const RESERVED = ['admin', 'api', 'app', 'login', 'signup', 'support', 'help', 'store', 'shop',
   'settings', 'www', 'autobingwa', 'offers', 'privacy', 'terms']
 
-const MODES = [
-  { id: 'till', label: 'Till number' },
-  { id: 'phone', label: 'M-Pesa number' },
-]
+
 const FILTERS = [
   { id: 'today', label: 'Today' },
   { id: 'yesterday', label: 'Yesterday' },
@@ -81,11 +78,9 @@ function payoutError(mode, raw) {
   return /^(07|01)\d{8}$/.test(v) ? '' : 'Enter a number like 0712 345 678.'
 }
 const payoutValid = (mode, raw) => !!raw.trim() && !payoutError(mode, raw)
+
 function showPayout(p) {
-  if (!p) return ''
-  return p.mode === 'till'
-    ? `Till ${p.number}`
-    : `M-Pesa ${p.number.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3')}`
+  return p && p.mode === 'till' && p.number ? `Till ${p.number}` : ''
 }
 
 /* ---------- icons ---------- */
@@ -242,7 +237,7 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
   function startEdit() {
     setForm({
       name: store.name, username: store.username, tagline: store.tagline || '', phone: store.phone || '',
-      mode: store.payout?.mode || 'till', number: store.payout?.number || '',
+      mode: 'till', number: store.payout?.mode === 'till' ? store.payout.number : '',
     })
     setEditing(true)
   }
@@ -405,10 +400,10 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
               </div>
               <div className="sl-r">
                 <div>
-                  <b>Payout account</b>
-                  <small className={store.payout ? '' : 'warn'}>{store.payout ? showPayout(store.payout) : 'Not set. Add where your sales are paid.'}</small>
+                  <b>Your till number</b>
+                  <small className={showPayout(store.payout) ? '' : 'warn'}>{showPayout(store.payout) || 'Not set. Customers cannot buy until you add your till.'}</small>
                 </div>
-                <button type="button" className="sl-link-btn" onClick={startEdit}>{store.payout ? 'Change' : 'Add'}</button>
+                <button type="button" className="sl-link-btn" onClick={startEdit}>{showPayout(store.payout) ? 'Change' : 'Add'}</button>
               </div>
               <div className="sl-r">
                 <div>
@@ -423,7 +418,7 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
           {editing && (
             <form className="sl-form" onSubmit={saveStore}>
               <h3>{store ? 'Edit store details' : 'Set up your store'}</h3>
-              <p className="sl-sub">Customers will buy data from this link, for their own number or someone else’s.</p>
+              <p className="sl-sub">Customers get an order on your link, pay your till, and the app sends their offer automatically.</p>
 
               <label className="sl-field">Store name
                 <input value={form.name} maxLength={40} placeholder="e.g. Mwangi Data Hub"
@@ -457,22 +452,13 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
                   {phoneError || 'Customers can call or WhatsApp you from your store page.'}
                 </small>
               </label>
-              <div className="sl-field">
-                <span>Payout account</span>
-                <div className="sl-seg" role="group" aria-label="Payout mode">
-                  {MODES.map(m => (
-                    <button key={m.id} type="button" aria-pressed={form.mode === m.id}
-                      onClick={() => setForm(f => ({ ...f, mode: m.id, number: '' }))}>{m.label}</button>
-                  ))}
-                </div>
-                <input value={form.number} inputMode="numeric" maxLength={form.mode === 'till' ? 7 : 12}
-                  aria-label={form.mode === 'till' ? 'Till number' : 'M-Pesa number'}
-                  placeholder={form.mode === 'till' ? 'Till number e.g. 5123456' : 'M-Pesa number e.g. 0712 345 678'}
-                  onChange={e => setField('number', e.target.value.replace(/[^0-9 ]/g, ''))} />
+              <label className="sl-field">Your Buy Goods till number
+                <input value={form.number} inputMode="numeric" maxLength={7} placeholder="e.g. 3062600"
+                  onChange={e => setField('number', e.target.value.replace(/[^0-9]/g, ''))} />
                 <small className={numError ? 'err' : ''}>
-                  {numError || 'Your sales are paid out to this account.'}
+                  {numError || 'Customers pay this till directly, so your money comes straight to you. Keep AutoBingwa running with automation on.'}
                 </small>
-              </div>
+              </label>
 
               <div className="sl-form-actions">
                 <button type="submit" className="sl-btn primary" disabled={!canSave}>

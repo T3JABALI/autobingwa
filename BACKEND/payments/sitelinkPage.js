@@ -118,9 +118,22 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-of
 .hx-copy{margin:10px 0 0;font-size:10px;opacity:.65;overflow-wrap:anywhere}
 .nf{max-width:420px;margin:30vh auto 0;padding:0 20px;text-align:center}
 .nf h1{font-size:22px}
+.timer{display:flex;align-items:baseline;justify-content:space-between;margin:10px 0 6px}
+.timer b{font-size:26px;font-weight:800;letter-spacing:-.5px}
+.timer span{color:var(--muted);font-size:13px;font-weight:600}
+.bar{height:8px;margin-bottom:14px;border-radius:99px;background:var(--hover);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--primary);transition:width 1s linear}
+.steps{display:grid;gap:10px;margin:0 0 12px;padding:0;list-style:none;counter-reset:s}
+.steps li{position:relative;padding:12px 12px 12px 50px;border:1px solid var(--border);border-radius:14px;background:var(--bg);font-size:14px;line-height:1.45}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:12px;top:12px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:var(--primary);color:var(--on);font-size:13px;font-weight:800}
+.copyrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.copyrow strong{font-size:22px;font-weight:800;letter-spacing:.5px}
+.cp{min-height:38px;padding:0 14px;border:0;border-radius:10px;background:var(--hover);color:var(--primary);font-size:13px;font-weight:800;cursor:pointer}
+.must{margin:0 0 14px;padding:12px 14px;border-radius:14px;background:rgba(227,130,50,.14);color:var(--warn);font-size:13px;font-weight:600;line-height:1.5}
+.hint{margin:-6px 0 14px;color:var(--muted);font-size:13px}
 @keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 @keyframes rot{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.sheet{animation:none}.spin{animation-duration:3s}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}.spin{animation-duration:3s}.bar i{transition:none}}
 `
 
 const SCRIPT = String.raw`
@@ -134,7 +147,7 @@ const SCRIPT = String.raw`
   var cat = 'All', cur = null, mode = 'me', run = 0;
 
   $('nm').textContent = D.name;
-    function fit() {
+  function fit() {
     var e = $('nm'), s = 20;
     e.style.fontSize = s + 'px';
     while (e.scrollWidth > e.clientWidth && s > 11) { s -= 0.5; e.style.fontSize = s + 'px'; }
@@ -150,7 +163,9 @@ const SCRIPT = String.raw`
     $('pill').textContent = open ? 'Open now' : 'Closed';
     var n = $('note');
     n.hidden = open;
-    if (!open) n.textContent = 'This store is closed right now. Come back later.';
+    if (!open) n.textContent = D.reason === 'no-till'
+      ? 'This store is not ready to take orders yet. Contact the seller.'
+      : 'This store is closed right now. Come back later.';
   }
   function paintChips() {
     var box = $('chips'); box.textContent = '';
@@ -169,7 +184,7 @@ const SCRIPT = String.raw`
     if (!items.length) { list.appendChild(h('p', 'empty', 'No offers in this store yet.')); return; }
     items.forEach(function (o) {
       var card = h('article', 'offer');
-            card.appendChild(h('span', 'olg'));
+      card.appendChild(h('span', 'olg'));
       card.appendChild(h('h3', 'offer-name', o.name));
       card.appendChild(h('span', 'cat', o.category));
       var row = h('div', 'offer-row'), price = h('div', 'offer-price');
@@ -188,79 +203,123 @@ const SCRIPT = String.raw`
     $('cwa').href = 'https://wa.me/' + D.phone + '?text=' + encodeURIComponent('Hello, I am buying from ' + D.name);
   }
 
+  function paintHint() {
+    $('bh').textContent = 'Next you will see the till to pay KES ' + kes(cur.price) + '. ' +
+      (mode === 'other' ? 'The offer will be sent to the second number.' : 'The offer will be sent to the number you pay from.');
+  }
   function setMode(m) {
     mode = m;
     $('sm').setAttribute('aria-pressed', m === 'me');
     $('so').setAttribute('aria-pressed', m === 'other');
     $('lr').hidden = m !== 'other';
+    if (cur) paintHint();
   }
   $('sm').onclick = function () { setMode('me'); };
   $('so').onclick = function () { setMode('other'); };
-  function closeBuy() { run++; $('bsheet').hidden = true; }
+
+  var KEY = 'sl-order:' + D.username, timerId = 0, finished = false, curId = '', endAt = 0, TOTAL = 600000;
+  function saveOrder(id) { try { localStorage.setItem(KEY, JSON.stringify({ id: id, at: Date.now() })); } catch (e) {} }
+  function forgetOrder() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function stopClock() { if (timerId) { clearInterval(timerId); timerId = 0; } }
+  function closeBuy() { run++; stopClock(); if (finished) forgetOrder(); $('bsheet').hidden = true; }
   $('bc').onclick = closeBuy;
   $('sx').onclick = closeBuy;
+  $('pclose').onclick = closeBuy;
   $('bsheet').onclick = function (e) { if (e.target === this) closeBuy(); };
 
+  function copy(text, btn) {
+    var label = btn.textContent;
+    function ok() { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = label; }, 1500); }
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(ok, function () {}); return; }
+    var x = document.createElement('textarea'); x.value = text; document.body.appendChild(x); x.select();
+    try { document.execCommand('copy'); ok(); } catch (e) {}
+    x.remove();
+  }
+  function clock() {
+    var left = Math.max(0, endAt - Date.now()), m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
+    $('pc').textContent = left > 0 ? m + ':' + (s < 10 ? '0' : '') + s : 'Checking\u2026';
+    $('pb').style.width = Math.min(100, left / TOTAL * 100) + '%';
+  }
+  function showPay(s) {
+    $('bform').hidden = true; $('bstate').hidden = true; $('bpay').hidden = false;
+    $('pt').textContent = s.offer + ' \u00b7 KES ' + kes(s.price);
+    $('ptill').textContent = s.till; $('pamt').textContent = 'KES ' + kes(s.price);
+    $('pfrom').textContent = show(s.from); $('pto').textContent = show(s.to);
+    $('cpt').onclick = function () { copy(String(s.till), this); };
+    $('cpa').onclick = function () { copy(String(s.price), this); };
+    endAt = Date.now() + s.left; stopClock(); clock(); timerId = setInterval(clock, 1000);
+  }
+
   function openBuy(o) {
-    cur = o;
+    cur = o; finished = false; stopClock();
     $('bt').textContent = o.name;
     $('bp').textContent = 'KES ' + kes(o.price);
-    $('bform').hidden = false; $('bstate').hidden = true;
-    $('be').textContent = ''; $('bg').disabled = false;
-    $('bg').textContent = 'Pay KES ' + kes(o.price);
-     $('fp').value = '';
-    $('fr').value = '';
+    $('bform').hidden = false; $('bstate').hidden = true; $('bpay').hidden = true;
+    $('be').textContent = ''; $('bg').disabled = false; $('bg').textContent = 'Continue';
+    $('fp').value = ''; $('fr').value = '';
     setMode('me');
+    paintHint();
     $('bsheet').hidden = false;
   }
   function fail(msg) { $('be').textContent = msg; }
   function state(kind, title, text, done, help) {
-    $('bform').hidden = true; $('bstate').hidden = false;
+    finished = !!done; stopClock();
+    $('bform').hidden = true; $('bpay').hidden = true; $('bstate').hidden = false;
     var s = $('spin'); s.className = 'spin' + (kind === 'ok' ? ' ok' : kind === 'bad' ? ' bad' : kind === 'warn' ? ' warn' : '');
     s.textContent = kind === 'ok' ? '\u2713' : kind === 'bad' ? '\u2715' : kind === 'warn' ? '!' : '';
     $('st').textContent = title; $('sd').textContent = text; $('sx').hidden = !done;
     $('help').hidden = !(help && D.phone);
     if (help && D.phone) {
       $('hcall').href = 'tel:+' + D.phone;
-      $('hwa').href = 'https://wa.me/' + D.phone + '?text=' + encodeURIComponent('Hello, I paid for ' + help + ' but I need help with my order.');
+      $('hwa').href = 'https://wa.me/' + D.phone + '?text=' + encodeURIComponent('Hello, I need help with my order: ' + help + '.');
     }
   }
   function poll(id, my, n) {
     if (my !== run) return;
-    fetch('/s/api/order/' + id).then(function (r) { return r.json(); }).then(function (s) {
+    fetch('/s/api/order/' + id).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (x) {
       if (my !== run) return;
-      var to = s.to ? show(s.to) : '';
-      var what = s.offer + ' to ' + to;
+      if (!x.ok) { forgetOrder(); return state('bad', 'Order not found', 'Please start a new order.', true); }
+      var s = x.j, to = s.to ? show(s.to) : '', what = s.offer + ' to ' + to;
       if (s.status === 'delivered') return state('ok', 'Done', s.offer + ' was sent to ' + to + '.', true);
-      if (s.status === 'failed') return state('bad', 'Purchase failed', 'Kindly contact the seller. Your payment was received, so please do not pay again.', true, what);
+      if (s.status === 'failed') return state('bad', 'Purchase failed', 'Kindly contact the seller. If you paid, your payment was received, so please do not pay again.', true, what);
       if (s.status === 'review') return state('warn', 'Checking your order', 'Kindly contact the seller if the offer does not arrive.', true, what);
+      if (s.status === 'expired') return state('bad', 'Order expired', 'We did not receive your payment in time. If you already paid, contact the seller. If not, start a new order.', true, what);
       if (s.status === 'cancelled') return state('bad', 'Payment not completed', s.message || 'You were not charged.', true);
-      if (s.stalled) {
-        state('warn', 'Not confirmed yet', 'If you have not received your offer, kindly contact the seller. Please do not pay again.', true, what);
-      } else if (s.status === 'paid' || s.status === 'delivering') {
-        state('wait', 'Payment received', 'Kindly wait as we process your request...', true);
-      }
-      if (n >= 220) return state('warn', 'Taking longer than usual', 'Kindly contact the seller if the offer does not arrive.', true, what);
+      if (s.status === 'awaiting') showPay(s);
+      else if (s.stalled) state('warn', 'Not confirmed yet', 'If you have not received your offer, kindly contact the seller. Please do not pay again.', true, what);
+      else state('wait', 'Payment received', 'Kindly wait as we send your offer...', false);
+      if (n >= 400) return state('warn', 'Taking longer than usual', 'Kindly contact the seller if the offer does not arrive.', true, what);
       setTimeout(function () { poll(id, my, n + 1); }, 3000);
-    }).catch(function () { if (n < 220) setTimeout(function () { poll(id, my, n + 1); }, 4000); });
+    }).catch(function () { if (n < 400) setTimeout(function () { poll(id, my, n + 1); }, 4000); });
   }
+  $('pcheck').onclick = function () { if (curId) { var my = ++run; poll(curId, my, 0); } };
   $('bg').onclick = function () {
     var payer = $('fp').value, rec = $('fr').value, other = mode === 'other';
-    if (!okPhone(payer)) return fail('Enter a valid M-Pesa number, for example 0712 345 678.');
+    if (!okPhone(payer)) return fail('Enter the M-Pesa number you will pay from, for example 0712 345 678.');
     if (other && !okPhone(rec)) return fail('Enter a valid number to receive the offer.');
     fail(''); $('bg').disabled = true;
-    
     var my = ++run;
     fetch('/s/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: D.username, offerId: cur.id, payerPhone: payer, forOther: other, recipientPhone: rec }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
-        if (!x.ok) { $('bg').disabled = false; return fail(x.j.error || 'Could not start the payment.'); }
-        state('wait', 'Check your phone', 'Enter your M-Pesa PIN to pay KES ' + kes(cur.price) + '.', false);
-        poll(x.j.orderId, my, 0);
+        if (!x.ok) { $('bg').disabled = false; return fail(x.j.error || 'Could not create your order.'); }
+        curId = x.j.orderId; saveOrder(curId);
+        poll(curId, my, 0);
       })
       .catch(function () { $('bg').disabled = false; fail('No connection. Check your internet and try again.'); });
   };
+  // Coming back from the M-PESA app: pick the order up again
+  (function resume() {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    if (!saved || !saved.id || Date.now() - saved.at > 3 * 3600000) { forgetOrder(); return; }
+    curId = saved.id; var my = ++run;
+    $('bsheet').hidden = false;
+    state('wait', 'Checking your order', 'One moment...', false);
+    poll(curId, my, 0);
+  })();
+
   function isDark() {
     var t = document.documentElement.dataset.theme;
     return t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -295,7 +354,7 @@ export function storePage(d) {
   const json = JSON.stringify(d).replace(/</g, '\\u003c')
   const title = esc(d.name)
   const initial = esc((String(d.name || '?').trim().charAt(0) || '?').toUpperCase())
-    const logoHtml = LOGO
+  const logoHtml = LOGO
     ? `<img src="${LOGO}" alt="${initial}" onerror="this.replaceWith(this.alt)">`
     : initial
   return `<!doctype html>
@@ -338,8 +397,8 @@ ${LOGO ? `<style>.olg{display:block;background-image:url("${LOGO}")}</style>` : 
   <h2>Choose an offer</h2>
   <div class="chips" id="chips"></div>
   <div class="list" id="list"></div>
-  <p class="foot">Pay with M-Pesa. Your offer is sent right after payment.</p>
-    <footer class="hx">
+  <p class="foot">Pay the seller's till with M-Pesa. Your offer is sent right after payment.</p>
+  <footer class="hx">
     <p class="hx-by">Powered by</p>
     <h3 class="hx-name">HYBRIX CODEWORKS</h3>
     <p class="hx-line">We turn your business ideas into working technology.</p>
@@ -359,14 +418,30 @@ ${LOGO ? `<style>.olg{display:block;background-image:url("${LOGO}")}</style>` : 
 </main>
 
 <div class="scrim" id="bsheet" hidden><div class="sheet" role="dialog" aria-label="Buy offer">
-   <span class="olg" aria-hidden="true"></span>
-<div id="bform">
+  <span class="olg" aria-hidden="true"></span>
+  <div id="bform">
     <h3 id="bt"></h3><p id="bp"></p>
     <div class="seg"><button type="button" id="sm" aria-pressed="true">My number</button><button type="button" id="so" aria-pressed="false">Another number</button></div>
-    <label>Your M-Pesa number<input id="fp" inputmode="tel" autocomplete="off" placeholder="0712 345 678"></label>
+    <label>Number you will pay from (M-Pesa)<input id="fp" inputmode="tel" autocomplete="off" placeholder="0712 345 678"></label>
     <label id="lr" hidden>Number to receive the offer<input id="fr" inputmode="tel" placeholder="0712 345 678"></label>
+    <p class="hint" id="bh"></p>
     <p class="err" id="be"></p>
-    <div class="row"><button class="ghost" id="bc" type="button">Cancel</button><button class="go" id="bg" type="button">Pay</button></div>
+    <div class="row"><button class="ghost" id="bc" type="button">Cancel</button><button class="go" id="bg" type="button">Continue</button></div>
+  </div>
+  <div id="bpay" hidden>
+    <h3 id="pt"></h3>
+    <div class="timer"><b id="pc">10:00</b><span>left to pay</span></div>
+    <div class="bar"><i id="pb"></i></div>
+    <ol class="steps">
+      <li>Open <b>M-PESA</b>, choose <b>Lipa na M-PESA</b>, then <b>Buy Goods and Services</b>.</li>
+      <li>Enter this <b>Till number</b>:
+        <div class="copyrow"><strong id="ptill"></strong><button class="cp" id="cpt" type="button">Copy till</button></div></li>
+      <li>Enter this <b>exact amount</b>:
+        <div class="copyrow"><strong id="pamt"></strong><button class="cp" id="cpa" type="button">Copy amount</button></div></li>
+      <li>Enter your M-PESA PIN and send. Come back here. This page updates by itself.</li>
+    </ol>
+    <p class="must">Pay from <b id="pfrom"></b> only. The offer will be sent to <b id="pto"></b>. A different amount or paying number will not be recognised.</p>
+    <div class="row"><button class="ghost" id="pclose" type="button">Close</button><button class="go" id="pcheck" type="button">Check payment status</button></div>
   </div>
   <div class="state" id="bstate" hidden>
     <div class="spin" id="spin"></div><h3 id="st"></h3><p class="sub" id="sd"></p>

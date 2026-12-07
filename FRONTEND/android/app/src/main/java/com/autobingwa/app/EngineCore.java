@@ -343,6 +343,7 @@ final class EngineCore {
                     Log.e(TAG, "update", e);
                 }
                 CloudSync.onTx(c, o);
+              CloudSync.onTx(c, o);
                 save(c, a);
                 return o;
             }
@@ -467,7 +468,12 @@ final class EngineCore {
         }
     }
 
-    private static void ingest(Context c, String body, long smsTime) {
+    // Used by SitelinkNative for a payment that turned out not to be a Sitelink order
+    static void ingestChecked(Context c, String body, long smsTime) { ingest(c, body, smsTime, true); }
+
+    private static void ingest(Context c, String body, long smsTime) { ingest(c, body, smsTime, false); }
+
+    private static void ingest(final Context c, final String body, final long smsTime, boolean sitelinkChecked) {
         EngineRules.Mpesa p = EngineRules.parseMpesa(body);
         if (!p.ok || p.code.isEmpty()) {
             // A payment that was received but could not be read: show it, so it is never lost silently
@@ -487,7 +493,17 @@ final class EngineCore {
             }
             return;
         }
-
+        // A payment to the till may belong to a Sitelink order (the customer chose who gets the offer)
+        if (!sitelinkChecked && "till".equals(p.type)) {
+            int sl = SitelinkNative.check(c, p.amount);
+            if (sl > 0) {
+                SitelinkNative.claim(c, body, smsTime, p.amount,
+                    (p.phone == null || p.phone.isEmpty()) ? p.maskedPhone : p.phone,
+                    p.code, p.name, sl == 2,
+                    new Runnable() { @Override public void run() { ingest(c, body, smsTime, true); } });
+                return;
+            }
+        }
         JSONObject snap = EngineStore.snapshot(c);
         JSONArray offers = snap.optJSONArray("offers");
         JSONObject cfg = snap.optJSONObject("config");
@@ -557,6 +573,46 @@ final class EngineCore {
         saveCustomerContact(c, cfg, p, blacklisted);
         Log.d(TAG, "native ingest " + p.code + " " + status);
         pump(c);
+    }
+        // A Sitelink order whose payment was just confirmed: dial it like any other transaction.
+    // Returns null when it was queued, otherwise the reason it could not be.
+    static String ingestSitelink(Context c, JSONObject job, String code, String payerName, long smsTime) {
+        String orderId = job.optString("id", "");
+        if (orderId.isEmpty()) return "The order had no id.";
+        String txId = "sl-" + orderId;
+        synchronized (LOCK) {
+            JSONArray a = load(c);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o != null && txId.equals(o.optString("id"))) return null; // already here
+            }
+        }
+        if (!hasToken(c)) return "No active token. Buy a token, then tap Retry.";
+        JSONObject snap = EngineStore.snapshot(c);
+        JSONObject offer = findOffer(snap.optJSONArray("offers"), job.opt("offerId"));
+        if (offer == null) return "That offer is no longer on this phone.";
+        EngineRules.Phone n = EngineRules.normalizePhone(job.optString("phone"));
+        String phone = n != null ? n.phone : job.optString("phone").trim();
+        if (phone.isEmpty()) return "The order had no customer number.";
+        long now = System.currentTimeMillis();
+        boolean verified = offer.optBoolean("smart", false)
+            || (offer.has("signature") && !offer.isNull("signature") && !Boolean.FALSE.equals(offer.opt("signature")))
+            || offer.optBoolean("sigEnabled", false);
+        JSONObject tx = obj(
+            "id", txId, "mpesaId", code == null ? "" : code, "name", payerName == null ? "" : payerName.trim(), "phone", phone,
+            "account", "", "messageType", "direct", "blacklisted", false, "amount", job.optDouble("price", 0),
+            "rawMessage", "Sitelink order " + orderId, "status", running(c) ? "Pending" : "Paused",
+            "offerId", offer.opt("id"), "fallbackOf", JSONObject.NULL, "fixedOffer", true,
+            "offerName", offer.optString("name", ""),
+            "ussd", EngineRules.fillPhone(offer.optString("ussd", ""), phone),
+            "verified", verified, "cost", offer.optDouble("safPrice", 0),
+            "attempts", 0,
+            "responses", new JSONArray().put(resp("-", "Sitelink order paid to your till" + (code == null || code.isEmpty() ? "" : " (" + code + ")") + ".")),
+            "createdAt", now, "smsAt", smsTime > 0 ? smsTime : now,
+            "engine", "native", "source", "sitelink", "label", "Sitelink", "sitelinkOrderId", orderId);
+        add(c, tx);
+        pump(c);
+        return null;
     }
     private static String titleCase(String s) {
         StringBuilder sb = new StringBuilder();
@@ -788,6 +844,7 @@ final class EngineCore {
                             "The app closed while this was processing. Check your balance, then retry.")));
                         o.put("outcome", "pending");
                         CloudSync.onTx(c, o);
+                     CloudSync.onTx(c, o);
                         n++;
                     } catch (Exception ignored) { }
                 }
@@ -1256,7 +1313,7 @@ final class EngineCore {
             "fallbackFromName", offer.optString("name", ""), "fallbackNotify", m.optBoolean("notify", false),
             "fallbackPending", wait, "delayMin", delayMin, "engine", "native",
             "smsAt", tx.optLong("smsAt", tx.optLong("createdAt", now)),
-            "cloudJobId", tx.optString("cloudJobId", ""),
+            "cloudJobId", tx.optString("cloudJobId", ""), "sitelinkOrderId", tx.optString("sitelinkOrderId", ""),
             "autoRescheduled", !tx.optString("cloudJobId", "").isEmpty());
         add(c, fb);
         return fb;

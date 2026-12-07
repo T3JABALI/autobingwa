@@ -30,15 +30,30 @@ function payoutError(mode, num) {
   if (mode === 'till') return /^\d{5,7}$/.test(num) ? '' : 'A till number has 5 to 7 digits.'
   return /^(07|01)\d{8}$/.test(num) ? '' : 'Enter an M-Pesa number like 0712 345 678.'
 }
-
+// Does the number in the M-Pesa message belong to this order's payer? Handles masked numbers like 0707***604.
+function payerMatches(seen, payer) {
+  const raw = String(seen || '').replace(/\s+/g, '')
+  const want = String(payer).slice(-9)
+  const digits = raw.replace(/\D/g, '')
+  if (!/[*xX•]/.test(raw)) {
+    if (digits.length < 9) return true // the message has no number: the amount decides
+    return digits.slice(-9) === want
+  }
+  const m = raw.match(/^\+?(\d*)[*xX•]+(\d*)$/)
+  if (!m) return true
+  const head = m[1], tail = m[2]
+  if (head.length + tail.length < 4) return true
+  const local9 = '0' + want, intl = '254' + want
+  return (!head || local9.startsWith(head) || intl.startsWith(head)) && (!tail || local9.endsWith(tail))
+}
 export async function initSitelinkTables(pool) {
   // One-time cleanup: the first version tied stores to a Connect phone (device_id).
   // The app was never wired to it, so no real stores exist. Start fresh with the new layout.
-const hasTable = await pool.query("SELECT 1 FROM information_schema.tables WHERE table_name='sitelinks'")
-const hasUserId = await pool.query("SELECT 1 FROM information_schema.columns WHERE table_name='sitelinks' AND column_name='user_id'")
-if (hasTable.rowCount && !hasUserId.rowCount) {
-  await pool.query('DROP TABLE IF EXISTS sitelink_orders, sitelink_offers, sitelink_payouts, sitelinks, sitelink_usernames')
-}
+  const hasTable = await pool.query("SELECT 1 FROM information_schema.tables WHERE table_name='sitelinks'")
+  const hasUserId = await pool.query("SELECT 1 FROM information_schema.columns WHERE table_name='sitelinks' AND column_name='user_id'")
+  if (hasTable.rowCount && !hasUserId.rowCount) {
+    await pool.query('DROP TABLE IF EXISTS sitelink_orders, sitelink_offers, sitelink_payouts, sitelinks, sitelink_usernames')
+  }
 
   await pool.query(`CREATE TABLE IF NOT EXISTS sitelinks (
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE, username TEXT NOT NULL UNIQUE,
@@ -65,8 +80,13 @@ if (hasTable.rowCount && !hasUserId.rowCount) {
     id TEXT PRIMARY KEY, sitelink_id TEXT NOT NULL, amount INT NOT NULL, orders INT NOT NULL,
     mode TEXT, number TEXT, reference TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
   await pool.query('ALTER TABLE sitelinks ADD COLUMN IF NOT EXISTS seen_at TIMESTAMPTZ')
+  await pool.query('ALTER TABLE sitelinks ADD COLUMN IF NOT EXISTS device_key_hash TEXT')
   await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS queued_at TIMESTAMPTZ')
   await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ')
+  await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS direct BOOLEAN NOT NULL DEFAULT false')
+  await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ')
+  await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS till TEXT')
+  await pool.query("CREATE INDEX IF NOT EXISTS sitelink_orders_awaiting ON sitelink_orders (sitelink_id, price) WHERE status='awaiting'")
 }
 
 export function mountSitelinkRoutes(ctx) {
@@ -100,8 +120,9 @@ export function mountSitelinkRoutes(ctx) {
   }
 
   const getStore = async (userId) => (await pool.query('SELECT * FROM sitelinks WHERE user_id=$1', [String(userId)])).rows[0]
-  const openState = (s) => (s.is_open ? { status: 'open', reason: '' } : { status: 'closed', reason: 'paused' })
-
+  const openState = (s) => !s.is_open ? { status: 'closed', reason: 'paused' }
+    : s.payout_mode !== 'till' ? { status: 'closed', reason: 'no-till' }
+    : { status: 'open', reason: '' }
   /* ---------- agent side (signed in to the app) ---------- */
 
   function cleanDetails(b, creating) {
@@ -129,9 +150,9 @@ export function mountSitelinkRoutes(ctx) {
     if (creating || b.payout !== undefined) {
       const po = b.payout || {}
       const num = String(po.number || '').replace(/\s+/g, '')
-      const err = payoutError(po.mode, num)
+      const err = payoutError('till', num)
       if (err) return { error: err }
-      out.payout_mode = po.mode
+      out.payout_mode = 'till'
       out.payout_number = num
     }
     if (b.open !== undefined) out.is_open = !!b.open
@@ -251,7 +272,7 @@ export function mountSitelinkRoutes(ctx) {
       else if (range === '7d') from = dayStart(6)
       const r = await pool.query(
         `SELECT id, customer_name, payer_phone, recipient_phone, offer_name, price, status, message, created_at
-         FROM sitelink_orders WHERE sitelink_id=$1 AND status NOT IN ('pending','cancelled')
+         FROM sitelink_orders WHERE sitelink_id=$1 AND status NOT IN ('pending','cancelled','awaiting','expired')
          AND created_at >= $2 AND created_at < $3 ORDER BY created_at DESC LIMIT 500`, [s.id, from.toISOString(), to.toISOString()])
       res.json({ orders: r.rows.map((o) => ({
         id: o.id, name: o.customer_name, phone: local(o.payer_phone),
@@ -319,6 +340,109 @@ export function mountSitelinkRoutes(ctx) {
       res.json({ ok: true })
     } catch (e) { console.error('sitelink retry', e); res.status(500).json(FAIL) }
   })
+  const expireAwaiting = () => pool.query(
+    "UPDATE sitelink_orders SET status='expired', message='Payment was not received in time.' WHERE status='awaiting' AND expires_at < now() - interval '2 minutes'")
+
+  // ----- shared by the app (signed in) and the background service (device key) -----
+  const openFor = async (s) => {
+    await seen(s.id)
+    const r = await pool.query("SELECT id, price, expires_at FROM sitelink_orders WHERE sitelink_id=$1 AND status='awaiting' AND expires_at > now() - interval '2 minutes' ORDER BY created_at", [s.id])
+    return { orders: r.rows.map((o) => ({ id: o.id, price: o.price, expiresAt: new Date(o.expires_at).getTime() })) }
+  }
+
+  async function claimFor(s, b) {
+    const amount = Math.round(Number(b.amount))
+    const receipt = str(b.receipt, 20).trim().toUpperCase()
+    const seenPhone = str(b.phone, 30)
+    const payerName = str(b.name, 40).trim()
+    if (!(amount > 0)) return { match: false }
+    await seen(s.id)
+    const c = await pool.connect()
+    try {
+      await c.query('BEGIN')
+      if (receipt && (await c.query('SELECT 1 FROM sitelink_orders WHERE receipt=$1 LIMIT 1', [receipt])).rowCount) {
+        await c.query('ROLLBACK')
+        return { match: false, duplicate: true }
+      }
+      const rows = (await c.query(
+        "SELECT * FROM sitelink_orders WHERE sitelink_id=$1 AND status='awaiting' AND price=$2 AND expires_at > now() - interval '2 minutes' ORDER BY created_at FOR UPDATE",
+        [s.id, amount])).rows
+      const hits = rows.filter((o) => payerMatches(seenPhone, o.payer_phone))
+      if (!hits.length) { await c.query('ROLLBACK'); return { match: false } }
+      if (new Set(hits.map((o) => o.payer_phone)).size > 1) { await c.query('ROLLBACK'); return { match: false, ambiguous: true } }
+      const o = hits[0]
+      await c.query("UPDATE sitelink_orders SET status='delivering', receipt=$2, paid_at=now(), claimed_at=now(), customer_name=COALESCE(NULLIF($3,''),customer_name) WHERE id=$1",
+        [o.id, receipt || null, payerName])
+      await c.query('COMMIT')
+      return { match: true, job: {
+        id: o.id, offerId: o.offer_id, offer: o.offer_name, price: o.price, name: payerName || o.customer_name,
+        phone: local(o.recipient_phone), ussd: o.ussd.replace(/AB/g, local(o.recipient_phone)) } }
+    } catch (e) {
+      try { await c.query('ROLLBACK') } catch { /* ignore */ }
+      throw e
+    } finally { c.release() }
+  }
+
+  async function resultFor(s, id, ok, msg) {
+    await seen(s.id)
+    const r = ok
+      ? await pool.query("UPDATE sitelink_orders SET status='delivered', delivered_at=now(), message='' WHERE id=$1 AND sitelink_id=$2 AND status IN ('delivering','failed','review') RETURNING id", [id, s.id])
+      : await pool.query("UPDATE sitelink_orders SET status='failed', message=$3 WHERE id=$1 AND sitelink_id=$2 AND status='delivering' RETURNING id", [id, s.id, msg || 'The phone could not complete the offer.'])
+    return r.rowCount > 0
+  }
+
+  // ----- the app (signed in) -----
+  app.get('/sitelink/open', agentLimit, requireAgent, async (req, res) => {
+    try {
+      const s = await getStore(req.agent.id)
+      res.json(s ? await openFor(s) : { orders: [] })
+    } catch (e) { console.error('sitelink open', e); res.status(500).json(FAIL) }
+  })
+  app.post('/sitelink/claim', agentLimit, requireAgent, async (req, res) => {
+    try {
+      const s = await getStore(req.agent.id)
+      res.json(s ? await claimFor(s, req.body || {}) : { match: false })
+    } catch (e) { console.error('sitelink claim', e); res.status(500).json(FAIL) }
+  })
+
+  // ----- the background service (device key, no login) -----
+  // The app asks for a key once. It is shown only here; the server keeps just its hash.
+  app.post('/sitelink/devicekey', agentLimit, requireAgent, async (req, res) => {
+    try {
+      const s = await getStore(req.agent.id)
+      if (!s) return res.status(404).json({ error: 'Create your store first.' })
+      const key = crypto.randomBytes(24).toString('hex')
+      await pool.query('UPDATE sitelinks SET device_key_hash=$2 WHERE id=$1', [s.id, sha(key)])
+      res.json({ key })
+    } catch (e) { console.error('sitelink devicekey', e); res.status(500).json(FAIL) }
+  })
+
+  const keyLimit = rateLimit({ windowMs: MIN, max: 120, standardHeaders: true, legacyHeaders: false,
+    keyGenerator: (req) => sha(req.headers['x-sitelink-key'] || 'none') })
+  async function requireStoreKey(req, res, next) {
+    try {
+      const key = str(req.headers['x-sitelink-key'], 100)
+      if (!/^[0-9a-f]{48}$/.test(key)) return res.status(401).json({ error: 'Bad key.' })
+      const s = (await pool.query('SELECT * FROM sitelinks WHERE device_key_hash=$1', [sha(key)])).rows[0]
+      if (!s) return res.status(401).json({ error: 'Bad key.' })
+      req.store = s
+      next()
+    } catch (e) { console.error('requireStoreKey', e); res.status(500).json(FAIL) }
+  }
+  app.get('/sitelink/native/open', keyLimit, requireStoreKey, async (req, res) => {
+    try { res.json(await openFor(req.store)) } catch (e) { console.error('native open', e); res.status(500).json(FAIL) }
+  })
+  app.post('/sitelink/native/claim', keyLimit, requireStoreKey, async (req, res) => {
+    try { res.json(await claimFor(req.store, req.body || {})) } catch (e) { console.error('native claim', e); res.status(500).json(FAIL) }
+  })
+  app.post('/sitelink/native/result', keyLimit, requireStoreKey, async (req, res) => {
+    try {
+      const b = req.body || {}
+      const done = await resultFor(req.store, str(b.id, 64), !!b.ok, str(b.msg, 300))
+      if (!done) return res.status(404).json({ error: 'That order cannot be updated.' })
+      res.json({ ok: true })
+    } catch (e) { console.error('native result', e); res.status(500).json(FAIL) }
+  })
   /* ---------- paying ---------- */
 
   async function markPaid(id, receipt) {
@@ -348,7 +472,7 @@ export function mountSitelinkRoutes(ctx) {
   }
   setInterval(() => { sweep().catch((e) => console.error('sitelink sweep', e.message)) }, MIN)
   setInterval(() => { expireOffline().catch((e) => console.error('sitelink expire', e.message)) }, MIN)
-
+  setInterval(() => { expireAwaiting().catch((e) => console.error('sitelink expire2', e.message)) }, MIN)
   /* ---------- customer side (public) ---------- */
 
   async function loadStore(username) {
@@ -360,12 +484,12 @@ export function mountSitelinkRoutes(ctx) {
   const publicData = (s, offers) => ({
     username: s.username, name: s.name, tagline: s.tagline, phone: s.phone,
     contactName: firstWord(s.name), ...openState(s), offers })
-app.get('/s/logo.png', (req, res) => {
-  res.set('Cache-Control', 'public, max-age=86400')
-  res.sendFile(path.join(HERE, 'assets', 'sitelink-logo.png'), (err) => {
-    if (err && !res.headersSent) res.status(404).end()
+  app.get('/s/logo.png', (req, res) => {
+    res.set('Cache-Control', 'public, max-age=86400')
+    res.sendFile(path.join(HERE, 'assets', 'sitelink-logo.png'), (err) => {
+      if (err && !res.headersSent) res.status(404).end()
+    })
   })
-})
   app.get('/s/api/store/:username', pubLimit, async (req, res) => {
     try {
       const st = await loadStore(String(req.params.username || '').toLowerCase())
@@ -379,60 +503,51 @@ app.get('/s/logo.png', (req, res) => {
       const b = req.body || {}
       const st = await loadStore(String(b.username || '').toLowerCase())
       if (!st) return res.status(404).json({ error: 'Store not found.' })
-      // The price and the USSD code come from the database, never from the customer
       const o = (await pool.query('SELECT * FROM sitelink_offers WHERE sitelink_id=$1 AND offer_id=$2', [st.s.id, str(b.offerId, 64)])).rows[0]
       if (!o) return res.status(404).json({ error: 'That offer is no longer in this store.' })
-const name = 'M-Pesa customer' // the page no longer asks for a name
       const payer = normalizePhone(b.payerPhone)
-      if (!payer) return res.status(400).json({ error: 'Enter a valid M-Pesa number, for example 0712 345 678.' })
+      if (!payer) return res.status(400).json({ error: 'Enter the M-Pesa number you will pay from, for example 0712 345 678.' })
       const recipient = b.forOther ? normalizePhone(b.recipientPhone) : payer
       if (!recipient) return res.status(400).json({ error: 'Enter a valid number to receive the offer.' })
-
       if (!st.s.is_open) return res.status(409).json({ error: 'This store is closed right now.' })
+      if (st.s.payout_mode !== 'till' || !st.s.payout_number) return res.status(409).json({ error: 'This store cannot take orders yet. Contact the seller.' })
 
-      const recent = await pool.query("SELECT count(*)::int AS n FROM sitelink_orders WHERE payer_phone=$1 AND created_at > now() - interval '10 minutes'", [payer])
-      if (recent.rows[0].n >= 3) return res.status(429).json({ error: 'Too many attempts. Wait a few minutes and try again.' })
-
-      // The order is recorded first, so money is never taken without a record
-      const id = crypto.randomUUID()
-      const fee = Math.round(o.price * FEE_PCT / 100)
-      await pool.query(
-        `INSERT INTO sitelink_orders (id, sitelink_id, offer_id, offer_name, ussd, price, fee, customer_name, payer_phone, recipient_phone)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-        [id, st.s.id, o.offer_id, o.name, o.ussd, o.price, fee, name, payer, recipient])
-
-      const ts = stamp()
-      const d = await daraja('/mpesa/stkpush/v1/processrequest', {
-        BusinessShortCode: SHORTCODE, Password: password(ts), Timestamp: ts,
-        TransactionType: LIVE ? 'CustomerBuyGoodsOnline' : 'CustomerPayBillOnline',
-        Amount: o.price, PartyA: payer, PartyB: LIVE ? TILL_NUMBER : SHORTCODE, PhoneNumber: payer,
-        CallBackURL: `${CALLBACK_BASE}/pay/sitelink/callback/${CALLBACK_SECRET}`,
-        AccountReference: 'Sitelink', TransactionDesc: 'Sitelink' })
-      if (d.ResponseCode !== '0') {
-        console.error('sitelink stk refused', d)
-        await pool.query("UPDATE sitelink_orders SET status='cancelled', message=$2 WHERE id=$1", [id, str(d.errorMessage || d.ResponseDescription, 200)])
-        return res.status(502).json({ error: d.errorMessage || d.ResponseDescription || 'M-Pesa refused the request.' })
+      // The same payer with the same amount already waiting: show that order again, or ask them to finish it first
+      const open = (await pool.query(
+        "SELECT id, offer_id, recipient_phone FROM sitelink_orders WHERE sitelink_id=$1 AND payer_phone=$2 AND price=$3 AND status='awaiting' AND expires_at > now() ORDER BY created_at DESC LIMIT 1",
+        [st.s.id, payer, o.price])).rows[0]
+      if (open) {
+        if (open.offer_id === o.offer_id && open.recipient_phone === recipient) return res.json({ orderId: open.id })
+        return res.status(409).json({ error: 'You already have an order of KES ' + o.price + ' waiting for payment. Pay it first, or wait a few minutes for it to expire.' })
       }
-      await pool.query('UPDATE sitelink_orders SET checkout_id=$2 WHERE id=$1', [id, d.CheckoutRequestID])
+      const recent = await pool.query("SELECT count(*)::int AS n FROM sitelink_orders WHERE payer_phone=$1 AND created_at > now() - interval '10 minutes'", [payer])
+      if (recent.rows[0].n >= 5) return res.status(429).json({ error: 'Too many attempts. Wait a few minutes and try again.' })
+
+      const id = crypto.randomUUID()
+      await pool.query(
+        `INSERT INTO sitelink_orders (id, sitelink_id, offer_id, offer_name, ussd, price, fee, customer_name, payer_phone, recipient_phone, status, direct, expires_at, till)
+         VALUES ($1,$2,$3,$4,$5,$6,0,'M-Pesa customer',$7,$8,'awaiting',true, now() + interval '10 minutes', $9)`,
+        [id, st.s.id, o.offer_id, o.name, o.ussd, o.price, payer, recipient, st.s.payout_number])
       res.json({ orderId: id })
-    } catch (e) { console.error('sitelink order', e); res.status(500).json({ error: 'Could not start the payment.' }) }
+    } catch (e) { console.error('sitelink order', e); res.status(500).json({ error: 'Could not create your order.' }) }
   })
 
   app.get('/s/api/order/:id', pubLimit, async (req, res) => {
     try {
       if (!/^[0-9a-f-]{36}$/.test(req.params.id)) return res.status(404).json({ error: 'Not found.' })
       const find = async () => (await pool.query('SELECT * FROM sitelink_orders WHERE id=$1', [req.params.id])).rows[0]
+      await expireAwaiting()
       let o = await find()
       if (!o) return res.status(404).json({ error: 'Not found.' })
-      o = await checkOrder(o)
+      if (!o.direct) o = await checkOrder(o) // orders from the old STK flow
       if (o.status === 'paid') { await expireOffline(); o = await find() }
-      // Picked up by the seller's phone, but no result for a long time
       const stalled = o.status === 'delivering' && (!o.claimed_at || Date.now() - new Date(o.claimed_at).getTime() > 6 * MIN)
+      const left = o.status === 'awaiting' && o.expires_at ? Math.max(0, new Date(o.expires_at).getTime() - Date.now()) : 0
       res.set('Cache-Control', 'no-store')
-      res.json({ status: o.status, stalled, message: o.message || '', offer: o.offer_name, price: o.price, to: o.recipient_phone })
+      res.json({ status: o.status, stalled, message: o.message || '', offer: o.offer_name, price: o.price,
+        to: o.recipient_phone, from: o.payer_phone, till: o.till || '', left })
     } catch (e) { console.error('sitelink order status', e); res.status(500).json(FAIL) }
   })
-
   // Safaricom calls this (no login)
   app.post('/pay/sitelink/callback/:secret', async (req, res) => {
     res.json({ ResultCode: 0, ResultDesc: 'Accepted' }) // always answer Safaricom quickly
@@ -472,7 +587,7 @@ const name = 'M-Pesa customer' // the page no longer asks for a name
                 COALESCE(sum(o.price - o.fee),0)::int AS amount,
                 (count(*) FILTER (WHERE o.status='failed'))::int AS undelivered,
                 min(o.paid_at) AS first_at, max(o.paid_at) AS last_at
-         FROM sitelinks s JOIN sitelink_orders o ON o.sitelink_id=s.id AND o.status IN ${PAID_STATES} AND o.payout_id IS NULL
+         FROM sitelinks s JOIN sitelink_orders o ON o.sitelink_id=s.id AND o.status IN ${PAID_STATES} AND o.payout_id IS NULL AND o.direct=false
          GROUP BY s.id ORDER BY amount DESC`)
       res.json({ stores: r.rows })
     } catch (e) { console.error('sitelink owed', e); res.status(500).json(FAIL) }
@@ -483,7 +598,7 @@ const name = 'M-Pesa customer' // the page no longer asks for a name
     try {
       const r = await pool.query(
         `SELECT id, offer_name, price, fee, status, receipt, recipient_phone, paid_at
-         FROM sitelink_orders WHERE sitelink_id=$1 AND status IN ${PAID_STATES} AND payout_id IS NULL
+         FROM sitelink_orders WHERE sitelink_id=$1 AND status IN ${PAID_STATES} AND payout_id IS NULL AND direct=false
          ORDER BY paid_at DESC LIMIT 300`, [str(req.params.id, 64)])
       res.json({ orders: r.rows.map((o) => ({
         id: o.id, offer: o.offer_name, price: o.price, fee: o.fee, status: o.status,
@@ -519,7 +634,7 @@ const name = 'M-Pesa customer' // the page no longer asks for a name
       if (dup.rowCount) { await c.query('ROLLBACK'); return res.status(409).json({ error: 'That M-Pesa reference was already recorded for a payout.' }) }
       const s = (await c.query('SELECT * FROM sitelinks WHERE id=$1', [sid])).rows[0]
       if (!s) { await c.query('ROLLBACK'); return res.status(404).json({ error: 'Store not found.' }) }
-      const rows = (await c.query(`SELECT id, price, fee FROM sitelink_orders WHERE sitelink_id=$1 AND status IN ${PAID_STATES} AND payout_id IS NULL FOR UPDATE`, [sid])).rows
+      const rows = (await c.query(`SELECT id, price, fee FROM sitelink_orders WHERE sitelink_id=$1 AND status IN ${PAID_STATES} AND payout_id IS NULL AND direct=false FOR UPDATE`, [sid])).rows
       if (!rows.length) { await c.query('ROLLBACK'); return res.status(404).json({ error: 'Nothing is owed to this store.' }) }
       const amount = rows.reduce((t, r) => t + r.price - r.fee, 0)
       if (amount !== expAmount || String(s.payout_number).replace(/\s+/g, '') !== expNumber) {

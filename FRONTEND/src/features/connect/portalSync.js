@@ -62,6 +62,21 @@ let appListener = null
 let cmdListener = null
 let tickListener = null
 const inflight = new Set() // command ids being handled, so a resent command never runs twice
+// Ids of deleted / hidden transactions the portal has already been told about
+const SENT_KEY = 'portal:hidden-sent'
+const loadSent = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(SENT_KEY) || '[]')
+    return Array.isArray(v) ? v.map(String) : []
+  } catch (e) { return [] }
+}
+function markHiddenSent(ids) {
+  try {
+    const set = new Set(loadSent())
+    ;(ids || []).forEach((id) => set.add(String(id)))
+    localStorage.setItem(SENT_KEY, JSON.stringify([...set].slice(-3000)))
+  } catch (e) { /* storage full: skip */ }
+}
 
 const pad = (n) => String(n).padStart(2, '0')
 const dateOnly = (ms) => {
@@ -246,12 +261,20 @@ async function buildSnapshot() {
 
   // Transactions the app hides (an original that has a fallback). The portal must not keep them.
   const visibleIds = new Set(visible.map((t) => t.id))
+
   const hidden = txs
     .filter((t) => !visibleIds.has(t.id))
     .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, 300)
     .map((t) => String(t.id))
-
+  // Newest deletions first. Only ids the portal has not been told about are sent,
+  // plus the 60 newest again, in case a row came back.
+  const everHidden = [...new Set([...loadDeletedKeys().map(String).reverse(), ...hidden])]
+  const sent = new Set(loadSent())
+  const hiddenOut = [...new Set([
+    ...everHidden.filter((id) => !sent.has(id)).slice(0, 400),
+    ...everHidden.slice(0, 60),
+  ])]
   const recent = [...visible]
     .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, 20)
@@ -281,7 +304,7 @@ async function buildSnapshot() {
     running: engine.isRunning(),
     offers: offersForPortal(),
     recent,
-    hidden: [...hidden, ...loadDeletedKeys().slice(-300)],
+    hidden: hiddenOut,
   }
 }
 
@@ -538,7 +561,7 @@ async function tick(force) {
       if (r.status === 401) localStorage.removeItem(SECRET_KEY + id) // bad credentials: register again next tick
       return
     }
-        if (sendSnap) { lastSnapKey = snapKey; lastSnapAt = Date.now() }
+    if (sendSnap) { lastSnapKey = snapKey; lastSnapAt = Date.now(); markHiddenSent(snap.hidden) }
     dispatch(r.j.commands, auth, on)
   } catch (e) {
     console.error('portal sync', e && e.message ? e.message : e)
