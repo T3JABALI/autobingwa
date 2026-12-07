@@ -1051,24 +1051,41 @@ final class EngineCore {
         boolean viaAlt = fbOf != null && fbOf != JSONObject.NULL;
         boolean fixed = startTx.optBoolean("fixedOffer", false);
         long nowMs = System.currentTimeMillis();
+        // When the customer paid. If that was inside the window, a late dial must not fail.
+        long arrivedAt = startTx.optLong("smsAt", startTx.optLong("createdAt", nowMs));
         if (fixed) {
             // A backup or direct transaction: the offer is fixed. Only its own time window applies.
             if (twOn && !EngineRules.inWindow(tw, nowMs)) {
                 Object altId = tw.opt("altId");
                 JSONObject alt = (altId == null || altId == JSONObject.NULL || "".equals(altId)) ? null : findOffer(offers, altId);
-                if (alt == null || !alt.optBoolean("enabled", true) || !EngineRules.inWindow(alt.optJSONObject("tw"), nowMs)) {
+                boolean altOpen = alt != null && alt.optBoolean("enabled", true)
+                    && EngineRules.inWindow(alt.optJSONObject("tw"), nowMs);
+                if (altOpen) {
+                    Object primaryId = offer.opt("id");
+                    offer = alt;
+                    ussd = EngineRules.fillPhone(offer.optString("ussd", ""), phone);
+                    update(c, id, obj("offerId", offer.opt("id"), "offerName", offer.optString("name", ""), "ussd", ussd,
+                        "cost", offer.optDouble("safPrice", 0), "fallbackOf", primaryId));
+                                } else if (!EngineRules.inWindow(tw, arrivedAt)
+                        || !(offer.optBoolean("smart", false) || offer.optBoolean("sigEnabled", false))) {
                     failNow(c, id, label, "This offer is outside its time window and has no alternative offer.");
                     return;
+                } else {
+                    diag(c, "window closed while queued, but the payment arrived in time: keeping " + offer.optString("name", ""));
                 }
-                Object primaryId = offer.opt("id");
-                offer = alt;
-                ussd = EngineRules.fillPhone(offer.optString("ussd", ""), phone);
-                update(c, id, obj("offerId", offer.opt("id"), "offerName", offer.optString("name", ""), "ussd", ussd,
-                    "cost", offer.optDouble("safPrice", 0), "fallbackOf", primaryId));
             }
         } else if (twOn || viaAlt) {
             EngineRules.Pick hit = EngineRules.pickOffer(offers, amount, nowMs);
-            if (hit == null) { failNow(c, id, label, "This offer is outside its time window and has no alternative offer."); return; }
+            if (hit == null) {
+                boolean guarded = offer.optBoolean("smart", false) || offer.optBoolean("sigEnabled", false);
+                if (!EngineRules.inWindow(tw, arrivedAt) || !guarded) {
+                    failNow(c, id, label, "This offer is outside its time window and has no alternative offer.");
+                    return;
+                }
+                // Nothing else is open now, but the customer paid inside the window: keep the original offer
+                diag(c, "window closed while queued, but the payment arrived in time: keeping " + offer.optString("name", ""));
+                hit = new EngineRules.Pick(offer, null);
+            }
             if (!sameId(hit.offer.opt("id"), offer.opt("id"))) {
                 offer = hit.offer;
                 ussd = EngineRules.fillPhone(offer.optString("ussd", ""), phone);
@@ -1109,6 +1126,8 @@ final class EngineCore {
         boolean retryPending = offer.optBoolean("retryPending", false);
 
         int attempt = 0;
+        boolean switchedAlt = false; // the offer may be swapped for its alternative only once per payment
+        JSONArray carry = new JSONArray(); // screens and notes from a dial that was abandoned
         boolean ok = false;
         boolean alreadyRec = false;
         String kind = "failed"; // ok | failed (nothing bought) | pending (may have sold) | stop (retrying cannot help)
@@ -1121,6 +1140,49 @@ final class EngineCore {
             String status = result.optString("status", "error");
             if ("no_reply".equals(status)) stallStreak++; else stallStreak = 0;
             String message = result.optString("message", "");
+
+            // The window closed while this was dialing (e.g. 6:59:50 -> 7:00): the offer is no longer in the menu.
+            // Nothing was bought, so dial the alternative offer's own USSD path instead of failing.
+            if (!switchedAlt && ("sig_mismatch".equals(status) || "wrong_path".equals(status)
+                    || "ended_early".equals(status) || "timeout".equals(status))) {
+                long nowDial = System.currentTimeMillis() + 10_000; // treat the last 10 seconds as closed
+                JSONObject twNow = offer.optJSONObject("tw");
+                boolean closedNow = twNow != null && twNow.optBoolean("on", false) && !EngineRules.inWindow(twNow, nowDial);
+                if (closedNow) {
+                    JSONObject alt = null;
+                    Object altId = twNow.opt("altId");
+                    if (altId != null && altId != JSONObject.NULL && !"".equals(altId)) {
+                        JSONObject x = findOffer(offers, altId);
+                        if (x != null && x.optBoolean("enabled", true) && EngineRules.inWindow(x.optJSONObject("tw"), nowDial)) alt = x;
+                    }
+                    if (alt == null && !fixed) {
+                        EngineRules.Pick pk = EngineRules.pickOffer(offers, amount, nowDial);
+                        if (pk != null && !sameId(pk.offer.opt("id"), offer.opt("id"))) alt = pk.offer;
+                    }
+                    if (alt != null) {
+                        disarm(w);
+                        Object primaryId = offer.opt("id");
+                        String oldName = offer.optString("name", "");
+                        JSONArray failedScreens = result.optJSONArray("responses");
+                        for (int k = 0; failedScreens != null && k < failedScreens.length(); k++) carry.put(failedScreens.opt(k));
+                        carry.put(resp("-", oldName + " closed while dialing. Dialing " + alt.optString("name", "") + " instead."));
+                        offer = alt;
+                        ussd = EngineRules.fillPhone(offer.optString("ussd", ""), phone);
+                        String ot = offer.optString("type", "");
+                        mode = ("Express".equals(ot) || "Advanced".equals(ot)) ? ot : cfg.optString("mode", "Advanced");
+                        String sp2 = offer.optString("execSim", "Default");
+                        String sn2 = ("SIM 1".equals(sp2) || "SIM 2".equals(sp2)) ? sp2 : cfg.optString("bingwaSim", "SIM 2");
+                        slot = "SIM 1".equals(sn2) ? 0 : 1;
+                        update(c, id, obj("offerId", offer.opt("id"), "offerName", offer.optString("name", ""), "ussd", ussd,
+                            "cost", offer.optDouble("safPrice", 0), "fallbackOf", primaryId));
+                        diag(c, "window closed while dialing " + oldName + ", switching to " + offer.optString("name", ""));
+                        switchedAlt = true;
+                        attempt--; // this switch is not a retry
+                        continue;
+                    }
+                }
+            }
+
             boolean resultOk = "complete".equals(status);
             diag(c, "attempt " + attempt + " status=" + status + " msg=" + brief(message));
 
@@ -1134,6 +1196,7 @@ final class EngineCore {
             }
 
             rs = new JSONArray();
+            for (int k = 0; k < carry.length(); k++) rs.put(carry.opt(k));
             JSONArray src = result.optJSONArray("responses");
             for (int i = 0; src != null && i < src.length(); i++) rs.put(src.opt(i));
             if (!message.isEmpty() && !resultOk) rs.put(resp("-", message));

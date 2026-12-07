@@ -220,4 +220,14 @@ final class EngineRules {
         }
         return null;
     }
+        // Called right before dialing. The offer was picked when the payment arrived, but the window may have
+    // closed since (e.g. SMS at 6:59, dial at 7:00). Then use the offer that is open NOW for the same
+    // price (its own USSD path). If none is open, keep the original offer: the customer paid in time.
+    static JSONObject offerForDialing(JSONArray offers, JSONObject chosen, double amount, long nowMs) {
+        if (chosen == null) return null;
+        if (inWindow(chosen.optJSONObject("tw"), nowMs)) return chosen;
+        Pick now = pickOffer(offers, amount, nowMs);
+        if (now != null && now.offer != null) return now.offer;
+        return chosen;
+    }
 }
