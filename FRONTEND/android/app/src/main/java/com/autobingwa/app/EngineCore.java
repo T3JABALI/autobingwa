@@ -343,7 +343,7 @@ final class EngineCore {
                     Log.e(TAG, "update", e);
                 }
                 CloudSync.onTx(c, o);
-              CloudSync.onTx(c, o);
+                SitelinkNative.onTx(c, o);
                 save(c, a);
                 return o;
             }
@@ -844,7 +844,7 @@ final class EngineCore {
                             "The app closed while this was processing. Check your balance, then retry.")));
                         o.put("outcome", "pending");
                         CloudSync.onTx(c, o);
-                     CloudSync.onTx(c, o);
+                        SitelinkNative.onTx(c, o);
                         n++;
                     } catch (Exception ignored) { }
                 }

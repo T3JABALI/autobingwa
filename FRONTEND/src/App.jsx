@@ -1869,11 +1869,7 @@ if (!onboarded) return (
             <span className="profile-icon">
               {profile.photo ? <img className="profile-photo" src={profile.photo} alt="" /> : '♙'}
             </span>
-            <div className="mode-stack">
-              <button className="mode-chip" onClick={() => setModeOpen(true)} aria-label="Change processing mode">
-                {mode} Mode ▾
-                      </button>
-            </div>
+ 
           </div>
           </>)}
         </header>

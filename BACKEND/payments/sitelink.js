@@ -248,6 +248,7 @@ export function mountSitelinkRoutes(ctx) {
         rows.push([s.id, id, name, str(o.category, 30) || 'Data', price, ussd, rows.length])
       }
       await c.query('BEGIN')
+      await c.query('SELECT 1 FROM sitelinks WHERE id=$1 FOR UPDATE', [s.id]) // one update at a time per store
       await c.query('DELETE FROM sitelink_offers WHERE sitelink_id=$1', [s.id])
       for (const r of rows)
         await c.query('INSERT INTO sitelink_offers (sitelink_id, offer_id, name, category, price, ussd, pos) VALUES ($1,$2,$3,$4,$5,$6,$7)', r)

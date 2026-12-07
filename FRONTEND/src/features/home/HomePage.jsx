@@ -263,14 +263,28 @@ const HOME_EXTRA = `
   .topbar .greet-name {
     white-space: normal !important; overflow: visible !important;
     text-overflow: clip !important; max-width: none !important; overflow-wrap: anywhere;
+  }
       /* Scanner and eye sit at the top right of the screen */
   .hm-s-home .hm-sec-acts { position: fixed; top: 10px; right: 12px; z-index: 45; }
-  .topbar .greeting { padding-right: 100px !important; }
+  .topbar .greeting { padding-right: 82px !important; }
+  .topbar .greet-name { overflow-wrap: normal !important; word-break: normal !important; }
 
   /* Dark mode: scanner looks like the eye */
-  .app.dark .hm-qrbtn { background: transparent !important; color: inherit !important; }
-  }
+   .app.dark .hm-qrbtn { background: transparent !important; color: inherit !important; }
 
+  /* Scanner and eye: top right, level with the menu button */
+  .hm-s-home .hm-sec-acts { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 26px); right: 12px; z-index: 45; }
+  /* No "Balances" title: that row takes no space, so the cards move up */
+  .hm-s-home .hm-sec-head-acts { margin: 0 !important; height: 0; min-height: 0; }
+  /* Overview cards: short, wide rectangles with small numbers */
+  .app .hm-page.hm-s-home .hm-stats { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; }
+  .app .hm-page.hm-s-home .hm-stats .hm-stat {
+    height: auto !important; min-height: 0 !important; max-height: 48px !important;
+    padding: 5px 2px !important; gap: 0 !important; border-radius: 10px !important;
+    display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important;
+  }
+  .app .hm-page.hm-s-home .hm-stats .hm-stat-n { font-size: 17px !important; line-height: 1.1 !important; }
+  .app .hm-page.hm-s-home .hm-stats .hm-stat-l { font-size: 10.5px !important; line-height: 1.15 !important; white-space: nowrap !important; }
 `
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -422,6 +436,8 @@ export default function HomePage({
   const [spin, setSpin] = useState(false)
     const [scanning, setScanning] = useState(false)
   const scanListener = useRef(null)
+  const listBox = useRef(null) // the filter chips: the transaction list starts right below them
+  const [fit, setFit] = useState(5) // how many recent transactions fit above the automation button
     const link = useLink()
   const [simPick, setSimPick] = useState(null)
   const [notice, setNoticeRaw] = useState('')
@@ -556,7 +572,7 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
   const countFor = (f) => visible.filter((t) => inRange(t) && inFilter(t, f)).length
   const sorted = [...visible].sort((a, b) => b.createdAt - a.createdAt)
   // Home only shows today's transactions. Older ones live in the full list (the arrow).
-  const recent = sorted.filter((t) => t.createdAt >= todayStart).filter(matches).slice(0, 5)
+  const recent = sorted.filter((t) => t.createdAt >= todayStart).filter(matches).slice(0, fit)
 
   // Full list page: category + search (name, phone, M-Pesa message/ID, offer)
   const q = query.trim().toLowerCase()
@@ -570,6 +586,25 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
 
   const tx = view.id ? txs.find((t) => t.id === view.id) : null
   const screen = tx ? view.name : view.name === 'all' ? 'all' : 'home'
+
+  // Show 4 to 6 transactions, depending on how much room the screen has
+  useEffect(() => {
+    if (screen !== 'home') return undefined
+    const measure = () => {
+      const box = listBox.current
+      if (!box) return
+      const main = document.querySelector('.main')
+      const top = box.getBoundingClientRect().bottom + 8 + (main ? main.scrollTop : 0) + window.scrollY
+      const first = document.querySelector('.hm-s-home .hm-row')
+      const pitch = (first ? first.getBoundingClientRect().height : 64) + 10
+      const room = window.innerHeight - top - 180 // automation button + bottom bar
+      setFit(Math.max(4, Math.min(6, Math.floor(room / pitch))))
+    }
+    measure()
+    const t = setTimeout(measure, 300)
+    window.addEventListener('resize', measure)
+    return () => { clearTimeout(t); window.removeEventListener('resize', measure) }
+  }, [screen, txs.length === 0, filter])
 
   // Tell the app which screen is open (so the top bar hides), and start each screen at the top
   useEffect(() => {
@@ -996,7 +1031,7 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
   )
 
   const chipsFor = (list, withCount) => (
-    <div className="hm-chips" role="tablist">
+    <div className="hm-chips" role="tablist" ref={listBox}>
       {list.map((f) => (
         <button
           key={f}
@@ -1110,8 +1145,7 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
       {screen === 'home' && (
         <>
           <section>
-            <div className="hm-sec-head">
-              <h2>Balances</h2>
+            <div className="hm-sec-head hm-sec-head-acts">
               <span className="hm-sec-acts">
                 <button className="hm-icon hm-qrbtn" onClick={scanQr} aria-label="Scan QR code to link with Connect" title="Scan QR code">
                   <Ic name="qr" size={22} />
