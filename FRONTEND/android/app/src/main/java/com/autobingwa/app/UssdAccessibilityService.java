@@ -68,9 +68,8 @@ public class UssdAccessibilityService extends AccessibilityService {
     private volatile String pendingText = "";
 
     // Only a pure progress window counts as progress. A real message that merely contains "please wait" does not.
-    private static final Pattern PROGRESS = Pattern.compile(
-        "^((ussd code running|running ussd code|ussd running|running|please wait|loading|sending request|sending|connecting)[\\s.\\u2026]*)+$");
-
+     private static final Pattern PROGRESS = Pattern.compile(
+        "^((initiated ussd session|ussd code running|running ussd code|ussd running|running|please wait|loading|sending request|sending|connecting)[\\s.\\u2026]*)+$");
     // While a transaction runs, also look at the USSD window this often
     private static final long POLL_MS = 30;
 
@@ -79,13 +78,16 @@ public class UssdAccessibilityService extends AccessibilityService {
     private volatile android.os.HandlerThread scanThread;
     private volatile Handler handler;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private void safeScan() {
+        try { scanNow(); } catch (Throwable t) { Log.d(TAG, "scan error: " + t); }
+    }
     private final Runnable scan = new Runnable() {
-        @Override public void run() { scanNow(); }
+        @Override public void run() { safeScan(); }
     };
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (!active) return;
-            scanNow();
+            safeScan();
             handler.postDelayed(this, pollMs);
         }
     };

@@ -79,7 +79,7 @@ public class UssdFlow {
     private static final Pattern TRANSIENT = Pattern.compile(
         "connection problem|invalid mmi|network (error|busy|unavailable)|unable to connect"
         + "|service (is )?(temporarily )?unavailable|temporarily unavailable|try again later"
-        + "|ussd (busy|session)|timed? ?out|no service", Pattern.CASE_INSENSITIVE);
+        + "|ussd busy|timed? ?out|no service", Pattern.CASE_INSENSITIVE);
 
     // Express replies: only the phone's own "network refused it" messages count, nothing else
     private static final Pattern NET_DROP = Pattern.compile("connection problem|invalid mmi", Pattern.CASE_INSENSITIVE);
@@ -311,7 +311,13 @@ public class UssdFlow {
     }
 
     private static final Pattern STALE_FIRST = Pattern.compile("invalid choice|try again", Pattern.CASE_INSENSITIVE);
-
+      private static final Pattern PROGRESS = Pattern.compile(
+        "^((initiated ussd session|ussd code running|running ussd code|ussd running|running|please wait|loading|sending request|sending|connecting)[\\s.\\u2026]*)+$", Pattern.CASE_INSENSITIVE);
+    // A "working on it" dialog: no menu, no input, short text. It is not a reply.
+    private static boolean isProgress(UssdAccessibilityService.Dialog d) {
+        return d != null && !d.hasInput && d.text != null && d.text.length() < 80
+            && menuLineCount(d.text) == 0 && PROGRESS.matcher(d.text).find();
+    }
     // Closes any USSD window still open from an earlier run, and waits until it is really gone
     private static void clearStaleWindow() {
         UssdAccessibilityService s = UssdAccessibilityService.instance;
@@ -423,7 +429,16 @@ public class UssdFlow {
                     d = poll(300);
                 }
             }
-
+            // A progress dialog is not an answer: keep waiting for the real screen
+            while (isProgress(d)) {
+                Log.d(TAG, "progress screen, waiting for the real one: " + d.text.replace('\n', ' '));
+                long hardEnd = started + budgetMs;
+                long until = Math.min(System.currentTimeMillis()
+                    + (beforeLast ? Math.max(progressStallMs, base) : base * 2), hardEnd);
+                UssdAccessibilityService.Dialog nx = null;
+                while (nx == null && System.currentTimeMillis() < until) nx = poll(300);
+                d = nx; // null falls into the existing timeout handling below
+            }
             if (d == null) {
                 r.status = afterLast ? "no_reply" : "timeout";
                 if (afterLast && UssdAccessibilityService.sawProgress()) {
@@ -690,7 +705,7 @@ public class UssdFlow {
                     if ("sig_mismatch".equals(r.status) && attempt >= 1) break;
                     if (left < 15000) break;
                     // weak network: wait 2s, then 4s, then 8s. Other failures: 1s.
-                    pause = r.slowNet ? Math.min(8000L, 2000L << Math.min(attempt, 2)) : 300;
+                    pause = r.slowNet ? Math.min(8000L, 3000L << Math.min(attempt, 2)) : 300;
                 }
                 if (gaveUp && !learn && !"complete".equals(status)) {
                     String base = message.isEmpty() ? "The network dropped the request" : message.replaceAll("[.\\s]+$", "");

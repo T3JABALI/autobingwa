@@ -498,6 +498,23 @@ public void portalBeat(PluginCall call) {
             }
         }).start();
     }
+        @PluginMethod
+    public void reenableAccessibility(PluginCall call) {
+        try {
+            android.content.Context ctx = getContext();
+            String me = ctx.getPackageName() + "/" + UssdAccessibilityService.class.getName();
+            String cur = Settings.Secure.getString(ctx.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (cur == null) cur = "";
+            if (!cur.contains(me)) {
+                String next = cur.isEmpty() ? me : cur + ":" + me;
+                Settings.Secure.putString(ctx.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, next);
+            }
+            Settings.Secure.putString(ctx.getContentResolver(), Settings.Secure.ACCESSIBILITY_ENABLED, "1");
+            call.resolve();
+        } catch (SecurityException e) {
+            call.reject("needs_permission");
+        }
+    }
     // True when the accessibility service is switched on
     @PluginMethod
     public void ussdServiceStatus(PluginCall call) {
