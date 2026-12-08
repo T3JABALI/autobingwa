@@ -102,7 +102,7 @@ function homeMain(){const d=dev(),t=DB.tx.filter(x=>x.dev===d.id);
 return `${brand}<p class="sub">Here's what's happening on <b>${esc(DB.biz)}</b> (${esc(DB.cid)}) right now</p>
 ${DB.devices.map(devRow).join('')}
 <div class="stats"><div class="st" style="--c:var(--ok)"><b>${d.ok??t.filter(x=>x.st==='Completed').length}</b><span>Successful</span></div><div class="st" style="--c:var(--bad)"><b>${d.failed??t.filter(x=>x.st==='Failed').length}</b><span>Failed</span></div><button class="st" style="--c:var(--ac)" data-a="go" data-p="more" data-m="tokens"><b>${unl(d)?'∞':d.tok}</b><span>${unl(d)?'Unlimited<br>'+left(d)+' left':'Tokens'}</span></button></div>
-<div class="card"><div class="flex"><small class="grow">${esc(d.name)}</small><button class="ib" data-a="eye" aria-pressed="${S.hide}" aria-label="${S.hide?'Show':'Hide'} amounts">${ic(S.hide?'eyeoff':'eye')}</button><button class="ib" data-a="air" aria-label="Check airtime">${ic('refresh')}</button></div>
+<div class="card"><div class="flex"><small class="grow">${esc(d.name)} · phone synced ${d.seen==null?'never':d.seen<60?d.seen+'s':Math.floor(d.seen/60)+'m'} ago</small><button class="ib" data-a="eye" aria-pressed="${S.hide}" aria-label="${S.hide?'Show':'Hide'} amounts">${ic(S.hide?'eyeoff':'eye')}</button><button class="ib" data-a="air" aria-label="Check airtime">${ic('refresh')}</button></div>
 <div class="two"><div><small>Airtime used today</small><div class="big sm">${mk('KES '+money(d.used))}</div></div><div><small>Airtime balance</small><div class="big sm">${mk('KES '+money(d.air))}</div></div></div></div>
 <div class="two"><div class="card"><small>Battery</small><div class="big">${d.bat}%</div><span class="pill" style="--c:var(--${d.chg?'ok':'wn'})">${ic('bolt',14)} ${d.chg?'Charging':'Not charging'}</span></div><div class="card"><small>Commission this week</small><div class="big sm">${mk('KES '+money(d.com))}</div></div></div>
 <div class="sec"><h2>Recent transactions</h2><button class="lnk" data-a="go" data-p="tx">View all</button></div>${t.slice(0,5).map(txRow).join('')||'<p class="mu c">No transactions yet.</p>'}`}
@@ -346,15 +346,12 @@ async function loadSubs(){try{const r=await call('GET','/portal/plans');SUBS=(r.
 /* ===== Live data ===== */
 const plansOf=()=>{const d=DB.devices.find(x=>x.id===S.dev)||DB.devices[0];return d&&Array.isArray(d.offers)?d.offers:[]};
 async function refresh(){const o=await call('GET','/portal/overview');DB.locked=false;const keep=Date.now()<HOLD?DB.plans:null;Object.assign(DB,o);if(!DB.devices.find(d=>d.id===S.dev))S.dev=(DB.devices[0]||{}).id||'';DB.plans=keep||plansOf()}
-async function poll(){if(document.hidden)return;const b=JSON.stringify([DB.devices,DB.tx,DB.plans]);
-try{await refresh()}catch(e){return}
+let polling=false
+async function poll(){if(document.hidden||polling)return;polling=true;
+const b=JSON.stringify([DB.devices,DB.tx,DB.plans]);
+try{await refresh()}catch(e){polling=false;return}
+polling=false;
 if(JSON.stringify([DB.devices,DB.tx,DB.plans])===b)return;
 const f=document.activeElement,typing=f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName);
 if($('#modal').innerHTML||typing||(S.page==='more'&&(S.more==='quick'||S.more==='settings')))return;render()}
-setInterval(()=>{const f=document.activeElement;if($('#modal').innerHTML||(f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)))return;if(S.page==='home'||S.page==='devices'||(S.page==='more'&&S.more==='tokens'))render()},30000);
-/* ===== Start ===== */
-$('#nav').innerHTML=[['home','home','Home'],['devices','phone','Devices'],['tx','list','Transactions'],['plans','db','Data plans'],['more','more','More']].map(([p,i,l])=>`<button data-a="go" data-p="${p}">${ic(i)}<span>${l}</span></button>`).join('');
-applyTheme(S.theme);
-(async()=>{$('#app').innerHTML='<p class="mu c">Loading your portal...</p>';
-   if(!USE_MOCK){try{await refresh()}catch(e){DB.devices=[];DB.tx=[];DB.plans=[];toast('Could not load: '+e.message)}await loadSubs()}
-render();if(!USE_MOCK)setInterval(poll,5000)})();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})

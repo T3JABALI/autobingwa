@@ -123,7 +123,14 @@ const app = express()
 app.set('trust proxy', 1) // Render sits behind a proxy; needed for correct rate limiting
 app.use(cors())
 app.use(express.json({ limit: '1mb' }))
-app.use((req, res, next) => { console.log(req.method, req.path); next() })
+app.use((req, res, next) => {
+  const t0 = Date.now()
+  res.on('finish', () => {
+    const ms = Date.now() - t0
+    if (ms > 1500) console.log('SLOW', req.method, req.path, ms + 'ms')
+  })
+  next()
+})
 app.get('/', (req, res) => res.send('AutoBingwa token server running'))
 /* ================= ADMIN (role is stored in the profiles table) ================= */
 
@@ -197,11 +204,16 @@ app.post('/portal/signup',
   })
 
 // Everything below /portal needs a logged-in portal user
+const userCache = new Map() // hash of token -> { user, acct, until }
 async function requireUser(req, res, next) {
   try {
     if (!sbAdmin) return res.status(503).json({ error: 'Portal is not configured yet.' })
     const token = (req.headers.authorization || '').replace(/^Bearer /, '')
     if (!token) return res.status(401).json({ error: 'No token' })
+    const key = sha(token)
+    const hit = userCache.get(key)
+    if (hit && hit.until > Date.now()) { req.user = hit.user; req.acct = hit.acct; return next() }
+
     const { data, error } = await sbAdmin.auth.getUser(token)
     if (error || !data.user) return res.status(401).json({ error: 'Invalid token' })
 
@@ -213,6 +225,8 @@ async function requireUser(req, res, next) {
     }
     if (!acct) return res.status(403).json({ error: 'No portal account' })
 
+    if (userCache.size > 300) userCache.clear()
+    userCache.set(key, { user: data.user, acct, until: Date.now() + 20000 })
     req.user = data.user
     req.acct = acct // biz, plan, plan_exp and phone for this portal user
     next()
@@ -246,6 +260,7 @@ async function finishSubPayment(id, receipt) {
   await sbAdmin.from('portal_accounts')
     .update({ plan: pay.plan_id, plan_exp: new Date(from + def.days * 86400000).toISOString() })
     .eq('user_id', pay.user_id)
+  userCache.clear() // the plan changed: the next portal request reads the fresh account
 }
 
 app.post('/portal/subscribe/start',
@@ -419,14 +434,20 @@ const txOut = (r, now = Date.now()) => ({
   msg: r.msg || '', ussd: r.ussd || '', resp: r.resp || '', qd: !!r.qd,
 })
 async function saveTx(devId, list) {
-  for (const t of list || []) {
-    if (!t.id) continue
-    await pool.query(
-      `INSERT INTO portal_tx (device_id,tx_id,name,phone,amt,offer,st,ts,msg,ussd,resp) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-       ON CONFLICT (device_id,tx_id) DO UPDATE SET name=EXCLUDED.name,phone=EXCLUDED.phone,amt=EXCLUDED.amt,offer=EXCLUDED.offer,
-       st=EXCLUDED.st,msg=EXCLUDED.msg,ussd=EXCLUDED.ussd,resp=EXCLUDED.resp`,
-      [String(devId), t.id, t.name, t.phone, Math.round(t.amt), t.offer, t.st, t.ts, t.msg, t.ussd, t.resp])
-  }
+  const m = new Map()
+  for (const t of list || []) if (t && t.id) m.set(t.id, t) // one row per id, or Postgres refuses the batch
+  const rows = [...m.values()]
+  if (!rows.length) return
+  const col = (f) => rows.map(f)
+  await pool.query(
+    `INSERT INTO portal_tx (device_id,tx_id,name,phone,amt,offer,st,ts,msg,ussd,resp)
+     SELECT $1::text, x.tx_id, x.name, x.phone, x.amt, x.offer, x.st, x.ts, x.msg, x.ussd, x.resp
+     FROM unnest($2::text[],$3::text[],$4::text[],$5::int[],$6::text[],$7::text[],$8::timestamptz[],$9::text[],$10::text[],$11::text[])
+       AS x(tx_id,name,phone,amt,offer,st,ts,msg,ussd,resp)
+     ON CONFLICT (device_id,tx_id) DO UPDATE SET name=EXCLUDED.name,phone=EXCLUDED.phone,amt=EXCLUDED.amt,offer=EXCLUDED.offer,
+     st=EXCLUDED.st,msg=EXCLUDED.msg,ussd=EXCLUDED.ussd,resp=EXCLUDED.resp`,
+    [String(devId), col((t) => t.id), col((t) => t.name), col((t) => t.phone), col((t) => Math.round(t.amt)),
+     col((t) => t.offer), col((t) => t.st), col((t) => t.ts), col((t) => t.msg), col((t) => t.ussd), col((t) => t.resp)])
 }
 // A paid portal token purchase queues one command for the phone, exactly once
 async function creditPortal(p) {
@@ -439,13 +460,19 @@ async function creditPortal(p) {
 }
 
 /* ---------- Phone side (authenticated with the device key, not a login) ---------- */
+const devAuthCache = new Map() // connect id + hash of key -> { dev, until }
 async function deviceAuth(req, res, next) {
   try {
     if (!sbAdmin) return res.status(503).json({ error: 'Portal is not configured yet.' })
     const cid = normCid(req.headers['x-connect-id'])
     const secret = str(req.headers['x-device-secret'], 100)
+    const key = cid + ':' + sha(secret)
+    const hit = devAuthCache.get(key)
+    if (hit && hit.until > Date.now()) { req.dev = hit.dev; return next() }
     const { data: dev } = await sbAdmin.from('devices').select('id,secret_hash').eq('connect_id', cid).maybeSingle()
     if (!dev || !safeEq(sha(secret), dev.secret_hash)) return res.status(401).json({ error: 'Bad device credentials.' })
+    if (devAuthCache.size > 500) devAuthCache.clear()
+    devAuthCache.set(key, { dev, until: Date.now() + 5 * 60000 })
     req.dev = dev
     next()
   } catch (e) {
@@ -616,6 +643,7 @@ app.get('/portal/overview', async (req, res) => {
         air: s.airBal || 0, used: s.airUsed || 0, tok: s.tokens || 0,
         bat: s.battery || 0, chg: !!s.charging, com: s.commission || 0,
         ok: s.ok || 0, failed: s.failed || 0,
+        seen: d.last_seen ? Math.round((now - new Date(d.last_seen).getTime()) / 1000) : null,
         offers: s.offers || [], // the Data plans page reads each phone's offers from here
         ...(s.unlimitedUntil ? { until: s.unlimitedUntil } : {}),
       })
