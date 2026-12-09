@@ -11,11 +11,12 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<main id="app"></main>
+<main id="app"><div class="boot"><img src="/logo2.png" alt="" width="56" height="56"><div class="boot-spin"></div><p>Loading AutoBingwa Portal…</p><p id="boot-slow" class="boot-slow">This is taking longer than usual. Check your internet connection.<br><button type="button" onclick="location.reload()">Try again</button></p></div></main>
 <nav id="nav" aria-label="Portal sections"></nav>
 <div id="modal"></div>
 <div id="toast" role="status"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/auth.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" defer></script>
+<script src="/auth.js" defer></script>
+<script>setTimeout(function(){var s=document.getElementById('boot-slow');if(s)s.style.display='block'},12000)</script>
 </body>
 </html>

@@ -43,8 +43,10 @@ const PICK=['DATA','MINUTES','SMS','TUNUKIWA','BINGWA'],PCATS=['ALL','DATA','BIN
 const DEF_MSG='Hi {name}, your {offer} has been sent. Thank you for buying!';
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const ls={get(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-async function call(m,p,b){if(USE_MOCK){await sleep(200);return{ok:true}}
-const r=await fetch(API_URL+p,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+(await window.getAuthToken())},body:b?JSON.stringify(b):undefined});
+async function call(m,p,b,ms=10000){if(USE_MOCK){await sleep(200);return{ok:true}}
+const ac=new AbortController(),to=setTimeout(()=>ac.abort(),ms);
+let r;try{r=await fetch(API_URL+p,{method:m,signal:ac.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+(await window.getAuthToken())},body:b?JSON.stringify(b):undefined})}
+catch(e){throw new Error(e.name==='AbortError'?'The server is taking too long. Check your internet and try again.':'Could not reach the server. Check your internet and try again.')}finally{clearTimeout(to)}
 if(r.status===401){window.portalSignOut();throw new Error('Session expired. Please log in again.')}
 const j=await r.json().catch(()=>({}));
 if(!r.ok)throw new Error(j.error||'The server answered '+r.status);return j}
@@ -288,7 +290,7 @@ if(!x.online){g.err=x.name+' is offline. Learning needs the phone online.';retur
 g.busy=true;g.err='';g.msg='';modal(sigSheet());
 try{let r;
 if(USE_MOCK){await sleep(1500);r={signature:mockSig(),screens:['Screen 1\n1.Data\n2.Minutes','Screen 2\n1.Bundles']}}
-else{r=await call('POST','/portal/plans/'+p.id+'/learn',{device:x.id});
+else{r=await call('POST','/portal/plans/'+p.id+'/learn',{device:x.id},95000);
 if(!r.signature){const job=r.job;for(let i=0;i<50&&!r.signature;i++){await sleep(2000);const s=await call('GET','/portal/plans/'+p.id+'/learn/'+job);if(s.status==='error')throw new Error(s.error||'Learning failed');if(s.status==='done')r=s}
 if(!r.signature)throw new Error('The phone took too long. Check it is online and unlocked, then try again.')}}
 g.learned={signature:r.signature,screens:r.screens||[]};g.enable=!!r.signature.complete}
@@ -371,4 +373,25 @@ if(JSON.stringify([DB.devices,DB.tx,DB.plans])===b)return;
 const f=document.activeElement,typing=f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName);
 if($('#modal').innerHTML||typing||(S.page==='more'&&(S.more==='quick'||S.more==='settings')))return;render()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
+   /* ===== Bottom menu ===== */
+(function(){const nav=document.getElementById('nav');if(!nav)return;
+nav.innerHTML=[['home','home','Home'],['devices','phone','Devices'],['tx','list','Transactions'],['plans','db','Data plans'],['more','more','More']]
+.map(([p,i,l])=>`<button type="button" data-a="go" data-p="${p}" aria-label="${l}">${ic(i,20)}<span>${l}</span></button>`).join('');
+document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===S.page))})();
    history.replaceState({page:S.page,more:S.more||null,tx:S.tx||null,i:0},'');
+/* ===== Start the portal ===== */
+(async function start(){
+  for(let i=0;i<6;i++){
+    try{await refresh();break}
+    catch(e){
+      if(i===5){
+        $('#app').innerHTML=`<div class="boot"><p>${esc(e.message||'Could not load the portal.')}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
+        return;
+      }
+      $('#app').innerHTML='<div class="boot"><div class="boot-spin"></div><p>Waking up the server, please wait…</p></div>';
+      await sleep(2000);
+    }
+  }
+  render();
+  setInterval(poll,15000);
+})();
