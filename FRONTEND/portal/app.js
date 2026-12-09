@@ -372,7 +372,7 @@ polling=false;
 if(JSON.stringify([DB.devices,DB.tx,DB.plans])===b)return;
 const f=document.activeElement,typing=f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName);
 if($('#modal').innerHTML||typing||(S.page==='more'&&(S.more==='quick'||S.more==='settings')))return;render()}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
    /* ===== Bottom menu ===== */
 (function(){const nav=document.getElementById('nav');if(!nav)return;
 nav.innerHTML=[['home','home','Home'],['devices','phone','Devices'],['tx','list','Transactions'],['plans','db','Data plans'],['more','more','More']]
