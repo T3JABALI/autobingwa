@@ -15,11 +15,7 @@
 <nav id="nav" aria-label="Portal sections"></nav>
 <div id="modal"></div>
 <div id="toast" role="status"></div>
-<script>
-function bootErr(m){var s=document.getElementById('boot-slow');if(s)s.insertAdjacentHTML('afterbegin','<small>'+String(m).replace(/</g,'&lt;')+'</small><br>')}
-window.addEventListener('error',function(e){bootErr(e.message||'Script error')});
-window.addEventListener('unhandledrejection',function(e){bootErr((e.reason&&e.reason.message)||e.reason||'Error')});
-</script>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" defer></script>
 <script src="/auth.js" defer></script>
 <script>setTimeout(function(){var s=document.getElementById('boot-slow');if(s)s.style.display='block'},12000)</script>
