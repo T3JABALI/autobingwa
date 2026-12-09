@@ -70,10 +70,23 @@ const untilTxt=d=>new Date(untilMs(d)).toLocaleString('en-KE',{day:'numeric',mon
 let R=null,tt=null,HOLD=0;
 const held=()=>{HOLD=Date.now()+10000};
 function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);tt=setTimeout(()=>{t.textContent=''},3500)}
-function modal(h){$('#modal').innerHTML=`<div class="mb" data-a="close"><div class="ms" role="dialog" aria-modal="true">${h}</div></div>`}
+function modal(h){const m=$('#modal');if(!m.innerHTML)history.pushState({...snap(),i:((history.state&&history.state.i)||0)+1,m:1},'');m.innerHTML=`<div class="mb" data-a="close"><div class="ms" role="dialog" aria-modal="true">${h}</div></div>`}
+/* ===== Browser history: the phone Back button follows the portal pages ===== */
+let IGN=0;
+const snap=()=>({page:S.page,more:S.more||null,tx:S.tx||null});
+const sameSnap=(a,b)=>!!a&&!!b&&a.page===b.page&&(a.more||null)===(b.more||null)&&(a.tx||null)===(b.tx||null);
+function hsync(){if(IGN||$('#modal').innerHTML)return;const s=snap();if(!sameSnap(history.state,s))history.pushState({...s,i:((history.state&&history.state.i)||0)+1},'')}
+function shut(){const m=$('#modal'),had=!!m.innerHTML;m.innerHTML='';if(had&&history.state&&history.state.m){IGN++;history.back()}}
+window.addEventListener('popstate',e=>{
+if(IGN){IGN--;hsync();return}
+if(PAY||(S.sg&&S.sg.busy)){IGN++;history.forward();return} // a payment or learning is running: stay here
+if($('#modal').innerHTML){S.sg=null;$('#modal').innerHTML='';if(R){R(false);R=null}return}
+const s=e.state;
+if(s&&s.page){S.page=s.page;S.more=s.more||null;S.tx=s.tx||null;render();scrollTo(0,0);
+if(S.more==='sub')loadSubs().then(()=>{if(S.more==='sub'&&!$('#modal').innerHTML)render()})}});
 function ask(t,m,ok,danger){return new Promise(res=>{R=res;modal(`<h3>${t}</h3><p class="mu">${m}</p><div class="flex"><button class="btn gh grow" data-a="no">Cancel</button><button class="btn${danger?' bad':''} grow" data-a="yes">${ok}</button></div>`)})}
 function applyTheme(t){S.theme=t;ls.set('theme',t);const r=document.documentElement;t==='system'?r.removeAttribute('data-theme'):r.setAttribute('data-theme',t)}
-const bk=t=>`<div class="flex"><button class="ib" data-a="go" data-p="more" data-m="" aria-label="Back">${ic('back')}</button><h1 class="h2" style="margin:0">${t}</h1></div>`;
+const bk=t=>`<div class="flex"><button class="ib" data-a="back" aria-label="Back">${ic('back')}</button><h1 class="h2" style="margin:0">${t}</h1></div>`;
 const phoneOk=v=>{const p=String(v).replace(/[\s+-]/g,'').replace(/^254/,'0');return /^0[17]\d{8}$/.test(p)?p:''};
 /* ===== Data plan helpers (same rules as the phone app) ===== */
 const cap=s=>s?s[0]+s.slice(1).toLowerCase():'';
@@ -122,7 +135,7 @@ const txRows=()=>{const q=S.q.trim(),base=q&&S.qr?S.qr:DB.tx,rows=base.filter(x=
 function txPage(){if(S.tx&&cur())return txDetail();const t=DB.tx.filter(x=>x.dev===dev().id&&(S.f==='All'||x.st===S.f));
 return `<h1 class="h2" style="margin-bottom:2px">Transactions</h1><p class="mu">${esc(dev().name)}</p><input id="tq" class="in" type="search" inputmode="search" autocomplete="off" placeholder="Search name, phone or M-Pesa code" value="${esc(S.q)}" style="margin:10px 0 12px"><div class="chips">${['All','Completed','Pending','Scheduled','Failed'].map(f=>`<button class="chip${S.f===f?' on':''}" data-a="f" data-f="${f}">${f}</button>`).join('')}</div><div id="txl">${txRows()}</div>`}
 function txDetail(){const t=cur(),box=(l,k)=>`<div class="card"><div class="flex" style="margin:0"><small class="grow">${l}</small><button class="ib" style="width:34px;height:34px" data-a="copy" data-k="${k}" aria-label="Copy ${l}">${ic('copy',16)}</button></div><div class="pre">${esc(t[k])}</div></div>`;
-return `<div class="flex"><button class="ib" data-a="tback" aria-label="Back">${ic('back')}</button><h1 class="h2" style="margin:0">Transaction</h1></div>
+return `<div class="flex"><button class="ib" data-a="back" aria-label="Back">${ic('back')}</button><h1 class="h2" style="margin:0">Transaction</h1></div>
 <div class="flex"><span class="pill" style="--c:var(--${TONE[t.st]||'tx'})">${t.st}</span><small class="grow r">${ago(t.m)}</small></div>
 <div class="amt">KES ${t.amt}<span class="pill">${esc(t.offer)}</span></div>
 ${box('M-Pesa message','msg')}${box('Phone number','phone')}${box('USSD','ussd')}${box('USSD response','resp')}
@@ -194,7 +207,9 @@ function quick(){return `${bk('Quick Dial')}<div class="card"><label>Phone numbe
 function tokens(){return `${bk('Tokens')}<p class="mu">Balances come from the phone. Buying sends an airtime purchase to that device.</p>${DB.devices.map(d=>`<div class="card"><div class="flex"><i class="dot${d.online?' on':''}"></i><b class="grow">${esc(d.name)}</b></div><div class="flex" style="margin:0"><span class="big grow">${unl(d)?'Unlimited':d.tok+'<small> tokens</small>'}</span><button class="btn" data-a="tbuy" data-id="${d.id}">${ic('coin',18)} Buy</button></div>${unl(d)?`<span class="pill" style="margin-top:10px">Until ${untilTxt(d)} · ${left(d)} left</span>`:''}</div>`).join('')}`}
 function settings(){return `${bk('Settings')}<div class="card"><b>Appearance</b><div class="seg">${['light','dark','system'].map(t=>`<button class="${S.theme===t?'on':''}" data-a="theme" data-t="${t}" aria-pressed="${S.theme===t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div></div>
 <div class="card"><b>Change password</b><label>Current password<input id="pw0" class="in" type="password" autocomplete="current-password"></label><label>New password<input id="pw1" class="in" type="password" autocomplete="new-password"></label><label>Confirm new password<input id="pw2" class="in" type="password" autocomplete="new-password"></label><p id="pwe" class="err" role="alert"></p><button class="btn full" data-a="pw">Update password</button></div>`}
-function render(){if(DB.locked){S.page='more';S.more='sub'}const pg=({home,devices,tx:txPage,plans,more})[S.page];if(pg)$('#app').innerHTML=pg();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===S.page))}
+function render(){if(DB.locked){S.page='more';S.more='sub'}const pg=({home,devices,tx:txPage,plans,more})[S.page];
+if(pg){const h=pg();$('#app').innerHTML=(h.includes('data-a="back"')?'':`<div class="flex"><button class="ib" data-a="back" aria-label="Back">${ic('back')}</button></div>`)+h}
+document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===S.page));hsync()}
 /* ===== Actions ===== */
 const pl=id=>DB.plans.find(p=>String(p.id)===String(id)),dv=id=>DB.devices.find(d=>String(d.id)===String(id));
 /* ===== Payment progress screen ===== */
@@ -221,8 +236,9 @@ if(s.status==='failed')return{ok:false,msg:s.message}}catch(e){}
 await sleep(2000)}
 return{ok:null}}
 const A={
-close(){if(S.sg&&S.sg.busy)return;S.sg=null;$('#modal').innerHTML='';if(R){R(false);R=null}},
-no(){A.close()},yes(){$('#modal').innerHTML='';if(R){R(true);R=null}},
+close(){if(S.sg&&S.sg.busy)return;S.sg=null;shut();if(R){R(false);R=null}},
+no(){A.close()},yes(){shut();if(R){R(true);R=null}},
+back(){const s=history.state;if(s&&s.i>0){history.back();return}if(S.tx||S.more||S.page!=='home'){S.tx=null;S.more=null;S.page='home';render();return}history.back()},
    go(d){S.page=d.p;S.more=d.m||null;S.tx=null;render();scrollTo(0,0);if(d.m==='sub')loadSubs().then(()=>{if(S.more==='sub'&&!$('#modal').innerHTML)render()})},
 dev(d){S.dev=d.id;HOLD=0;DB.plans=plansOf();S.page='home';S.more=null;S.tx=null;render();scrollTo(0,0)},
 eye(){S.hide=!S.hide;render()},
@@ -235,7 +251,7 @@ if(!id)return e.textContent='Enter the Connect ID from the app';if(!nm)return e.
 e.textContent='';try{const r=await call('POST','/portal/devices/connect',{connectId:id,name:nm});await refresh();S.dev=r.id;S.page='home';A.close();render();toast('Connected: '+nm)}catch(x){e.textContent=x.message}},
 f(d){S.f=d.f;render()},
 otx(d){S.tx=d.id;S.page='tx';render();scrollTo(0,0)},
-tback(){S.tx=null;render()},
+tback(){A.back()},
 async copy(d){try{await navigator.clipboard.writeText(cur()[d.k]);toast('Copied')}catch(e){toast('Could not copy. Select the text and copy it by hand.')}},
 async retry(){const t=cur();await call('POST','/portal/tx/'+t.id+'/retry');t.st='Pending';render();toast('Retry sent to the phone')},
 resched(){modal(`<h3>Reschedule</h3><label>New date and time<input id="rs" class="in" type="datetime-local"></label><p id="re" class="err" role="alert"></p><div class="flex"><button class="btn gh grow" data-a="close">Cancel</button><button class="btn grow" data-a="rsok">Schedule</button></div>`)},
@@ -355,3 +371,4 @@ if(JSON.stringify([DB.devices,DB.tx,DB.plans])===b)return;
 const f=document.activeElement,typing=f&&/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName);
 if($('#modal').innerHTML||typing||(S.page==='more'&&(S.more==='quick'||S.more==='settings')))return;render()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
+   history.replaceState({page:S.page,more:S.more||null,tx:S.tx||null,i:0},'');

@@ -120,3 +120,27 @@
   font-size: 13px;
   text-align: center;
 }
+.au-card { animation: au-rise .45s ease both; }
+@keyframes au-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+.au-brandbox { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 18px; }
+.au-logo {
+  width: 76px; height: 76px; object-fit: contain; border-radius: 20px;
+  filter: drop-shadow(0 6px 18px rgba(20, 184, 166, .35));
+}
+.au-brand { font-size: 26px; font-weight: 800; letter-spacing: .5px; color: #e8f0ee; }
+.au-brand span { color: #14b8a6; }
+
+.au-or { display: flex; align-items: center; gap: 12px; margin: 16px 0 12px; color: #7d908c; font-size: 13px; }
+.au-or::before, .au-or::after { content: ''; flex: 1; height: 1px; background: rgba(255, 255, 255, .12); }
+
+.au-google {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 14px 16px; border: none; border-radius: 999px; cursor: pointer;
+  background: #fff; color: #1f2937; font-size: 16px; font-weight: 700;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .3);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.au-google:active { transform: scale(.98); }
+.au-google:disabled { opacity: .6; }
+.au-gicon { width: 20px; height: 20px; flex-shrink: 0; }
