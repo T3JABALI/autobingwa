@@ -16,8 +16,10 @@
 
   /* ---- Functions that app.js uses ---- */
   window.getAuthToken = async () => {
-    const { data } = await sb.auth.getSession()
-    return data.session ? data.session.access_token : ''
+    try {
+      const { data } = await Promise.race([sb.auth.getSession(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 6000))])
+      return data.session ? data.session.access_token : ''
+    } catch (e) { return '' }
   }
   window.portalSignOut = async () => {
     try { await sb.auth.signOut() } catch (e) {}
@@ -126,5 +128,7 @@
     }
   }
 
-  sb.auth.getSession().then(({ data }) => (data.session ? startApp() : showAuth('login')))
+  Promise.race([sb.auth.getSession(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 6000))])
+    .then(({ data }) => (data.session ? startApp() : showAuth('login')))
+    .catch(() => showAuth('login'))
 })()
