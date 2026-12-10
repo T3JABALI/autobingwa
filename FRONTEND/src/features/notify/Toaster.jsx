@@ -44,9 +44,12 @@ export default function Toaster() {
     }
 
     window.addEventListener(TOAST_EVENT, onToast)
+
+
     return () => {
       window.removeEventListener(TOAST_EVENT, onToast)
       clearTimeout(timer)
+ 
     }
   }, [])
 

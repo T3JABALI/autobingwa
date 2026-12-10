@@ -98,7 +98,7 @@ export function AuthProvider({ children }) {
     let alive = true;
     const cached = readRole(userId);
     if (cached) setRole(cached);
-    withTimeout(supabase.from('profiles').select('role').eq('id', userId).maybeSingle(), 5000)
+    withTimeout(supabase.from('profiles').select('role').eq('id', userId).maybeSingle(), navigator.onLine === false ? 800 : 5000)
       .then(({ data, error }) => {
         if (!alive) return;
         // If the check fails (for example no network), fall back to the cached role, otherwise a normal user

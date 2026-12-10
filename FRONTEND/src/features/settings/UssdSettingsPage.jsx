@@ -183,7 +183,7 @@ export default function UssdSettingsPage({ onBack }) {
 
           <p className="us-label">Speed</p>
           <div className="us-tile">
-            <div className="us-info"><strong>Quick Bingwa Offers</strong><small>Dial *180 offers up to the phone number in one go</small></div>
+            <div className="us-info"><strong>Quick Bingwa Offers</strong><small>Advanced mode: dial *180*5*2# first, then the number and the rest</small></div>
             <Switch on={draft.fasten} label="Quick Bingwa Offers" onChange={() => set({ fasten: !draft.fasten })} />
           </div>
 

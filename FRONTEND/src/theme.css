@@ -464,3 +464,43 @@ button, .of-card, .of-cat, .chip, .sp-row {
   color: var(--on-primary);
 }
 .sp .sp-dl-upd:active { background: var(--primary-hover); }
+/* ===== Smart Data Plans: time window pill with glowing hourglass ===== */
+.sp .sp-meta {
+  grid-area: ussd;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+}
+.sp .sp-meta .sp-ussd {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.sp .sp-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--text);
+  background: color-mix(in srgb, var(--warning) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warning) 55%, transparent);
+}
+.sp .sp-hg {
+  font-size: 13px;
+  line-height: 1;
+  filter: drop-shadow(0 0 3px var(--warning));
+  animation: spGlow 2s ease-in-out infinite;
+}
+@keyframes spGlow {
+  0%, 100% { filter: drop-shadow(0 0 2px var(--warning)); }
+  50%      { filter: drop-shadow(0 0 8px var(--warning)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp .sp-hg { animation: none; filter: drop-shadow(0 0 4px var(--warning)); }
+}

@@ -277,7 +277,7 @@ async function buildSnapshot() {
   ])]
   const recent = [...visible]
     .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, 20)
+    .slice(0, 60)
     .map((t) => ({
       id: t.id,
       name: t.name || t.phone || '',

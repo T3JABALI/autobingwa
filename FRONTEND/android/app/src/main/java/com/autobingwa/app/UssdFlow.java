@@ -32,7 +32,7 @@ public class UssdFlow {
     public static volatile boolean express = true;
 
     // Quick Bingwa: for *180* offers, everything BEFORE the phone number goes out with the first dial,
-    // so the first screen the dialer shows is the phone number prompt. Never used with a signature.
+    // so the first screen the dialer shows is the phone number prompt. With a signature, the steps after the phone number are still checked.
     public static volatile boolean chainToPhone = false;
     // ---------- USSD Settings page (set by apply) ----------
     public static volatile long executionDelayMs = 0;
@@ -319,11 +319,13 @@ public class UssdFlow {
             && menuLineCount(d.text) == 0 && PROGRESS.matcher(d.text).find();
     }
     // Closes any USSD window still open from an earlier run, and waits until it is really gone
-    private static void clearStaleWindow() {
+    private static void clearStaleWindow(boolean afterFailure) {
         UssdAccessibilityService s = UssdAccessibilityService.instance;
         if (s == null) return;
-        s.closeAll();
-        nap(800);
+        boolean open = s.ussdDialogShowing();
+        if (open) s.closeAll();
+        // Wait only when a window really was open, or when the last try just failed (the network session needs a moment).
+        if (open || afterFailure) nap(800);
     }
 
     // Is this the screen the code expects first? Works for signatures and for any code (*188, *180, ...)
@@ -511,7 +513,7 @@ public class UssdFlow {
             if (chained && i == 0 && menuLineCount(d.text) >= 2) {
                 r.status = "wrong_path";
                 r.safeRedial = true; // only menus were opened: nothing was typed or bought
-                r.retryNote = "The chained dial landed on a menu. Dialing again, one step at a time";
+                r.retryNote = "The chained dial landed on a menu. Nothing was typed. Dialing again";
                 r.message = "The chained dial landed on a menu, not the phone number prompt. Nothing was typed or bought. Check the USSD path.";
                 return r;
             }
@@ -588,11 +590,39 @@ public class UssdFlow {
         return run(ctx, slot, first, steps, stepMs, keyDelayMs, totalMs, useExpress, sig, false);
     }
 
-    @SuppressWarnings("deprecation")
+    // One run at a time. If an earlier run is stuck for good (a phone call to accessibility never returned),
+    // wait 8 seconds for it, then go on anyway instead of blocking every payment behind it.
+    private static final java.util.concurrent.Semaphore GATE = new java.util.concurrent.Semaphore(1);
+
     public static JSObject run(Context ctx, int slot, String first, String[] steps,
                                long stepMs, long keyDelayMs, long totalMs, boolean useExpress, JSONArray sig,
                                boolean learn) {
-        synchronized (LOCK) {
+        boolean got = false;
+        try {
+            // The engine's own thread (named "ab-ussd") waits only 4s for a stuck run; a manual run from the app waits for its turn
+            long waitSec = "ab-ussd".equals(Thread.currentThread().getName()) ? 4 : 90;
+            got = GATE.tryAcquire(waitSec, TimeUnit.SECONDS);
+        } catch (InterruptedException e) { // cut off while waiting for its turn: dial nothing
+            Thread.currentThread().interrupt();
+            JSObject cancelled = new JSObject();
+            cancelled.put("status", "error");
+            cancelled.put("message", "This USSD attempt was cancelled before it started. Nothing was dialed.");
+            cancelled.put("responses", new JSArray());
+            return cancelled;
+        }
+        if (!got) Log.w(TAG, "a previous USSD run is still stuck; starting this one anyway");
+        try {
+            return runBody(ctx, slot, first, steps, stepMs, keyDelayMs, totalMs, useExpress, sig, learn);
+        } finally {
+            if (got) GATE.release();
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static JSObject runBody(Context ctx, int slot, String first, String[] steps,
+                               long stepMs, long keyDelayMs, long totalMs, boolean useExpress, JSONArray sig,
+                               boolean learn) {
+        {
             if (Thread.interrupted()) { // this attempt was already cut off while waiting for its turn: dial nothing
                 JSObject cancelled = new JSObject();
                 cancelled.put("status", "error");
@@ -643,58 +673,55 @@ public class UssdFlow {
                 // Optional chaining: the first steps ride along with the first dial, the rest are typed.
                 String dialFirst = first;
                 String[] dialSteps = steps;
+                JSONArray dialSig = sig;
                 int k = 0;
-                if (chainToPhone && sig == null && !learn && first.trim().startsWith("*180")) {
+                // Quick Bingwa: every *180 offer chains up to the phone number, with or without a signature.
+                if (chainToPhone && !learn && first.trim().startsWith("*180")) {
                     int idx = phoneStepIndex(steps);
-                    if (idx > 0) {
-                        int skipLeft = chainSkipLeft(ctx);
-                        if (skipLeft > 0) {
-                            // the chain missed the phone screen recently: this purchase goes step by step
-                            setChainSkip(ctx, skipLeft - 1);
-                            add(responses, "-", "Quick Bingwa is paused after a missed phone number screen. Dialing step by step ("
-                                + (skipLeft - 1) + " more before it chains again).");
-                            Log.d(TAG, "chain paused, step by step. Left after this one: " + (skipLeft - 1));
-                        } else {
-                            k = idx;
-                        }
-                    }
+                    if (idx > 0 && (sig == null || sig.length() == steps.length)) k = idx;
                 }
                 boolean chained = k > 0;
                 if (k > 0) {
                     dialFirst = expressCode(first, Arrays.copyOfRange(steps, 0, k));
                     dialSteps = Arrays.copyOfRange(steps, k, steps.length);
+                    if (sig != null) {
+                        // the signature loses the steps that rode along with the first dial
+                        dialSig = new JSONArray();
+                        for (int q = k; q < sig.length(); q++) dialSig.put(sig.opt(q));
+                    }
                     Log.d(TAG, "chain " + k + " step(s) into the first dial: " + dialFirst);
                 }
 
-                clearStaleWindow(); // a window from the previous transaction must not be read as screen 1
+                clearStaleWindow(false); // a window from the previous transaction must not be read as screen 1
                 UssdAccessibilityService.begin();
                 String note = "";
                 long pause = 1000;
                 int tries = 0;
                 boolean gaveUp = false;
+                boolean chainMissed = false; // the chained dial landed on the wrong menu in this run
                 final int maxRedials = learn ? 0 : redials; // learning is one pass, never dialed again
                 for (int attempt = 0; attempt <= maxRedials; attempt++) {
                     if (attempt > 0) {
-                        clearStaleWindow();
+                        clearStaleWindow(true);
                         Thread.sleep(pause);
                         add(responses, "-", note + " (attempt " + (attempt + 1) + " of " + (redials + 1) + ")");
                         UssdAccessibilityService.begin();
+                        // the chained dial missed the phone number screen: the LAST redial goes step by step, full signature
+                        if (chainMissed && chained && attempt == maxRedials) {
+                            dialFirst = first;
+                            dialSteps = steps;
+                            dialSig = sig;
+                            chained = false;
+                            add(responses, "-", "Quick Bingwa missed the phone number screen. This last try is dialed step by step.");
+                        }
                     }
                     tries++;
-                    Step r = interactiveOnce(ctx, slot, dialFirst, dialSteps, stepMs, keyDelayMs, budget, started, responses, sig, learn, chained);
+                    Step r = interactiveOnce(ctx, slot, dialFirst, dialSteps, stepMs, keyDelayMs, budget, started, responses, dialSig, learn, chained);
                     status = r.status;
                     message = r.message;
                     note = r.retryNote;
                     if ("wrong_path".equals(r.status) && chained) {
-                        // the chained dial did not land on the phone prompt: this purchase finishes step by step,
-                        // and so do the next CHAIN_SKIP_RUNS Bingwa purchases
-                        setChainSkip(ctx, CHAIN_SKIP_RUNS);
-                        add(responses, "-", "The chained dial missed the phone number screen. The next " + CHAIN_SKIP_RUNS
-                            + " Bingwa purchases will be dialed step by step.");
-                        Log.d(TAG, "chain missed the phone screen, pausing chaining for " + CHAIN_SKIP_RUNS + " purchases");
-                        dialFirst = first;
-                        dialSteps = steps;
-                        chained = false;
+                        chainMissed = true;
                     }
                     gaveUp = false;
 

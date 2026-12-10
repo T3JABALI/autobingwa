@@ -21,6 +21,10 @@ final class CloudSync {
     private static final Object OUT = new Object();
     // One thread for everything, so two signals for the same job can never claim it twice
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
+       // Wi-Fi reports to the reader get their own thread, so they never wait behind an internet call that is timing out
+    private static final ExecutorService LAN = Executors.newSingleThreadExecutor();
+    private static volatile int failStreak = 0;
+    private static volatile long nextBeatAt = 0;
     private static String lastNote = "";
     private static volatile String lastErr = "";
         private static volatile String syncErr = "";
@@ -133,7 +137,15 @@ final class CloudSync {
         final Context c = ctx.getApplicationContext();
         // A job that came over Wi-Fi is reported to the reader, not to the cloud
         if (job != null && job.startsWith("lan:")) {
-            if (!"start".equals(kind)) LanClient.report(c, job.substring(4), "done".equals(kind), msg);
+            if (!"start".equals(kind)) {
+                // This method runs while the engine holds its lock: a Wi-Fi call here must never block it
+                final String lanId = job.substring(4);
+                final boolean good = "done".equals(kind);
+                final String lanMsg = msg;
+                LAN.execute(new Runnable() {
+                    @Override public void run() { LanClient.report(c, lanId, good, lanMsg); }
+                });
+            }
             return;
         }
         synchronized (OUT) {
@@ -360,11 +372,27 @@ final class CloudSync {
    
 
       private static final java.util.concurrent.atomic.AtomicBoolean beating = new java.util.concurrent.atomic.AtomicBoolean(false);
-
+    // False only when Android says there is no network at all. Any doubt counts as online;
+    // a network that is connected but has no internet is handled by the back-off below.
+    private static boolean online(Context c) {
+        try {
+            android.net.ConnectivityManager cm =
+                (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            android.net.Network n = cm.getActiveNetwork();
+            if (n == null) return false;
+            android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+            return nc == null || nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
     static void beat(final Context ctx) {
         final Context c = ctx.getApplicationContext();
         if (!paired(c)) return;
-        LanClient.poll(c);
+        LanClient.poll(c); // Wi-Fi to the reader works without internet, so this stays first
+        if (!online(c)) return;
+        if (System.currentTimeMillis() < nextBeatAt) return; // backing off after failures
         if (!beating.compareAndSet(false, true)) return;
         IO.execute(new Runnable() {
             @Override public void run() {
@@ -390,7 +418,13 @@ final class CloudSync {
                     } catch (Exception e) {
                         Log.w(TAG, "cloud heartbeat: " + e.getMessage());
                         trace(c, "heartbeat failed: " + e.getMessage());
+                        failStreak++;
+                        // no internet: wait 4s, 8s ... up to 20s between tries, and skip the other calls this round
+                        nextBeatAt = System.currentTimeMillis() + Math.min(20_000L, 4_000L * failStreak);
+                        return; // the finally below still frees the beat
                     }
+                    failStreak = 0;
+                    nextBeatAt = 0;
                     syncAmountsNow(c);
                     flush(c);
                 } finally {

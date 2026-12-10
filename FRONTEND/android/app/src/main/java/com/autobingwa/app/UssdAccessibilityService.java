@@ -88,7 +88,7 @@ public class UssdAccessibilityService extends AccessibilityService {
         @Override public void run() {
             if (!active) return;
             safeScan();
-            handler.postDelayed(this, pollMs);
+            handler.postDelayed(this, Math.max(pollMs, 100));
         }
     };
 
@@ -494,7 +494,10 @@ boolean complete = send != null && input[0] && box != null;
         String norm = sb.toString().replace('\n', ' ').trim().toLowerCase(Locale.ROOT);
         return !norm.isEmpty() && PROGRESS.matcher(norm).matches();
     }
-
+    // True when a USSD dialog is on screen right now
+    public boolean ussdDialogShowing() {
+        return dialogShowing(phoneRoot());
+    }
     // Closes the USSD window and checks that it is really gone. Returns true when it is closed.
     public boolean closeAll() {
         lastRoot = null; // never trust an old window

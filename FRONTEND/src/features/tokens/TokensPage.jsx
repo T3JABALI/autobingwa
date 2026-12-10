@@ -87,8 +87,9 @@ export default function TokensPage({ onBack }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const unlimitedActive = wallet.unlimitedUntil > now
 
+const unlimitedActive = wallet.unlimitedUntil > now
+const hasUnits = Number(wallet.units) > 0
   function refresh() {
     setWallet(loadWallet())
     setNow(Date.now())
@@ -375,6 +376,11 @@ export default function TokensPage({ onBack }) {
         .tk-auto-sims { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
         .tk-auto-sims button { padding: 6px 14px; border: 2px solid var(--tk-border); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
         .tk-auto-sims button.on { border-color: var(--tk-accent); background: var(--tk-hover); }
+        .tk-bal-list { flex: 1; min-width: 0; }
+.tk-bal-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.tk-bal-row + .tk-bal-row { border-top: 1px solid var(--tk-border); }
+.tk-bal-label { font-size: 13px; font-weight: 600; }
+.tk-bal-row .tk-units { text-align: right; white-space: nowrap; }
       `}</style>
 
       <div className="tk-inner">
@@ -386,22 +392,34 @@ export default function TokensPage({ onBack }) {
 
         {screen === 'list' && (
           <>
-            <div className="tk-balance">
-              <div className="tk-cube">⬡</div>
-              <div>
-                <small>Available Tokens</small>
-                {unlimitedActive ? (
-                  <>
-                    <div className="tk-units">∞ Unlimited</div>
-                    <div className="tk-unl on">{timeLeft(wallet.unlimitedUntil, now)}</div>
-                  </>
-                ) : Number(wallet.units) > 0 ? (
-                  <div className="tk-units">{Number(wallet.units).toLocaleString('en-KE')} units</div>
-                ) : (
-                  <div className="tk-units">No tokens</div>
-                )}
-              </div>
-            </div>
+        <div className="tk-balance">
+  <div className="tk-cube">⬡</div>
+  <div className="tk-bal-list">
+    <small>Available Tokens</small>
+
+    {unlimitedActive && (
+      <div className="tk-bal-row">
+        <div>
+          <div className="tk-bal-label">Unlimited plan</div>
+          <div className="tk-unl on">{timeLeft(wallet.unlimitedUntil, now)}</div>
+        </div>
+        <div className="tk-units">∞ Unlimited</div>
+      </div>
+    )}
+
+    {hasUnits && (
+      <div className="tk-bal-row">
+        <div>
+          <div className="tk-bal-label">Token units</div>
+          <div className="tk-unl">Non-expiry</div>
+        </div>
+        <div className="tk-units">{Number(wallet.units).toLocaleString('en-KE')} units</div>
+      </div>
+    )}
+
+    {!unlimitedActive && !hasUnits && <div className="tk-units">No tokens</div>}
+  </div>
+</div>
 
             {error && <p className="tk-err" role="alert">{error}</p>}
 

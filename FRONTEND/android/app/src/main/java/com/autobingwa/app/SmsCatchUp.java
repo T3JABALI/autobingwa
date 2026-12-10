@@ -16,7 +16,7 @@ final class SmsCatchUp {
     private static final String PREFS = "autobingwa_prefs";
     private static final String KEY_LAST = "lastScan";
     private static final long MAX_BACK_MS = 2L * 60 * 60 * 1000; // never look back further than 2 hours
-    private static final long OVERLAP_MS = 2L * 60 * 1000;       // re-check the last 2 minutes each time
+    private static final long OVERLAP_MS = 10L * 60 * 1000;      // re-check the last 10 minutes each time
     private static final Object LOCK = new Object();
 
     private SmsCatchUp() {}

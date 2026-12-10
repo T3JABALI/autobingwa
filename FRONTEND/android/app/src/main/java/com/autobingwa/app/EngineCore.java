@@ -55,7 +55,7 @@ final class EngineCore {
     // One USSD attempt may run its own timeout plus this much longer before it is cut off.
     private static final long ATTEMPT_GRACE_MS = 30_000;
     // One payment (all its retries) may use this long. No retry starts if it could not finish inside it.
-    private static final long TX_BUDGET_MS = 4 * 60_000;
+    private static final long TX_BUDGET_MS = 90_000;
     // The longest one USSD attempt may take. Settings can override it with "ussdTimeoutSec".
     private static final long DEFAULT_USSD_TIMEOUT_SEC = 60;
     private static volatile Thread lastUssdThread = null;
@@ -215,6 +215,9 @@ final class EngineCore {
     }
 
     private static JSONArray readFromDisk(Context c) {
+        JSONArray fromDb = TxDb.get(c).loadAll();
+        if (fromDb != null) return fromDb; // normal start: the database has the rows
+        // First start after this update: read the old file once. The first save moves it into the database.
         try {
             AtomicFile af = new AtomicFile(txFile(c));
             if (af.getBaseFile().exists()) {
@@ -247,23 +250,24 @@ final class EngineCore {
     }
 
     // Runs on the writer thread. The list is turned into text under the lock; the slow disk write happens outside it.
+    private static boolean legacyCleaned = false;
+
+    // Runs on the writer thread. Under the lock it only works out WHICH rows changed (a few at a time);
+    // the disk write happens outside the lock, so payments, SMS and the app never wait on it.
     private static void flush(Context c) {
-        String json;
+        TxDb.Batch batch;
         synchronized (LOCK) {
             flushQueued = false;
             if (txCache == null) return;
-            json = txCache.toString();
+            batch = TxDb.get(c).diff(txCache);
         }
-        AtomicFile af = new AtomicFile(txFile(c));
-        FileOutputStream out = null;
-        try {
-            out = af.startWrite();
-            out.write(json.getBytes(StandardCharsets.UTF_8));
-            af.finishWrite(out);
-            if (sp(c).contains("tx")) sp(c).edit().remove("tx").apply(); // old copy, no longer needed
-        } catch (Exception e) {
-            Log.e(TAG, "tx file write", e);
-            if (out != null) af.failWrite(out);
+        if (batch.isEmpty()) return;
+        if (TxDb.get(c).apply(batch) && !legacyCleaned) {
+            legacyCleaned = true;
+            try {
+                new AtomicFile(txFile(c)).delete(); // the old whole-list file, now in the database
+                if (sp(c).contains("tx")) sp(c).edit().remove("tx").apply();
+            } catch (Exception ignored) { }
         }
     }
 
@@ -491,6 +495,11 @@ final class EngineCore {
                         "smsAt", smsTime > 0 ? smsTime : t, "engine", "native"));
                 }
             }
+            return;
+        }
+                // The same payment code is already on this phone: never create a second transaction
+        if (hasCode(c, p.code)) {
+            diag(c, "duplicate payment code ignored: " + p.code);
             return;
         }
         // A payment to the till may belong to a Sitelink order (the customer chose who gets the offer)
@@ -1258,8 +1267,8 @@ final class EngineCore {
             if ("ok".equals(kind) || !again || attempt > maxRetries) break;
             // One payment may not hold the queue for ever: no retry starts if it could not finish inside the time budget
             long spent = System.currentTimeMillis() - t0;
-            // no retry unless a full extra attempt (pause + timeout + grace + SMS wait) still fits in the budget
-            if (spent + retryMs + hardMs + 5_000 + confirmMs > TX_BUDGET_MS) {
+            // no retry unless the pause plus a dial (counted at most 30s) still fits in what is left of the 90s
+            if (spent + retryMs + Math.min(hardMs, 30_000) + 5_000 > TX_BUDGET_MS) {
                 rs.put(resp("-", "Stopped retrying: this payment used its time limit so the next customers are not kept waiting."));
                 update(c, id, obj("responses", rs));
                 diag(c, "retry budget used up for " + phone + " after " + attempt + " attempt(s)");

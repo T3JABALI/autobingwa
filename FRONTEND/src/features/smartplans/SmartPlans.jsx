@@ -28,6 +28,21 @@ const TrayArrow = ({ up = false, size = 22 }) => (
     <path d="M5 19.5h14" />
   </svg>
 )
+// Compact time like "7PM" or "7:30PM"
+const t12s = (v) => {
+  if (!v) return ''
+  const [h, m] = v.split(':').map(Number)
+  return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''}${h >= 12 ? 'PM' : 'AM'}`
+}
+
+const TimerIcon = ({ size = 13 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M10 2h4" />
+    <path d="M12 14l3-3" />
+    <circle cx="12" cy="14" r="8" />
+  </svg>
+)
 export default function SmartPlans({ owned = [], onDownload = () => {} }) {
   const [cat, setCat] = useState(() => cachedCatalog())
   const [loaded, setLoaded] = useState(false)
@@ -164,10 +179,18 @@ export default function SmartPlans({ owned = [], onDownload = () => {} }) {
             <CatIcon size={24} category={catOf({ name: o.name, category: String(o.group || '').toUpperCase() })} />
             <b>{o.name}</b>
             <VerifiedBadge />
-            {o.tw && o.tw.on && <small> 🕒 {t12(o.tw.from)} to {t12(o.tw.until)}</small>}
+            
           </div>
           <div className="sp-price">KES {o.safPrice}</div>
-          <code className="sp-ussd">{o.ussd}</code>
+          <div className="sp-meta">
+  <code className="sp-ussd">{o.ussd}</code>
+  {o.tw && o.tw.on && (
+    <span className="sp-time">
+      <span className="sp-hg" aria-hidden="true">⏳</span>
+      {t12s(o.tw.from)}–{t12s(o.tw.until)}
+    </span>
+  )}
+</div>
           {stale(o) ? (
             <button className="icon-btn sp-dl sp-dl-ico sp-dl-upd" onClick={() => update(o)} aria-label={`Update ${o.name}`}>
               <TrayArrow up size={18} />
@@ -196,7 +219,7 @@ export default function SmartPlans({ owned = [], onDownload = () => {} }) {
               </small>
               {pick.tw && pick.tw.on && (
                 <small className="muted-line">
-                  Only sold between {t12(pick.tw.from)} and {t12(pick.tw.until)}. Choose what to sell outside
+                  Only sold between {t12s(pick.tw.from)} and {t12s(pick.tw.until)}. Choose what to sell outside
                   these hours in the offer's time window.
                 </small>
               )}

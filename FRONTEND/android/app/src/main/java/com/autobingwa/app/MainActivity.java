@@ -111,7 +111,7 @@ public class MainActivity extends BridgeActivity {
                 // a dead page never answers at all
                 loop.postDelayed(new Runnable() {
                     @Override public void run() { if (!answered[0]) restartScreen("web view not answering"); }
-                }, 3000);
+                                }, 8000);
             } catch (Exception e) {
                 // never block the app because of this
             }

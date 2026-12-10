@@ -326,11 +326,9 @@ if (auto && ticks % 30 == 0) Notifier.motivate(getApplicationContext()); // ever
                         long now = System.currentTimeMillis();
                         long silent = now - AutoBingwaPlugin.lastBeat;
 
-                        // Inbox catch-up every 30 s
-                        if (ticks % 3 == 0) {
-                            int n = SmsCatchUp.scan(getApplicationContext());
-                            if (n > 0) AutoBingwaPlugin.poke();
-                        }
+                        // Inbox catch-up every 8 s
+                        int caught = SmsCatchUp.scan(getApplicationContext());
+                        if (caught > 0) AutoBingwaPlugin.poke();
                         if (EngineCore.owns(getApplicationContext())) EngineCore.tick(getApplicationContext());
                         // Bring the app forward ONLY when a fresh message is waiting and the web engine is silent.
                         // Never in the middle of a purchase, and at most 3 times for the same message.
@@ -339,9 +337,9 @@ String key = (!auto || EngineCore.owns(getApplicationContext())) ? null : waitin
                         if (key == null) {
                             lastKey = "";
                             wakeCount = 0;
-                        } else if (silent > 10000 && !UssdFlow.busy && now - lastWakeAt > 30000) {
+                        } else if (silent > 8000 && !UssdFlow.busy && now - lastWakeAt > 10000) {
                             if (key.equals(lastKey)) wakeCount++; else { lastKey = key; wakeCount = 1; }
-                            if (wakeCount <= 3) {
+                            if (wakeCount <= 12) {
                                 Log.w("AutoBingwa", "message waiting, web engine silent " + silent + " ms, waking the app");
                                 wakeApp();
                             }

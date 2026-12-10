@@ -19,8 +19,12 @@ public class Notifier {
     static final int ID_FAIL = 1002;
     static final int ID_PROC = 1003;
     static final int ID_MOTIVE = 1004;
-    private static final String[] MOTIVE = { "Speed meets Automation", "AutoBingwa = Profits" };
-    private static int motiveIdx = 0;
+private static final String[][] MOTIVE = {
+    { "AutoBingwa", "Speed meets Automation" },
+    { "AutoBingwa", "AutoBingwa = Profits" },
+    { "Discipline, Consistency", "Blueprints of Success" },
+};
+private static int motiveIdx = 0;
 
     static void channels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
@@ -86,7 +90,8 @@ public class Notifier {
         try {
             channels(c);
             NotificationManager nm = c.getSystemService(NotificationManager.class);
-            nm.notify(ID_MOTIVE, popup(c, CH_POP, "AutoBingwa", MOTIVE[motiveIdx++ % MOTIVE.length], 6000, 0));
+            String[] m = MOTIVE[motiveIdx++ % MOTIVE.length];
+nm.notify(ID_MOTIVE, popup(c, CH_POP, m[0], m[1], 6000, 0));
         } catch (Exception e) {
             // notifications may be switched off
         }

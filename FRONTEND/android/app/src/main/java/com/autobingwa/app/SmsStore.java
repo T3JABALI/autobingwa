@@ -11,8 +11,9 @@ import org.json.JSONObject;
 final class SmsStore {
     private static final String FILE = "autobingwa_sms";
     private static final String KEY = "queue";
+    private static final int MAX_QUEUE = 1000; // newest payments kept for the app if it is not collecting them
     private static final Object LOCK = new Object();
-    private static final Pattern PAYMENT =
+   private static final Pattern PAYMENT =
         Pattern.compile("^\\s*([A-Z0-9]{10})\\s+Confirmed", Pattern.CASE_INSENSITIVE);
 
     private SmsStore() {}
@@ -49,6 +50,11 @@ final class SmsStore {
                 o.put("body", body);
                 o.put("time", time);
                 arr.put(o);
+                                if (arr.length() > MAX_QUEUE) { // the app is not collecting: keep the newest, so this file cannot grow without end
+                    JSONArray t = new JSONArray();
+                    for (int i = arr.length() - MAX_QUEUE; i < arr.length(); i++) t.put(arr.get(i));
+                    arr = t;
+                }
                 if (sp.edit().putString(KEY, arr.toString()).commit()) {
                     savedId = id;
                 } else if (marked) {
