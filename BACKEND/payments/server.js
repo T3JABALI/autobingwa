@@ -407,7 +407,7 @@ function cleanOffer(o) {
 
 // Only known fields are kept, so a phone can never store anything unexpected
 function cleanSnapshot(s = {}) {
-  const recent = (Array.isArray(s.recent) ? s.recent : []).slice(0, 20).map((t) => ({
+  const recent = (Array.isArray(s.recent) ? s.recent : []).slice(0, 60).map((t) => ({
     id: str(t.id, 64), name: str(t.name, 80), phone: str(t.phone, 20), amt: num(t.amt), offer: str(t.offer, 80),
     st: ['Completed', 'Failed', 'Pending', 'Processing', 'Scheduled', 'Unmatched', 'Paused', 'Skipped'].includes(t.st) ? t.st : 'Pending',
     ts: Number.isFinite(Date.parse(t.ts)) ? new Date(t.ts).toISOString() : new Date().toISOString(),
@@ -425,6 +425,7 @@ function cleanSnapshot(s = {}) {
 
 /* ---------- Transaction history + command helpers ---------- */
 const EAT = 3 * 3600000, DAY = 86400000
+const KEEP_DAYS = Number(process.env.TX_KEEP_DAYS) || 35
 const dayStart = (back) => new Date(Math.floor((Date.now() + EAT) / DAY) * DAY - EAT - back * DAY) // start of Nairobi day
 const TOKEN_LABELS = { u1000: '1,000 units', u600: '600 units', u250: '250 units', u100: '100 units', d1: '1 day unlimited', d7: '7 days unlimited', d30: '30 days unlimited' }
 const TXCOLS = 'device_id,tx_id,name,phone,amt,offer,st,ts,msg,ussd,resp,qd'
@@ -651,8 +652,12 @@ app.get('/portal/overview', async (req, res) => {
     try {
       const ids = (rows || []).map((d) => String(d.id))
       if (ids.length) {
-        const r = await pool.query(`SELECT ${TXCOLS} FROM portal_tx WHERE device_id=ANY($1::text[]) AND ts>=$2 ORDER BY ts DESC LIMIT 60`,
-          [ids, dayStart(plan.history - 1).toISOString()])
+const r = await pool.query(
+  `SELECT ${TXCOLS} FROM (
+     SELECT ${TXCOLS}, row_number() OVER (PARTITION BY device_id ORDER BY ts DESC) AS rn
+     FROM portal_tx WHERE device_id=ANY($1::text[]) AND ts>=$2
+   ) x WHERE rn<=30 ORDER BY ts DESC`,
+  [ids, dayStart(plan.history - 1).toISOString()])
         for (const x of r.rows) tx.push(txOut(x, now))
       }
     } catch (e) { console.error('overview tx', e.message) }
@@ -1492,6 +1497,6 @@ app.listen(PORT, () => {
   setInterval(() => {
     if (!dbReady) return
     pool.query("UPDATE portal_tx SET st='Failed', resp='The phone did not pick up the request.' WHERE qd AND ((st='Pending' AND created_at<now()-interval '3 minutes') OR (st='Processing' AND created_at<now()-interval '10 minutes'))").catch(() => {})
-    pool.query("DELETE FROM portal_tx WHERE ts<now()-interval '8 days'").catch(() => {})
+    pool.query("DELETE FROM portal_tx WHERE ts < now() - make_interval(days => $1::int)", [KEEP_DAYS]).catch(() => {})
   }, 60000)
 })
