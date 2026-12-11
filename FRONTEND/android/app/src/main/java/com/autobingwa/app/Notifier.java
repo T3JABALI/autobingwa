@@ -18,16 +18,16 @@ public class Notifier {
     static final int ID_RUN = 1001;
     static final int ID_FAIL = 1002;
     static final int ID_PROC = 1003;
-     static final int ID_MOTIVE = 1004;
+    static final int ID_MOTIVE = 1004;
     static final int ID_SMS = 1005;
 
-private static final String[][] MOTIVE = {
-    { "Discipline, Consistency, Hardwork", "Blueprints of Success" },
-    { "AutoBingwa", "Speed meets Automation" },
-    { "Discipline, Consistency, Hardwork", "Blueprints of Success" },
-    { "AutoBingwa", "AutoBingwa = Profits" },
-};
-private static int motiveIdx = 0;
+    // Each line must stay short so it fits the small pill on one line
+    private static final String[][] MOTIVE = {
+        { "Discipline, Consistency; Blueprints of Success", "" },
+        { "AutoBingwa", "Speed meets Automation" },
+        { "AutoBingwa", "AutoBingwa = Profits" },
+    };
+    private static int motiveIdx = 0;
 
     static void channels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
@@ -75,6 +75,24 @@ private static int motiveIdx = 0;
         return b.build();
     }
 
+    // Same small pill, but it pops up every time it is posted
+    private static Notification pill(Context c, String title, String text, long timeoutMs) {
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_POP)
+            .setSmallIcon(c.getApplicationInfo().icon)
+            .setContentTitle(title)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(false)
+            .setWhen(System.currentTimeMillis())
+            .setAutoCancel(true)
+            .setTimeoutAfter(timeoutMs)
+            .setContentIntent(open(c));
+        if (text != null && !text.isEmpty()) b.setContentText(text);
+        Bitmap big = logo(c);
+        if (big != null) b.setLargeIcon(big);
+        return b.build();
+    }
+
     // The ongoing notification that keeps the app alive
     static Notification running(Context c, String text) {
         return new NotificationCompat.Builder(c, CH_RUN)
@@ -88,27 +106,46 @@ private static int motiveIdx = 0;
             .build();
     }
 
-    // Motivation pop-up, called every 5 minutes by the keep-alive service
-    static void motivate(Context c) {
+    // Shows a motivation line as one pill
+    private static void showMotive(Context c, String[] m) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        nm.cancel(ID_MOTIVE);
+        nm.notify(ID_MOTIVE, pill(c, m[0], m[1], 6000));
+    }
+
+    // Shown every time the app is opened: always the Discipline line
+    static void motivateOnOpen(Context c) {
         try {
             channels(c);
-            NotificationManager nm = c.getSystemService(NotificationManager.class);
-            String[] m = MOTIVE[motiveIdx++ % MOTIVE.length];
-nm.notify(ID_MOTIVE, popup(c, CH_POP, m[0], m[1], 6000, 0));
+            showMotive(c, MOTIVE[0]);
         } catch (Exception e) {
             // notifications may be switched off
         }
     }
+
+    // Motivation pop-up, called every 5 minutes by the keep-alive service
+    static void motivate(Context c) {
+        try {
+            channels(c);
+            showMotive(c, MOTIVE[motiveIdx++ % MOTIVE.length]);
+        } catch (Exception e) {
+            // notifications may be switched off
+        }
+    }
+
     // Short pop-up when a new M-Pesa message arrives, before processing starts
     static void smsWaiting(Context c) {
         try {
             channels(c);
             NotificationManager nm = c.getSystemService(NotificationManager.class);
-            nm.notify(ID_SMS, popup(c, CH_POP, "AutoBingwa", "Waiting For New SMS...", 2500, 0));
+            nm.cancel(ID_SMS);
+            nm.notify(ID_SMS, pill(c, "AutoBingwa", "Waiting For New SMS...", 2500));
+            android.util.Log.i("AutoBingwa", "waiting pop-up posted");
         } catch (Exception e) {
             // notifications may be switched off
         }
     }
+
     // kind: processing | idle | failed
     static void alert(Context c, String kind, String title, String text) {
         try {
@@ -117,9 +154,8 @@ nm.notify(ID_MOTIVE, popup(c, CH_POP, m[0], m[1], 6000, 0));
             if ("failed".equals(kind)) {
                 nm.cancel(ID_PROC);
                 nm.notify(ID_FAIL, popup(c, CH_ALERT, title, text, 8000, 1)); // same id: replaces the last one
-} else if ("processing".equals(kind)) {
-    nm.cancel(ID_SMS); // clear the waiting notice so Processing has the space
-    nm.notify(ID_PROC, popup(c, CH_POP, (title == null || title.isEmpty()) ? "Processing" : title, text, 40000, 0));
+            } else if ("processing".equals(kind)) {
+                nm.notify(ID_PROC, popup(c, CH_POP, (title == null || title.isEmpty()) ? "Processing" : title, text, 40000, 0));
                 if (KeepAliveService.active) nm.notify(ID_RUN, running(c, text));
             } else {
                 nm.cancel(ID_PROC); // idle: the transaction finished

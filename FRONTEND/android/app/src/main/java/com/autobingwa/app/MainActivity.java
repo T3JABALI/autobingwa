@@ -181,9 +181,9 @@ public class MainActivity extends BridgeActivity {
         Intent wakeCheck = getIntent();
         boolean woken = wakeCheck != null && wakeCheck.getBooleanExtra("restart", false);
         long nowMs = System.currentTimeMillis();
-        if (!woken && nowMs - lastOpenNotice > 60000) {
+        if (!woken && nowMs - lastOpenNotice > 3000) {
             lastOpenNotice = nowMs;
-            try { Notifier.motivate(getApplicationContext()); } catch (Throwable ignored) { }
+            try { Notifier.motivateOnOpen(getApplicationContext()); } catch (Throwable ignored) { }
         }
         Intent in = getIntent();
         if (in != null && in.getBooleanExtra("restart", false)) {
