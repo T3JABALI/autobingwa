@@ -549,7 +549,7 @@ export function createEngine({
     const maxRetries = offer.autoRetry ? Math.max(0, Number(offer.retryCount) || 0) : (loadUssd().autoRetry ? 1 : 0)
     const retryFailed = offer.retryFailed !== false
     const retryPending = Boolean(offer.retryPending)
-    const retryConn = Boolean(offer.retryConn ?? offer.autoRetry)
+    const retryConn = Boolean(offer.retryConn)
     const mode = modeOf(offer, getMode())
     const slot = slotOf(offer)
     const retryMs = (Number(cfg.retryAfterSec) || 15) * 1000
@@ -596,7 +596,7 @@ export function createEngine({
         conf = { status: 'success', text: '' } // the screen itself confirmed the purchase
       }
       // 2) Otherwise Safaricom's SMS decides (also when the last step was sent but no screen came back)
-      if (!conf && (result.ok || result.status === 'no_reply')) conf = await awaitConfirm(w, confirmMs)
+      if (!conf && (result.ok || result.status === 'no_reply')) conf = await awaitConfirm(w, connAfterSend ? Math.min(confirmMs, 10000) : confirmMs)
       else waiter = null
 
        // Completed ONLY when Safaricom's screen or SMS says so. A finished dialog proves nothing.
@@ -608,6 +608,9 @@ export function createEngine({
         kind = ok ? 'ok' : conf.reason ? 'stop' : 'failed' // already recommended: retrying cannot help
       } else if (result.status === 'sig_mismatch' || result.status === 'wrong_path' || /accessibility/i.test(String(result.message))) {
         kind = 'stop' // nothing was bought, but retrying cannot work until it is fixed
+      } else if (connAfterSend) {
+        kind = 'conn' // connection problem after the last step: may have sold
+        rs = [...rs, { input: '-', text: 'Connection problem after the purchase was sent. Check the customer before retrying.' }]
       } else if (result.status === 'no_reply' || result.ok) {
         kind = 'pending'
         rs = [...rs, {
@@ -646,18 +649,20 @@ export function createEngine({
       store.update(tx.id, { attempts: attempt, responses: rs })
       const again =
         (kind === 'failed' && (connProblem ? retryConn : retryFailed)) ||
-        (kind === 'pending' && retryPending && pendingTries < PENDING_MAX_TRIES)
+        (kind === 'pending' && retryPending && pendingTries < PENDING_MAX_TRIES) ||
+        (kind === 'conn' && retryConn)
       if (kind === 'ok' || !again || attempt > maxRetries) break
-      if (kind === 'pending') {
-        pendingTries += 1
+      if (kind === 'pending' || kind === 'conn') {
+        if (kind === 'pending') pendingTries += 1
         afterPending = true
         store.update(tx.id, {
-          responses: [...rs, { input: '-', text: 'Retry pending is on, so the app is trying again. The first attempt may already have sold.' }],
+          responses: [...rs, { input: '-', text: `${kind === 'conn' ? 'Retry connection problem' : 'Retry pending'} is on, so the app is trying again. The first attempt may already have sold.` }],
         })
       }
       const gap = kind === 'pending' ? 0 : retryMs
       await new Promise((r) => setTimeout(r, gap))
     }
+    if (kind === 'conn') kind = 'pending' // still unknown after the last try: the owner must check, no backup offer
 
     chargeToken() // the app dialed: one token, whatever the outcome
 

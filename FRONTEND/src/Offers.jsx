@@ -66,7 +66,7 @@ const defaultWindow = () => ({ on: false, from: '06:00', until: '22:00', altId: 
 const blank = () => ({
   id: Date.now(), isNew: true, name: '', category: 'DATA', ussd: '', price: '', safPrice: '',
   payment: 'Till SIM', execSim: 'Default', notifSim: 'SIM 2', type: '',
-  autoRetry: false, retryCount: 1, retryPending: false, retryFailed: true,
+  autoRetry: false, retryCount: 1, retryPending: false, retryFailed: true, retryConn: false,
   autoReschedule: false, rescheduleTime: '06:00',
   notifyOn: false, notifyMsg: '',
   points: false, enabled: true, tw: defaultWindow(),
@@ -525,7 +525,7 @@ function SettingsSheet({ start, onClose, onSave }) {
   const [s, setS] = useState(() => ({
     type: start.type === 'Express' ? 'Express' : 'Advanced',
     execSim: ['Default', 'SIM 1', 'SIM 2'].includes(start.execSim) ? start.execSim : 'Default',
-    retryConn: Boolean(start.retryConn ?? start.autoRetry),
+    retryConn: Boolean(start.retryConn),
     retryFailed: Boolean(start.autoRetry) && start.retryFailed !== false,
     retryPending: Boolean(start.autoRetry) && Boolean(start.retryPending),
     retryCount: Math.min(10, Math.max(1, Number(start.retryCount) || 1)),
@@ -577,7 +577,7 @@ function SettingsSheet({ start, onClose, onSave }) {
       </div>
 
       <div className="switch-row">
-        <div><b>Connection / invalid MMI retry</b><small>Try again after a connection problem or an invalid MMI code</small></div>
+        <div><b>Retry connection problem</b><small>Try again after a connection problem or an invalid MMI code. May sell twice if the first attempt already went through.</small></div>
         <Switch on={s.retryConn} onChange={(v) => set('retryConn', v)} label="Connection problem retry" />
       </div>
       <div className="switch-row">
@@ -585,7 +585,7 @@ function SettingsSheet({ start, onClose, onSave }) {
         <Switch on={s.retryFailed} onChange={(v) => set('retryFailed', v)} label="Retry on failed" />
       </div>
       <div className="switch-row">
-        <div><b>Retry on pending</b><small>Try again when the purchase stays pending with no final answer</small></div>
+        <div><b>Retry on pending</b><small>Try again when the purchase stays pending with no final answer. May sell twice if the first attempt already went through.</small></div>
         <Switch on={s.retryPending} onChange={(v) => set('retryPending', v)} label="Retry on pending" />
       </div>
 

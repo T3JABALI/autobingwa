@@ -1132,8 +1132,8 @@ final class EngineCore {
         int maxRetries = offer.optBoolean("autoRetry", false) ? Math.max(0, offer.optInt("retryCount", 0))
             : (us != null && us.optBoolean("autoRetry", false) ? 1 : 0);
         boolean retryFailed = offer.optBoolean("retryFailed", true);
-        boolean retryPending = offer.optBoolean("retryPending", false);
-
+       boolean retryPending = offer.optBoolean("retryPending", false);
+boolean retryConn = offer.optBoolean("retryConn", false);
         int attempt = 0;
         boolean switchedAlt = false; // the offer may be swapped for its alternative only once per payment
         JSONArray carry = new JSONArray(); // screens and notes from a dial that was abandoned
@@ -1250,9 +1250,9 @@ final class EngineCore {
                 ok = "success".equals(conf.status);
                 if (!smsText.isEmpty()) rs.put(resp("SMS", smsText));
                 kind = ok ? "ok" : conf.reason != null ? "stop" : "failed";
-            } else if (connAfterSend) {
-                kind = "conn";
-                rs.put(resp("-", "Connection problem screen and no success SMS came back."));
+} else if (connAfterSend) {
+    kind = "conn";
+    rs.put(resp("-", "Connection problem after the purchase was sent. Check the customer before retrying."));
             } else if ("sig_mismatch".equals(status) || "wrong_path".equals(status) || message.toLowerCase().contains("accessibility")) {
                 kind = "stop";
             } else if ("no_reply".equals(status) || resultOk) {
@@ -1263,7 +1263,7 @@ final class EngineCore {
             }
 
             update(c, id, obj("attempts", attempt, "responses", rs));
-            boolean again = ("failed".equals(kind) && retryFailed) || ("pending".equals(kind) && retryPending) || "conn".equals(kind);
+boolean again = ("failed".equals(kind) && retryFailed) || ("pending".equals(kind) && retryPending) || ("conn".equals(kind) && retryConn);
             if ("ok".equals(kind) || !again || attempt > maxRetries) break;
             // One payment may not hold the queue for ever: no retry starts if it could not finish inside the time budget
             long spent = System.currentTimeMillis() - t0;
@@ -1274,15 +1274,17 @@ final class EngineCore {
                 diag(c, "retry budget used up for " + phone + " after " + attempt + " attempt(s)");
                 break;
             }
-            if ("pending".equals(kind)) {
-                JSONArray more = new JSONArray();
-                for (int i = 0; i < rs.length(); i++) more.put(rs.opt(i));
-                more.put(resp("-", "Retry pending is on, so the app is trying again. The first attempt may already have sold."));
-                update(c, id, obj("responses", more));
-            }
+if ("pending".equals(kind) || "conn".equals(kind)) {
+    JSONArray more = new JSONArray();
+    for (int i = 0; i < rs.length(); i++) more.put(rs.opt(i));
+    more.put(resp("-", ("conn".equals(kind) ? "Retry connection problem" : "Retry pending")
+        + " is on, so the app is trying again. The first attempt may already have sold."));
+    update(c, id, obj("responses", more));
+}
             Thread.sleep(retryMs);
         }
         if ("conn".equals(kind)) kind = "pending"; // still unknown after the last try: the owner must check, no backup offer
+     
         charge(c); // the engine dialed: one token, whatever the outcome
         // Fallback: only after a DEFINITE failure (all retries used) or "already recommended".
         // A timeout or no reply may have sold, so it never triggers a backup.

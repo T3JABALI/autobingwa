@@ -63,11 +63,11 @@ public class UssdFlow {
     // ---------- weak network settings ----------
     // How many times a run may be dialed AGAIN when the network dropped it before the last step was sent.
     // Dialing again is only ever done while nothing has been bought.
-    public static volatile int redials = 2;
+    public static volatile int redials = 1;
     // False = never dial or send again on our own. The native engine sets this per payment.
     public static volatile boolean allowRetry = true;
     // Express: how many extra tries when the network refuses the request
-    public static volatile int expressRetries = 2;
+    public static volatile int expressRetries = 1;
     // If Express keeps being refused, finish the purchase through the dialer window instead
     public static volatile boolean dialogAfterExpress = true;
     // A run may take at least this long in total, so a weak network has time to recover
@@ -284,9 +284,8 @@ public class UssdFlow {
 
     // True when the screen lists an option with this number ("5:Bingwa Sokoni", "3. 250MBs")
     private static boolean menuHasOption(String screen, String n) {
-        for (String line : String.valueOf(screen).split("\n")) {
-            Matcher m = MENU_LINE.matcher(line.trim());
-            if (m.find() && m.group(1).equals(n)) return true;
+        for (String[] o : SigMatch.parseMenu(String.valueOf(screen))) {
+            if (o[0].equals(n)) return true;
         }
         return false;
     }
@@ -361,21 +360,7 @@ public class UssdFlow {
         return null;
     }
 
-    // The last step confirms the purchase. It is only sent again when it clearly did not register.
-    private static UssdAccessibilityService.Dialog resendLastIfNotAccepted(String menuText, String value) throws InterruptedException {
-        UssdAccessibilityService s = UssdAccessibilityService.instance;
-        if (s == null) return null;
-        long end = System.currentTimeMillis() + 5000;
-        while (System.currentTimeMillis() < end) {
-            UssdAccessibilityService.Dialog d = poll(100);
-            if (d != null) return d;
-            if (UssdAccessibilityService.sawProgress()) return null;
-        }
-        if (!menuText.equals(s.currentText())) return null;
-        Log.d(TAG, "Last step '" + value + "' did not register, sending it once more");
-        s.typeAndSend(value);
-        return null;
-    }
+ 
 
     // One pass through the dialog route. With a signature, each menu option is found by its text.
     private static Step interactiveOnce(Context ctx, int slot, String first, String[] steps, long stepMs,
@@ -413,9 +398,9 @@ public class UssdFlow {
         UssdAccessibilityService.Dialog carry = null; // a screen already received while checking the last send
         long sentAt = System.currentTimeMillis();
         for (int i = 0; i <= steps.length; i++) {
-            boolean afterLast = (i == steps.length && steps.length > 0);
+            boolean afterLast = i == steps.length;
             // While the last step has not been sent, nothing can have been bought, so dialing again is safe
-            boolean beforeLast = steps.length > 0 && !afterLast;
+            boolean beforeLast = !afterLast;
             long left = budgetMs - (System.currentTimeMillis() - started);
             long base = afterLast ? Math.max(stepMs, 15000) : (i == 0 ? Math.min(stepMs, 12000) : stepMs);
             long wait = Math.min(base, Math.max(left, 1000));
@@ -568,7 +553,9 @@ public class UssdFlow {
             sentAt = System.currentTimeMillis();
             Log.d(TAG, "TIMING step " + i + " typed and sent in " + (sentAt - typeStart) + "ms");
             nap(failureCheckDelayMs);
-            carry = learn ? null : ((i < steps.length - 1) ? resendIfStuck(d.text, value) : resendLastIfNotAccepted(d.text, value));
+            if (!learn && i < steps.length - 1) {
+    carry = resendIfStuck(d.text, value);
+}
         }
         return r;
     }

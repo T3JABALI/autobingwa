@@ -9,6 +9,8 @@ import java.util.regex.Pattern;
 // Finds the option number to type by what the option says. Same rules as pickOption in signature.js.
 final class SigMatch {
     private static final Pattern LINE = Pattern.compile("^(\\d{1,2})(?:\\s*[:.)\\-]\\s*|\\s+)(.+)$");
+    // a "number:" marker inside a line, as in "0:BACK 00:HOME 98:MORE"
+    private static final Pattern MARK = Pattern.compile("(?:^|\\s)(\\d{1,2})\\s*:\\s*");
 
     private SigMatch() {}
 
@@ -20,8 +22,29 @@ final class SigMatch {
     static List<String[]> parseMenu(String text) {
         List<String[]> out = new ArrayList<>();
         if (text == null) return out;
-        for (String line : text.split("\n")) {
-            Matcher m = LINE.matcher(line.trim());
+        for (String raw : text.split("\n")) {
+            String line = raw.trim();
+            if (line.isEmpty()) continue;
+            // a navigation row: two or more "number:" markers on one line
+            Matcher mk = MARK.matcher(line);
+            List<String> nums = new ArrayList<>();
+            List<Integer> begins = new ArrayList<>(); // where each marker starts
+            List<Integer> texts = new ArrayList<>();  // where each option's text starts
+            while (mk.find()) {
+                nums.add(mk.group(1));
+                begins.add(mk.start());
+                texts.add(mk.end());
+            }
+            if (nums.size() >= 2) {
+                for (int i = 0; i < nums.size(); i++) {
+                    int end = i + 1 < nums.size() ? begins.get(i + 1) : line.length();
+                    String t = line.substring(texts.get(i), end).trim();
+                    if (!t.isEmpty()) out.add(new String[] { nums.get(i), t });
+                }
+                continue;
+            }
+            // a normal row: the number is at the start of the line
+            Matcher m = LINE.matcher(line);
             if (m.find()) out.add(new String[] { m.group(1), m.group(2).trim() });
         }
         return out;
