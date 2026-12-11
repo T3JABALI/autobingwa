@@ -18,6 +18,7 @@ public class Notifier {
     static final int ID_RUN = 1001;
     static final int ID_FAIL = 1002;
     static final int ID_PROC = 1003;
+     static final int ID_MOTIVE = 1004;
     static final int ID_SMS = 1005;
 
 private static final String[][] MOTIVE = {
