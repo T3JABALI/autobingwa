@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
     // Kept across a screen restart, so a page that stays blank can never cause an endless loop
     private static long lastRestart = 0;
     private static int restartsInARow = 0;
+      private static long lastOpenNotice = 0;
     private boolean wasStopped = false;
     private boolean portalOn() {
         return getSharedPreferences("autobingwa_prefs", MODE_PRIVATE).getBoolean("portal_on", false);
@@ -174,6 +175,15 @@ public class MainActivity extends BridgeActivity {
             wasStopped = false;
             loop.removeCallbacks(healthCheck);
             loop.postDelayed(healthCheck, 2000);
+        }
+                // Show the motivation pop-up when the person opens the app.
+        // Not when the service wakes the app in the background, and not more than once a minute.
+        Intent wakeCheck = getIntent();
+        boolean woken = wakeCheck != null && wakeCheck.getBooleanExtra("restart", false);
+        long nowMs = System.currentTimeMillis();
+        if (!woken && nowMs - lastOpenNotice > 60000) {
+            lastOpenNotice = nowMs;
+            try { Notifier.motivate(getApplicationContext()); } catch (Throwable ignored) { }
         }
         Intent in = getIntent();
         if (in != null && in.getBooleanExtra("restart", false)) {

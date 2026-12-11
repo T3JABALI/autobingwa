@@ -65,6 +65,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')A.close()});
 
 /* ===== Start ===== */
 (async()=>{if(!CID){$('#app').innerHTML='<p class="mu c" style="margin-top:40px">Open a business link, for example /jabali</p>';return}
-$('#app').innerHTML='<p class="mu c" style="margin-top:40px">Loading offers...</p>';
+$('#app').innerHTML='<div class="sp-load"><img src="/logo.png" alt=""><p>Loading Online store...</p></div>';
 try{D=await api('GET','/site/'+encodeURIComponent(CID));document.title=D.biz;page()}
 catch(e){$('#app').innerHTML=`<p class="err c" style="margin-top:40px">${esc(e.message)}</p>`}})();

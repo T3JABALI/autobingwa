@@ -66,6 +66,12 @@ final class SmsStore {
         }
         // Outside the lock. Does nothing unless the native engine is switched on, and can never break saving.
          if (savedId != null) {
+                     try {
+                // only for M-Pesa payment messages that just arrived, not old inbox catch-up
+                if (codeOf(body) != null && System.currentTimeMillis() - time < 120000) Notifier.smsWaiting(ctx);
+            } catch (Throwable t) {
+                android.util.Log.e("AutoBingwa", "sms notice", t);
+            }
             try {
                 EngineCore.onSms(ctx, savedId, sender, body, time);
             } catch (Throwable t) {

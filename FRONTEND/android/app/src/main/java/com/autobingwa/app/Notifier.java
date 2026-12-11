@@ -18,11 +18,13 @@ public class Notifier {
     static final int ID_RUN = 1001;
     static final int ID_FAIL = 1002;
     static final int ID_PROC = 1003;
-    static final int ID_MOTIVE = 1004;
+    static final int ID_SMS = 1005;
+
 private static final String[][] MOTIVE = {
+    { "Discipline, Consistency, Hardwork", "Blueprints of Success" },
     { "AutoBingwa", "Speed meets Automation" },
+    { "Discipline, Consistency, Hardwork", "Blueprints of Success" },
     { "AutoBingwa", "AutoBingwa = Profits" },
-    { "Discipline, Consistency", "Blueprints of Success" },
 };
 private static int motiveIdx = 0;
 
@@ -96,7 +98,16 @@ nm.notify(ID_MOTIVE, popup(c, CH_POP, m[0], m[1], 6000, 0));
             // notifications may be switched off
         }
     }
-
+    // Short pop-up when a new M-Pesa message arrives, before processing starts
+    static void smsWaiting(Context c) {
+        try {
+            channels(c);
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            nm.notify(ID_SMS, popup(c, CH_POP, "AutoBingwa", "Waiting For New SMS...", 2500, 0));
+        } catch (Exception e) {
+            // notifications may be switched off
+        }
+    }
     // kind: processing | idle | failed
     static void alert(Context c, String kind, String title, String text) {
         try {
@@ -105,8 +116,9 @@ nm.notify(ID_MOTIVE, popup(c, CH_POP, m[0], m[1], 6000, 0));
             if ("failed".equals(kind)) {
                 nm.cancel(ID_PROC);
                 nm.notify(ID_FAIL, popup(c, CH_ALERT, title, text, 8000, 1)); // same id: replaces the last one
-            } else if ("processing".equals(kind)) {
-                nm.notify(ID_PROC, popup(c, CH_POP, (title == null || title.isEmpty()) ? "Processing" : title, text, 40000, 0));
+} else if ("processing".equals(kind)) {
+    nm.cancel(ID_SMS); // clear the waiting notice so Processing has the space
+    nm.notify(ID_PROC, popup(c, CH_POP, (title == null || title.isEmpty()) ? "Processing" : title, text, 40000, 0));
                 if (KeepAliveService.active) nm.notify(ID_RUN, running(c, text));
             } else {
                 nm.cancel(ID_PROC); // idle: the transaction finished
