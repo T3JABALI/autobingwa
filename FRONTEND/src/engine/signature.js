@@ -9,10 +9,26 @@ export const norm = (s) =>
   String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
 // "5:Bingwa Sokoni" / "3. 250MBs Ksh24" -> [{ n: '5', text: 'Bingwa Sokoni' }, ...]
+// Searches the whole screen. A line with several "number:" markers, like "0:BACK 00:HOME 98:MORE",
+// is split into one option per marker.
 export function parseMenu(text) {
   const out = []
-  for (const line of String(text || '').split('\n')) {
-    const m = line.trim().match(/^(\d{1,2})(?:\s*[:.)\-]\s*|\s+)(.+)$/)
+  for (const raw of String(text || '').split('\n')) {
+    const line = raw.trim()
+    if (!line) continue
+    // a navigation row: two or more "number:" markers on the same line
+    const marks = [...line.matchAll(/(?:^|\s)(\d{1,2})\s*:\s*/g)]
+    if (marks.length >= 2) {
+      marks.forEach((m, i) => {
+        const start = m.index + m[0].length
+        const end = i + 1 < marks.length ? marks[i + 1].index : line.length
+        const t = line.slice(start, end).trim()
+        if (t) out.push({ n: m[1], text: t })
+      })
+      continue
+    }
+    // a normal row: the number is at the start of the line
+    const m = line.match(/^(\d{1,2})(?:\s*[:.)\-]\s*|\s+)(.+)$/)
     if (m) out.push({ n: m[1], text: m[2].trim() })
   }
   return out
