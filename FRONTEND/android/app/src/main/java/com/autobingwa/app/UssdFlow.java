@@ -736,7 +736,7 @@ public class UssdFlow {
                     if (s != null) {
                         boolean closed = s.closeAll();
                         Log.d(TAG, "USSD window closed=" + closed);
-                        nap(lastLive ? 2000 : 1500); // normal payments keep the short wait
+                        nap(lastLive ? 1500 : 800); // normal payments keep the short wait
                     }
                     UssdAccessibilityService.end(); // stops reading and gives the keyboard back, only after the window is closed
                 }

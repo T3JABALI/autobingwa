@@ -282,9 +282,13 @@ boolean complete = send != null && input[0] && box != null;
             if (!text.equals(pendingText)) {
                 pendingText = text; // maybe half drawn: it must stay the same for a short while
                 pendingSince = nowMs;
+                handler.postDelayed(scan, Math.max(20, stabilityMs)); // look again as soon as it has settled
                 return;
             }
-            if (nowMs - pendingSince < stabilityMs) return;
+            if (nowMs - pendingSince < stabilityMs) {
+                handler.postDelayed(scan, Math.max(20, stabilityMs - (nowMs - pendingSince)));
+                return;
+            }
         }
         pendingText = "";
         lastText = text;
@@ -509,7 +513,12 @@ boolean complete = send != null && input[0] && box != null;
             if (b == null) b = byText(root, "cancel", "ok", "dismiss", "close");
             boolean clicked = b != null && click(b);
             if (!clicked || i >= 2) performGlobalAction(GLOBAL_ACTION_BACK); // Back as a fallback
-            pause(400);
+            long until = System.currentTimeMillis() + 400;
+            while (System.currentTimeMillis() < until) {
+                pause(40);
+                lastRoot = null;
+                if (!dialogShowing(phoneRoot())) break; // gone already, no need to wait the rest
+            }
             lastRoot = null;
         }
         return !dialogShowing(phoneRoot());
