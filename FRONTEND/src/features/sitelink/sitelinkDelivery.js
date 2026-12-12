@@ -185,7 +185,7 @@ async function tick() {
       try { await tryClaim(c) } catch (e) { pendingClaims.push(c) }
     }
     // Every 5 minutes, save the store's customers into Contacts (works on any page)
-    if (Date.now() - contactsAt > 300000) {
+    if (Date.now() - contactsAt > 1800000) {
       contactsAt = Date.now()
       try {
         const r = await api('GET', '/sitelink/orders?range=30d')

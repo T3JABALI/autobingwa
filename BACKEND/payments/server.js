@@ -47,6 +47,25 @@ const sbAdmin = SUPABASE_URL && SUPABASE_SERVICE_KEY
   ? createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
   : null
 
+// Remember who a login token belongs to for 30 seconds. A page or the Sitelink 5-second poll
+// no longer asks Supabase Auth about the same token again and again (this is every route, Sitelink included).
+if (sbAdmin) {
+  const rawGetUser = sbAdmin.auth.getUser.bind(sbAdmin.auth)
+  const seenTokens = new Map() // token hash -> { result, until }
+  sbAdmin.auth.getUser = async (token) => {
+    if (!token) return rawGetUser(token)
+    const k = crypto.createHash('sha256').update(String(token)).digest('hex')
+    const hit = seenTokens.get(k)
+    if (hit && hit.until > Date.now()) return hit.result
+    const result = await rawGetUser(token)
+    if (result && result.data && result.data.user && !result.error) {
+      if (seenTokens.size > 500) seenTokens.clear()
+      seenTokens.set(k, { result, until: Date.now() + 30000 })
+    }
+    return result
+  }
+}
+
 let dbReady = false
 async function initDb() {
   try {
@@ -462,6 +481,7 @@ async function creditPortal(p) {
 
 /* ---------- Phone side (authenticated with the device key, not a login) ---------- */
 const devAuthCache = new Map() // connect id + hash of key -> { dev, until }
+const syncMem = new Map() // device id -> { at, on, expAt }: when its row was last written, last switch state, last expiry sweep
 async function deviceAuth(req, res, next) {
   try {
     if (!sbAdmin) return res.status(503).json({ error: 'Portal is not configured yet.' })
@@ -509,29 +529,50 @@ app.post('/device/sync',
   deviceAuth,
   async (req, res) => {
     try {
-      const b = req.body || {}
+        const b = req.body || {}
       const portalOn = !!b.portalOn
       const patch = { portal_enabled: portalOn, last_seen: new Date().toISOString() }
       if (portalOn && b.snapshot) patch.snapshot = cleanSnapshot(b.snapshot)
-      const hidden = patch.snapshot ? patch.snapshot.hidden : []
-      if (patch.snapshot) delete patch.snapshot.hidden // no need to store this list on the device row
-      const { error: upErr } = await sbAdmin.from('devices').update(patch).eq('id', req.dev.id)
-      if (upErr) console.error('device update failed', upErr.message)
-      if (portalOn && patch.snapshot) {
-        try { await saveTx(req.dev.id, patch.snapshot.recent) } catch (e) { console.error('saveTx', e.message) }
-        try { await saveContactsFromTx(pool, req.dev.id, patch.snapshot.recent) } catch (e) { console.error('contacts', e.message) }
+      let hidden = [], recent = [], snapKey = ''
+      if (patch.snapshot) {
+        snapKey = sha(JSON.stringify(patch.snapshot)) // taken before the two lists are removed
+        hidden = patch.snapshot.hidden
+        recent = patch.snapshot.recent
+        delete patch.snapshot.hidden
+        delete patch.snapshot.recent // kept in portal_tx, so not needed on the device row
+      }
+      // Write only when something changed, or every 15 seconds so the phone still counts as online
+      const mem = syncMem.get(req.dev.id) || { at: 0, on: null, expAt: 0, snap: '' }
+      const tNow = Date.now()
+      const changed = !!patch.snapshot && mem.snap !== snapKey
+      if (changed || mem.on !== portalOn || tNow - mem.at > 15000) {
+        const { error: upErr } = await sbAdmin.from('devices').update(patch).eq('id', req.dev.id)
+        if (upErr) console.error('device update failed', upErr.message)
+        else { mem.at = tNow; mem.on = portalOn }
+      }
+      if (syncMem.size > 500) syncMem.clear()
+      syncMem.set(req.dev.id, mem)
+
+      if (changed) {
+        let saved = true
+        try { await saveTx(req.dev.id, recent) } catch (e) { saved = false; console.error('saveTx', e.message) }
+        try { await saveContactsFromTx(pool, req.dev.id, recent) } catch (e) { saved = false; console.error('contacts', e.message) }
         // Own try, so a failed save above can never skip the delete
         try {
           if (hidden.length) {
             const del = await pool.query('DELETE FROM portal_tx WHERE device_id=$1 AND tx_id=ANY($2::text[])', [String(req.dev.id), hidden])
             if (del.rowCount) console.log('portal_tx removed', del.rowCount)
           }
-        } catch (e) { console.error('hidden delete', e.message) }
+        } catch (e) { saved = false; console.error('hidden delete', e.message) }
+        if (saved) mem.snap = snapKey
       }
-
-      const cutoff = new Date(Date.now() - 120000).toISOString()
-      await sbAdmin.from('device_commands').update({ status: 'expired' })
-        .eq('device_id', req.dev.id).eq('status', 'pending').neq('type', 'credit_tokens').lt('created_at', cutoff)
+      // Expiring old commands once a minute is enough
+      if (Date.now() - mem.expAt > 60000) {
+        mem.expAt = Date.now()
+        const cutoff = new Date(Date.now() - 120000).toISOString()
+        await sbAdmin.from('device_commands').update({ status: 'expired' })
+          .eq('device_id', req.dev.id).eq('status', 'pending').neq('type', 'credit_tokens').lt('created_at', cutoff)
+      }
       let q = sbAdmin.from('device_commands').select('id,type,payload')
         .eq('device_id', req.dev.id).eq('status', 'pending').order('id').limit(10)
       if (!portalOn) q = q.in('type', ['portal_on', 'portal_off', 'credit_tokens']) // while off, only the switch commands and paid credits go out

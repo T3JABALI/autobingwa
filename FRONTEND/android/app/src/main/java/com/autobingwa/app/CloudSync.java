@@ -25,6 +25,13 @@ final class CloudSync {
     private static final ExecutorService LAN = Executors.newSingleThreadExecutor();
     private static volatile int failStreak = 0;
     private static volatile long nextBeatAt = 0;
+    // Idle phones check in slowly. After a job or while results are waiting, they keep the fast 2 second rhythm.
+    private static final long BUSY_WINDOW_MS = 120_000;
+    private static volatile long lastBeatAt = 0;
+    private static volatile long fastUntil = 0;
+    private static long idleGap(Context c) {
+        return "reader".equals(role(c)) ? 30_000 : 5_000;
+    }
     private static String lastNote = "";
     private static volatile String lastErr = "";
         private static volatile String syncErr = "";
@@ -392,8 +399,12 @@ final class CloudSync {
         if (!paired(c)) return;
         LanClient.poll(c); // Wi-Fi to the reader works without internet, so this stays first
         if (!online(c)) return;
-        if (System.currentTimeMillis() < nextBeatAt) return; // backing off after failures
+        long nowB = System.currentTimeMillis();
+        if (nowB < nextBeatAt) return; // backing off after failures
+        // idle: only every idleGap; busy (a job just came, or results are waiting to be sent): every 2 seconds
+        if (nowB >= fastUntil && outboxSize(c) == 0 && nowB - lastBeatAt < idleGap(c)) return;
         if (!beating.compareAndSet(false, true)) return;
+        lastBeatAt = nowB;
         IO.execute(new Runnable() {
             @Override public void run() {
                 try {
@@ -409,6 +420,7 @@ final class CloudSync {
                         subAlert(c, hb.optBoolean("subscription_active", true));
                         JSONArray jobs = hb.optJSONArray("jobs");
                         if (jobs != null && jobs.length() > 0) {
+                            fastUntil = System.currentTimeMillis() + BUSY_WINDOW_MS;
                             String m = "heartbeat: " + jobs.length() + " job(s) waiting";
                             if (!m.equals(lastNote)) { lastNote = m; EngineCore.note(c, m); }
                         }
@@ -450,6 +462,8 @@ final class CloudSync {
     static void handleJob(Context ctx, final String jobId) {
         final Context c = ctx.getApplicationContext();
         if (!paired(c)) return;
+        fastUntil = System.currentTimeMillis() + BUSY_WINDOW_MS;
+        EngineCore.note(c, "push: job arrived " + (jobId == null ? "" : jobId.substring(0, Math.min(8, jobId.length()))));
         IO.execute(new Runnable() { @Override public void run() { takeJob(c, jobId); } });
     }
 
