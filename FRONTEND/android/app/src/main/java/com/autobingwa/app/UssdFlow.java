@@ -58,6 +58,13 @@ public class UssdFlow {
     }
     // True while a USSD run is in progress. The app never comes forward or goes back during this time.
     public static volatile boolean busy = false;
+    public static boolean awaitIdle(long ms) {
+    long end = System.currentTimeMillis() + ms;
+    while (busy && System.currentTimeMillis() < end) {
+        try { Thread.sleep(200); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+    }
+    return !busy;
+}
     // True when the run ended with a menu still open on the network (cancelled mid-flow)
     private static volatile boolean lastLive = false;
     // ---------- weak network settings ----------
@@ -553,7 +560,7 @@ public class UssdFlow {
             sentAt = System.currentTimeMillis();
             Log.d(TAG, "TIMING step " + i + " typed and sent in " + (sentAt - typeStart) + "ms");
             nap(failureCheckDelayMs);
-            if (!learn && i < steps.length - 1) {
+   if (!learn && i < steps.length - 1) {
     carry = resendIfStuck(d.text, value);
 }
         }
@@ -587,7 +594,7 @@ public class UssdFlow {
         boolean got = false;
         try {
             // The engine's own thread (named "ab-ussd") waits only 4s for a stuck run; a manual run from the app waits for its turn
-            long waitSec = "ab-ussd".equals(Thread.currentThread().getName()) ? 4 : 90;
+            long waitSec = 10;
             got = GATE.tryAcquire(waitSec, TimeUnit.SECONDS);
         } catch (InterruptedException e) { // cut off while waiting for its turn: dial nothing
             Thread.currentThread().interrupt();
@@ -686,7 +693,7 @@ public class UssdFlow {
                 int tries = 0;
                 boolean gaveUp = false;
                 boolean chainMissed = false; // the chained dial landed on the wrong menu in this run
-                final int maxRedials = learn ? 0 : redials; // learning is one pass, never dialed again
+final int maxRedials = learn ? 0 : (allowRetry ? redials : 1); // learning is one pass, never dialed again
                 for (int attempt = 0; attempt <= maxRedials; attempt++) {
                     if (attempt > 0) {
                         clearStaleWindow(true);

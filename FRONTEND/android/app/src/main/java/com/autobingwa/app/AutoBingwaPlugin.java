@@ -838,6 +838,15 @@ public void stopKeepAlive(PluginCall call) {
         if (items != null) EngineCore.ack(getContext(), items);
         call.resolve();
     }
+    @PluginMethod
+public void nativeResumePaused(PluginCall call) {
+    boolean process = !"skip".equals(call.getString("choice", "process"));
+    int n = EngineCore.resumePaused(getContext(), process);
+    JSObject out = new JSObject();
+    out.put("count", n);
+    out.put("left", EngineCore.pausedCount(getContext()));
+    call.resolve(out);
+}
     // ---------- USSD Settings page ----------
     @PluginMethod
     public void setUssdSettings(PluginCall call) {

@@ -97,6 +97,7 @@ async function deliver(job) {
       if (done) await report(job, done.ok, done.text)
       return
     }
+    if (r.status === 'Paused') return // saved and waiting for Start: do not tell the server it failed
     await report(job, r.ok, r.text)
   } catch (e) {
     await report(job, false, e && e.message ? e.message : 'The dial failed.')

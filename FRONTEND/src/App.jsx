@@ -35,7 +35,7 @@ import { askChoice, confirmDialog } from './features/ui/dialog.js'
 import { saveMode } from './features/home/dataStore.js'
 import { engine, importNative } from "./engine/index.js";
 import { setNativeRunning } from './engine/nativeSync.js'
-import { isNative, ussdServiceEnabled, setKeepAlive, heartbeat } from './engine/native.js'
+import { isNative, ussdServiceEnabled, setKeepAlive, heartbeat, AutoBingwa } from './engine/native.js'
 import { loadConfig } from './engine/config.js'
 import Onboarding, { isOnboarded } from './features/setup/Onboarding.jsx'
 import { useAuth } from './features/auth/AuthContext'
@@ -1594,7 +1594,12 @@ useEffect(() => {
     setNativeRunning(true)
     setAutomationRunning(true)
     localStorage.setItem('ab-auto-run', '1')
-    if (waiting > 0) engine.releasePaused(choice)
+    if (waiting > 0) {
+      engine.releasePaused(choice) // the app's own rows only; native rows are skipped
+      if (isNative()) {
+        try { await AutoBingwa.nativeResumePaused({ choice }) } catch (e) { console.error('AB resume paused', e) }
+      }
+    }
   }
 
 // If automation was running when the app closed, start it again on reopen,
@@ -1632,7 +1637,8 @@ useEffect(() => {
     const t = setInterval(() => {
       if (!engine.isRunning()) engine.start()
       if (engine.pausedCount() > 0) engine.releasePaused('process')
-    }, 3000)
+              if (isNative()) AutoBingwa.nativeResumePaused({ choice: 'process' }).catch(() => {})
+       }, 1000)
     return () => clearInterval(t)
   }, [automationRunning])
 

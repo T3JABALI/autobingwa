@@ -16,6 +16,7 @@ export async function getCurrentVersion() {
   }
 }
 
+
 export async function checkForUpdate() {
   const current = await getCurrentVersion()
   const ctrl = new AbortController()

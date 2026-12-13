@@ -442,7 +442,7 @@ final class EngineCore {
             long until = w == null ? 0 : w.optLong("unlimitedUntil", 0);
             if (until > System.currentTimeMillis()) return;
             if (effectiveUnits(c) > 0) {
-                sp(c).edit().putLong("chargesTotal", sp(c).getLong("chargesTotal", 0) + 1).commit();
+                sp(c).edit().putLong("chargesTotal", sp(c).getLong("chargesTotal", 0) + 1).apply();
             }
         }
     }
@@ -989,7 +989,7 @@ final class EngineCore {
     private static JSONObject runUssdGuarded(final Context c, final String ussd, final String mode, final JSONObject offer,
                                              final int slot, final long stepMs, final long keyMs, final long totalMs)
             throws Exception {
-        final long limit = totalMs + 5_000;   // the attempt's own timeout, plus a short grace
+        final long limit = totalMs + 20_000;   // the attempt's own timeout, plus time for its cleanup
 
         // A previous attempt that would not stop: give it a moment, then carry on regardless
         Thread old = lastUssdThread;
@@ -997,7 +997,10 @@ final class EngineCore {
             old.join(3_000);
             if (old.isAlive()) diag(c, "a previous USSD attempt is still stuck; starting the next one anyway");
         }
-
+// Never dial while any other USSD run (the app's or an earlier cut-off one) still has a session open
+if (!UssdFlow.awaitIdle(5_000)) {
+    diag(c, "USSD still busy after 5s, starting anyway");
+}
         final JSONObject[] out = new JSONObject[1];
         final Throwable[] err = new Throwable[1];
         Thread t = new Thread(new Runnable() {
@@ -1119,7 +1122,7 @@ final class EngineCore {
         long keyMs = positive(cfg.optLong("keyDelayMs", 80), 80);
         long totalMs = positive(cfg.optLong("totalTimeoutSec", 90), 90) * 1000;
         long retryMs = positive(cfg.optLong("retryAfterSec", 15), 15) * 1000;
-        long confirmMs = positive(cfg.optLong("confirmWaitSec", 45), 45) * 1000;
+        long confirmMs = positive(cfg.optLong("confirmWaitSec", 25), 25) * 1000;
         if (us != null) {
             stepMs = positive(us.optLong("advancedTimeoutSec", 30), 30) * 1000;
             keyMs = us.optLong("keyInputDelayMs", 50);
@@ -1127,7 +1130,7 @@ final class EngineCore {
         }
         long hardMs = positive(us != null ? us.optLong("ussdTimeoutSec", 0) : 0,
             positive(cfg.optLong("ussdTimeoutSec", 0), DEFAULT_USSD_TIMEOUT_SEC)) * 1000;
-        totalMs = hardMs;                    // this is now the real limit for the whole attempt
+        totalMs = "Express".equals(mode) ? Math.min(totalMs, hardMs) : hardMs;
         stepMs = Math.min(stepMs, hardMs);
         int maxRetries = offer.optBoolean("autoRetry", false) ? Math.max(0, offer.optInt("retryCount", 0))
             : (us != null && us.optBoolean("autoRetry", false) ? 1 : 0);
@@ -1238,7 +1241,9 @@ boolean retryConn = offer.optBoolean("retryConn", false);
             }
             // 2) otherwise Safaricom's SMS decides
             if (conf == null && resultOk) {
-                conf = awaitConfirm(w, connAfterSend ? Math.min(confirmMs, 10_000) : confirmMs);
+                long waitMs = connAfterSend ? Math.min(confirmMs, 10_000)
+    : "no_reply".equals(status) ? Math.min(confirmMs, 15_000) : confirmMs;
+conf = awaitConfirm(w, waitMs);
                 if (conf != null) smsText = w.text;
             } else {
                 disarm(w);
@@ -1422,7 +1427,35 @@ if ("pending".equals(kind) || "conn".equals(kind)) {
 
     // Tokens left after native charges the app has not applied yet
     static long unitsLeft(Context c) { return effectiveUnits(c); }
+// Paused payments (they arrived while automation was off): process them in the native queue, or skip them.
+// The queue dials them in the order their SMS arrived.
+static int pausedCount(Context c) {
+    int n = 0;
+    synchronized (LOCK) {
+        JSONArray a = load(c);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o != null && "Paused".equals(o.optString("status"))) n++;
+        }
+    }
+    return n;
+}
 
+static int resumePaused(Context c, boolean process) {
+    java.util.ArrayList<String> ids = new java.util.ArrayList<>();
+    synchronized (LOCK) {
+        JSONArray a = load(c);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o != null && "Paused".equals(o.optString("status"))) ids.add(o.optString("id"));
+        }
+    }
+    for (String id : ids) {
+        update(c, id, obj("status", process ? "Pending" : "Skipped", "scheduledFor", JSONObject.NULL));
+    }
+    if (process && !ids.isEmpty()) pump(c);
+    return ids.size();
+}
     // The app is taking this transaction over (a retry or a release): the background engine lets go of it
     static void release(Context c, String id) {
         synchronized (LOCK) {

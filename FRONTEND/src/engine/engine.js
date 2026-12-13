@@ -727,7 +727,7 @@ export function createEngine({
         const fbWaiting = all.some((t) => t.isFallback && t.fallbackPending && t.status === 'Scheduled')
         const next = all
           .filter((t) => t.status === 'Pending'
-            && (running || force || manual.has(t.id))
+            && running
             && (!fbWaiting || t.isFallback))
           // first come, first served: by the time the payment SMS arrived. A backup (fallback) keeps its original customer's place.
           .sort((a, b) => (a.smsAt || a.createdAt) - (b.smsAt || b.createdAt) || a.createdAt - b.createdAt)[0]
@@ -870,7 +870,22 @@ export function createEngine({
       emit('added', skipped)
       return Promise.resolve({ ok: false, status: 'Skipped', text: reason })
     }
-
+    // Automation is stopped: nothing dials until Start is pressed
+    if (!running) {
+      const isSitelink = source === 'sitelink' || String(id || '').startsWith('sl-')
+      if (!isSitelink) {
+        return Promise.resolve({ ok: false, status: 'Failed', text: 'Automation is stopped. Press Start, then try again.' })
+      }
+      // A paid Sitelink order is never thrown away: it is saved and waits for Start
+      const parked = store.add(directTx(offer, phone, {
+        ...extra,
+        source: 'sitelink',
+        status: 'Paused',
+        responses: [{ input: '-', text: 'Automation was stopped, so this paid order is waiting. Start automation to dial it.' }],
+      }))
+      emit('added', parked)
+      return Promise.resolve({ ok: false, status: 'Paused', text: 'Automation is stopped. The order is saved and will wait for Start.' })
+    }
     const tx = store.add(directTx(offer, phone, extra))
     manual.add(tx.id)
 
@@ -922,12 +937,12 @@ export function createEngine({
     pausedCount: () => store.list().filter((t) => t.status === 'Paused').length,
     // After Start, the app asks the user, then calls this with 'process' or 'skip'
     releasePaused(choice) {
-      store.list().filter((t) => t.status === 'Paused').forEach((t) =>
+      store.list().filter((t) => t.status === 'Paused' && t.engine !== 'native').forEach((t) =>
         store.update(t.id, { status: choice === 'process' ? 'Pending' : 'Skipped' }))
       if (choice === 'process') pump()
     },
     // Works on ANY status, whatever the last result was
-    retry(id) { store.update(id, { status: 'Pending', scheduledFor: null }); pump(true) },
+    retry(id) { store.update(id, { status: 'Pending', scheduledFor: null }); pump() },
      // Updates the saved USSD on an offer's Failed payments. Status is not changed and nothing is dialed.
     refreshUssd(offerId, ussd, safPrice) {
       let n = 0
