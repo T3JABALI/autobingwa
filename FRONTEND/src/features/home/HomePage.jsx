@@ -133,7 +133,7 @@ const HOME_EXTRA = `
   .hm-row-end .st[data-status="Pending"]    { color: #f59e0b !important; }
   .hm-row-end .st[data-status="Processing"] { color: #a855f7 !important; }
   .hm-row-end .st[data-status="Scheduled"]  { color: #06b6d4 !important; }
-  .hm-row-end .st[data-status="Unmatched"]  { color: #3b82f6 !important; }
+  .hm-row-end .st[data-status="Unmatched"]  { color: #8b5cf6 !important; }
   .hm-row-end .st[data-status="Paused"]     { color: #f97316 !important; }
   .hm-row-end .st[data-status="Skipped"]    { color: #94a3b8 !important; }
 
@@ -142,15 +142,15 @@ const HOME_EXTRA = `
   .hm-status[data-status="Pending"]    { background: #d97706 !important; color: #fff !important; }
   .hm-status[data-status="Processing"] { background: #9333ea !important; color: #fff !important; }
   .hm-status[data-status="Scheduled"]  { background: #0891b2 !important; color: #fff !important; }
-  .hm-status[data-status="Unmatched"]  { background: #2563eb !important; color: #fff !important; }
+  .hm-status[data-status="Unmatched"]  { background: #7c3aed !important; color: #fff !important; }
   .hm-status[data-status="Paused"]     { background: #ea580c !important; color: #fff !important; }
   .hm-status[data-status="Skipped"]    { background: #64748b !important; color: #fff !important; }
 
   /* Awaiting commission and Unverified */
   .hm-row-end .st { white-space: nowrap; }
-  .hm-row-end .st[data-status="Awaiting commission"] { color: #ca8a04 !important; }
+  .hm-row-end .st[data-status="Awaiting commission"] { color: #2563eb !important; }
   .hm-row-end .st[data-status="Unverified"]          { color: #f43f5e !important; }
-  .hm-status[data-status="Awaiting commission"] { background: #a16207 !important; color: #fff !important; }
+  .hm-status[data-status="Awaiting commission"] { background: #2563eb !important; color: #fff !important; }
   .hm-status[data-status="Unverified"]          { background: #e11d48 !important; color: #fff !important; }
 
   /* Verification chip above the action icons */
@@ -158,7 +158,7 @@ const HOME_EXTRA = `
   .hm-page .hm-vf + .hm-actions { margin-top: 0 !important; }
   .hm-vf svg { width: 20px; height: 20px; flex-shrink: 0; }
   .hm-vf-verified { color: #1d9bf0; background: rgba(29, 155, 240, 0.12); border-color: rgba(29, 155, 240, 0.45); }
-  .hm-vf-awaiting { color: #ca8a04; background: rgba(202, 138, 4, 0.12); border-color: rgba(202, 138, 4, 0.45); }
+  .hm-vf-awaiting { color: #2563eb; background: rgba(37, 99, 235, 0.12); border-color: rgba(37, 99, 235, 0.45); }
   .hm-vf-unverified { color: #f43f5e; background: rgba(244, 63, 94, 0.12); border-color: rgba(244, 63, 94, 0.45); }
   
   /* Detail screen: chip and actions sit at the bottom, icons medium */
@@ -416,6 +416,127 @@ function ChipRow({ className = '', children }) {
     </div>
   )
 }
+const FILTER_LABEL = { Completed: 'Successful', 'Awaiting commission': 'Awaiting Commission' }
+
+// A row that scrolls sideways and fades at the edge when there is more to see
+function TxScroll({ children }) {
+  const ref = useRef(null)
+  const [left, setLeft] = useState(false)
+  const [right, setRight] = useState(false)
+  const check = () => {
+    const el = ref.current
+    if (!el) return
+    setLeft(el.scrollLeft > 4)
+    setRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
+  }
+  useEffect(() => {
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [children])
+  return (
+    <div className={`tx-scroll ${left ? 'fl' : ''} ${right ? 'fr' : ''}`}>
+      <div className="tx-scroll-in" role="tablist" ref={ref} onScroll={check}>{children}</div>
+    </div>
+  )
+}
+
+// Living star: glows, floats, blinks and smiles. The fill level is the success rate.
+function SuccessRing({ pct, hidden, sad }) {
+  const p = pct == null ? 0 : Math.max(0, Math.min(100, pct))
+  const top = 14, bottom = 97.2
+  const fillY = bottom - (p / 100) * (bottom - top)
+  const STAR = 'M60 14 L71.17 44.63 L103.75 45.79 L78.07 65.87 L87.04 97.21 L60 79 L32.96 97.21 L41.93 65.87 L16.25 45.79 L48.83 44.63 Z'
+  const sleepy = pct == null && !sad
+  const big = !sad && !sleepy && p >= 70
+  const depth = sleepy ? 3 : p >= 70 ? 12 : p >= 40 ? 8 : 5
+  const smile = sad ? 'M51 70 Q60 61 69 70' : `M51 63 Q60 ${63 + depth} 69 63`
+  const open = `M51 63 Q60 ${63 + depth * 2} 69 63 Z`
+  const spark = (x, y, s, d) => (
+    <path
+      className="tx-spark"
+      style={{ animationDelay: `${d}s` }}
+      transform={`translate(${x} ${y}) scale(${s})`}
+      d="M0 -5 Q0.9 -0.9 5 0 Q0.9 0.9 0 5 Q-0.9 0.9 -5 0 Q-0.9 -0.9 0 -5 Z"
+    />
+  )
+  return (
+    <div className={`tx-star ${sad ? 'sad lit' : p > 0 ? 'lit' : ''} ${sleepy ? 'sleepy' : ''}`} role="img" aria-label={pct == null ? 'No success rate yet' : `${pct}% success`}>
+      <svg viewBox="2 2 116 106">
+        <defs>
+          <clipPath id="txStarClip"><path d={STAR} /></clipPath>
+        </defs>
+
+        <g className="tx-sparks">
+          {spark(12, 22, 1, 0)}
+          {spark(108, 30, 0.8, 0.7)}
+          {spark(104, 92, 1.1, 1.4)}
+          {spark(18, 88, 0.7, 2.1)}
+        </g>
+
+        <g className="tx-body">
+          <path className="tx-star-base" d={STAR} />
+          <g clipPath="url(#txStarClip)">
+            <rect className="tx-star-fill" x="0" y={fillY} width="120" height={120 - fillY} />
+            <path className="tx-star-shine" d="M60 14 L71.17 44.63 L60 50 Z" />
+          </g>
+          <path className="tx-star-edge" d={STAR} />
+
+          <g className="tx-face">
+            <circle className="tx-cheek" cx="42" cy="62" r="4.2" />
+            <circle className="tx-cheek" cx="78" cy="62" r="4.2" />
+
+            {sleepy ? (
+              <>
+                <path className="tx-eye-closed" d="M44 53 Q50 57 56 53" />
+                <path className="tx-eye-closed" d="M64 53 Q70 57 76 53" />
+              </>
+            ) : (
+              <>
+                <g className="tx-eye">
+                  <ellipse className="tx-sclera" cx="50" cy="53" rx="5" ry="5.8" />
+                  <g className="tx-look">
+                    <circle className="tx-pupil" cx="50" cy="54" r="2.9" />
+                    <circle className="tx-glint" cx="51.1" cy="52.6" r="1" />
+                  </g>
+                </g>
+                <g className="tx-eye">
+                  <ellipse className="tx-sclera" cx="70" cy="53" rx="5" ry="5.8" />
+                  <g className="tx-look">
+                    <circle className="tx-pupil" cx="70" cy="54" r="2.9" />
+                    <circle className="tx-glint" cx="71.1" cy="52.6" r="1" />
+                  </g>
+                </g>
+              </>
+            )}
+            {sad && (
+              <>
+                <path className="tx-eye-closed" d="M44 46 L55 43" />
+                <path className="tx-eye-closed" d="M65 43 L76 46" />
+                <path className="tx-tear" d="M45 60 Q41 66 45 68 Q49 66 45 60 Z" />
+              </>
+            )}
+            {big ? (
+              <>
+                <path className="tx-mouth-under" d={open} />
+                <path className="tx-mouth-open" d={open} />
+              </>
+            ) : (
+              <>
+                <path className="tx-mouth-under" d={smile} fill="none" />
+                <path className="tx-mouth" d={smile} />
+              </>
+            )}
+          </g>
+        </g>
+      </svg>
+      <div className="tx-star-txt">
+        <b>{hidden ? '••' : pct == null ? '—' : `${pct}%`}</b>
+        <span>Success</span>
+      </div>
+    </div>
+  )
+}
 export default function HomePage({
   onOpenTokens,
   automationRunning = false,
@@ -523,6 +644,25 @@ export default function HomePage({
     }
   })
   const visible = txs.filter((t) => !hiddenIds.has(t.id))
+   // The date buttons (All, Today, Yesterday, 7 Days, 30 Days)
+  const inRange = (t) =>
+    range === 'All' ? true
+      : range === 'Today' ? t.createdAt >= todayStart
+        : range === 'Yesterday' ? t.createdAt >= todayStart - DAY && t.createdAt < todayStart
+          : range === '7d' ? t.createdAt >= todayStart - 6 * DAY
+            : t.createdAt >= todayStart - 29 * DAY
+  const inPeriod = visible.filter(inRange)
+  const summary = {
+    total: inPeriod.length,
+    failed: inPeriod.filter((t) => t.status === 'Failed').length,
+    pending: inPeriod.filter((t) => t.status === 'Pending' || t.status === 'Processing').length,
+  }
+  const successTxs = inPeriod.filter((t) => t.status === 'Completed' && t.verify !== 'unverified')
+  const soldTotal = successTxs.reduce((s, t) => s + (Number(t.amount) || 0), 0)
+  const successPct = summary.total ? Math.round((successTxs.length / summary.total) * 100) : null
+  const dayStart = range === 'Yesterday' ? todayStart - DAY : todayStart
+  const failedInDay = visible.filter((t) => t.status === 'Failed' && t.createdAt >= dayStart && t.createdAt < dayStart + DAY).length
+  const starSad = visible.length === 0 || failedInDay > 20
   const todays = visible.filter((t) => t.createdAt >= todayStart)
   const counts = {
     Completed: todays.filter((t) => t.status === 'Completed' && t.verify !== 'unverified').length,
@@ -563,16 +703,11 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
                 ? t.status === 'Completed' && t.verify === 'unverified'
                 : t.status === f
   const matches = (t) => inFilter(t, filter)
-  const inRange = (t) =>
-    range === 'All' ? true
-      : range === 'Today' ? t.createdAt >= todayStart
-        : range === 'Yesterday' ? t.createdAt >= todayStart - DAY && t.createdAt < todayStart
-          : range === '7d' ? t.createdAt >= todayStart - 6 * DAY
-            : t.createdAt >= todayStart - 29 * DAY
+
   const countFor = (f) => visible.filter((t) => inRange(t) && inFilter(t, f)).length
   const sorted = [...visible].sort((a, b) => b.createdAt - a.createdAt)
   // Home only shows today's transactions. Older ones live in the full list (the arrow).
-  const recent = sorted.filter((t) => t.createdAt >= todayStart).filter(matches).slice(0, fit)
+  const recent = sorted.filter((t) => t.createdAt >= todayStart).filter(matches).slice(0, 100)
 
   // Full list page: category + search (name, phone, M-Pesa message/ID, offer)
   const q = query.trim().toLowerCase()
@@ -595,7 +730,7 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
       if (!box) return
       const main = document.querySelector('.main')
       const top = box.getBoundingClientRect().bottom + 8 + (main ? main.scrollTop : 0) + window.scrollY
-      const first = document.querySelector('.hm-s-home .hm-row')
+      const first = document.querySelector('.hm-s-home .tx-card')
       const pitch = (first ? first.getBoundingClientRect().height : 64) + 10
       const room = window.innerHeight - top - 180 // automation button + bottom bar
       setFit(Math.max(4, Math.min(6, Math.floor(room / pitch))))
@@ -976,12 +1111,16 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
       : 'No response recorded yet.'
 
   // One transaction row, used on Home and on the full list. Long press selects it.
-  const row = (t, from) => {
+
+  // Card used on the Transactions page
+    const txCard = (t, from = 'all') => {
     const on = sel.includes(t.id)
+    const st = stateOf(t)
     return (
       <button
         key={t.id}
-        className={`hm-row ${on ? 'sel' : ''}`}
+        data-status={st}
+        className={`tx-card ${on ? 'sel' : ''}`}
         onClick={() => rowTap(t, from)}
         onPointerDown={() => rowDown(t.id)}
         onPointerUp={rowUp}
@@ -989,23 +1128,27 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
         onPointerCancel={rowUp}
         onContextMenu={(e) => e.preventDefault()}
       >
-        <span className="hm-avatar">{on ? <Ic name="check" size={22} /> : initials(t.name || t.phone)}</span>
-        <span className="hm-row-main">
-          <span className="hm-row-name">
-            <span className="hm-nm">{t.name || maskPhone(t.phone)}</span>
+        <span className="tx-av">{on ? <Ic name="check" size={20} /> : initials(t.name || t.phone)}</span>
+        <span className="tx-main">
+          <span className="tx-name">
+            <span className="tx-nm">{t.name || maskPhone(t.phone)}</span>
             {t.verified !== false && <VerifiedBadge />}
-            {tagOf(t) && <span className="hm-fb">{tagOf(t)}</span>}
           </span>
-          <span className="hm-row-sub">{maskPhone(t.phone)} · {t.offerName} · KES {t.amount}</span>
+          <span className="tx-sub">{maskPhone(t.phone)}</span>
+          <span className="tx-offer">{t.offerName}</span>
+          {from !== 'home' && (
+  <span className="tx-meta">{t.mpesaId ? `${t.mpesaId} · ` : ''}{fmtDate(t.createdAt)} {fmtTime(t.createdAt)}</span>
+)}
+          {tagOf(t) && <span className="tx-tag">{tagOf(t)}</span>}
         </span>
-        <span className="hm-row-end">
-          <span data-status={stateOf(t)} className={`st hm-${stateOf(t) === 'Scheduled' ? 'info-c' : TONE[stateOf(t)]}`}>{stateOf(t)}</span>
-          <span className="when">{ago(t.createdAt, now)}</span>
+        <span className="tx-end">
+          <b className="tx-amt">KES {t.amount}</b>
+          <span className="tx-pill">{st === 'Completed' ? 'Success' : st === 'Awaiting commission' ? 'Awaiting Commission' : st}</span>
+          <span className="tx-ago">{ago(t.createdAt, now)}</span>
         </span>
       </button>
     )
   }
-
   // Compact info card with a copy icon (tap the text to expand)
   const info = (title, text, copyText, key, lines) => (
     <div className="hm-ic">
@@ -1246,74 +1389,100 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
                 )}
               </div>
             ) : (
-              <div className="hm-list">{recent.map((t) => row(t, 'home'))}</div>
+              <div className="tx-list">{recent.map((t) => txCard(t, 'home'))}</div>
             )}
           </section>
 
-            {onToggleAutomation && (
-            <button
-              className={`hm-bigbtn ${automationRunning ? 'stop' : 'start'} ${holding ? 'holding' : ''} ${automationRunning && link.live ? 'linked' : ''}`}
-              onPointerDown={startHold}
-              onPointerUp={() => endHold(true)}
-              onPointerLeave={() => endHold(false)}
-              onPointerCancel={() => endHold(false)}
-              onContextMenu={(e) => e.preventDefault()}
-              style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'manipulation' }}
-            >
-              {automationRunning
-                ? link.paired
-                  ? link.live ? '● Connected' : '● Connecting…'
-                  : '■ Hold to stop automation'
-                : '▶ Hold to start automation'}
-            </button>
-          )}
+ {onToggleAutomation && (
+  <button
+    className={`hm-fab ${automationRunning ? 'stop' : 'start'} ${holding ? 'holding' : ''}`}
+    onPointerDown={startHold}
+    onPointerUp={() => endHold(true)}
+    onPointerLeave={() => endHold(false)}
+    onPointerCancel={() => endHold(false)}
+    onContextMenu={(e) => e.preventDefault()}
+    aria-label={automationRunning ? 'Hold to stop automation' : 'Hold to start automation'}
+    style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'manipulation' }}
+  >
+    {automationRunning && link.paired && link.live && <i className="hm-fab-dot" />}
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      {automationRunning ? <rect x="6" y="6" width="12" height="12" rx="2" /> : <path d="M8 5v14l11-7z" />}
+    </svg>
+    <span>{automationRunning ? 'Stop' : 'Start'}</span>
+  </button>
+)}
         </>
       )}
 
-      {screen === 'all' && (
+       {screen === 'all' && (
         <>
-          <div className="hm-head">
-            <button className="hm-icon" onClick={goBack} aria-label="Back to home">
+          <div className="tx-head">
+            <button className="tx-back" onClick={goBack} aria-label="Back to home">
               <Icon name="back" />
             </button>
-            <div className="hm-titles"><h2>Transactions</h2><small>{allList.length} matching</small></div>
+            <div>
+              <h2>Transactions</h2>
+              <small>{allList.length} matching</small>
+            </div>
           </div>
 
-          <input
-            className="hm-search"
-            type="search"
-            placeholder="Search M-Pesa ID, phone or name"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search transactions"
-          />
-                  <ChipRow className="hm-cats">
-            {ALL_FILTERS.map((f) => (
-              <button key={f} role="tab" aria-selected={filter === f}
-                className={`hm-chip ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>
-                <span className="hm-cl">{SHORT[f] || f}</span>
-                <span className="hm-cn">{countFor(f)}</span>
-              </button>
-            ))}
-          </ChipRow>
-          <ChipRow className="hm-times">
+          <div className="tx-range" role="tablist">
             {RANGES.map(([k, label]) => (
               <button key={k} role="tab" aria-selected={range === k}
-                className={`hm-chip ${range === k ? 'on' : ''}`} onClick={() => setRange(k)}>
+                className={`tx-rchip ${range === k ? 'on' : ''}`} onClick={() => setRange(k)}>
                 {label}
               </button>
             ))}
-          </ChipRow>
+          </div>
+
+               <div className="tx-sum">
+            <div className="tx-sum-l">
+              <span className="tx-sum-label">
+                {range === 'All' ? 'All time' : RANGES.find(([k]) => k === range)[1]} transactions
+              </span>
+              <div className="tx-sum-amt"><small>Ksh</small><b>{mask(Math.round(soldTotal).toLocaleString('en-KE'))}</b></div>
+              <div className="tx-sum-counts">
+                <button className="tx-count all" onClick={() => setFilter('All')}><i />All <b>{mask(summary.total)}</b></button>
+                <button className="tx-count failed" onClick={() => setFilter('Failed')}><i />Failed <b>{mask(summary.failed)}</b></button>
+                <button className="tx-count pending" onClick={() => setFilter('Pending')}><i />Pending <b>{mask(summary.pending)}</b></button>
+              </div>
+            </div>
+            <SuccessRing pct={successPct} hidden={hide} sad={starSad} />
+          </div>
+
+          <div className="tx-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <input
+              type="search"
+              placeholder="Search M-Pesa ID, phone or name"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search transactions"
+            />
+          </div>
+
+          <TxScroll>
+            {ALL_FILTERS.map((f) => (
+              <button key={f} role="tab" aria-selected={filter === f} data-status={f}
+                className={`tx-fchip ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>
+                <i className="tx-dot" />
+                <span>{FILTER_LABEL[f] || f}</span>
+                <em>{countFor(f)}</em>
+              </button>
+            ))}
+          </TxScroll>
 
           {allList.length === 0 ? (
-            <div className="hm-card hm-empty">
-              <p>{txs.length === 0 ? 'No transactions yet.' : 'No transactions match your search.'}</p>
+            <div className="tx-empty">
+              <span style={{ fontSize: 40 }}>🧾</span>
+              <b>{txs.length === 0 ? 'No transactions yet' : 'No transactions match'}</b>
+              <span>{txs.length === 0 ? 'Your transaction history will appear here' : 'Try another filter or search'}</span>
             </div>
           ) : (
-            <div className="hm-list">
-              {allList.slice(0, limit).map((t) => row(t, 'all'))}
+            <div className="tx-list">
+              {allList.slice(0, limit).map((t) => txCard(t))}
               {allList.length > limit && (
-                <button className="hm-btn ghost" onClick={() => setLimit(limit + 200)}>
+                <button className="tx-more" onClick={() => setLimit(limit + 200)}>
                   Show more ({allList.length - limit} left)
                 </button>
               )}
@@ -1321,7 +1490,6 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
           )}
         </>
       )}
-
       {screen === 'detail' && tx && (
         <>
           <div className="hm-head">
