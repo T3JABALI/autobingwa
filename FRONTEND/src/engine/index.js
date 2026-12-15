@@ -1,13 +1,13 @@
 import {
   askPermissions,
   startSmsBridge,
-  runFlow,
+  
   sendSms,
   isNative,
   AutoBingwa,
   requestNotifications,
   phoneAlert,
-  ussdServiceEnabled,
+  
   saveContact,
   applyUssdSettings,
 } from './native.js'
@@ -31,7 +31,7 @@ import {
   wasDeleted,
   whenSaved,
 } from '../features/home/dataStore.js'
-import { startNativeSync } from './nativeSync.js'
+import { startNativeSync, ensureNativeOwner } from './nativeSync.js'
 import { refreshPhonebook } from './unmask.js'
 import { loadUssd } from './ussdSettings.js'
 import { healCommissionWeek } from './balances.js'
@@ -56,64 +56,26 @@ function releaseNative(id) {
 
 const store = {
   list: () => loadTransactions().filter((t) => !(t.engine === 'native' && NATIVE_BUSY.includes(t.status))),
+  all: () => loadTransactions(),
   add: addTransaction,
-  update: (id, patch) => {
-    if (patch && patch.status === 'Pending') releaseNative(id)
-    const p = patch && patch.status === 'Pending' ? { ...patch, engine: 'js' } : patch
-    updateTransaction(id, p)
-    return loadTransactions().find((t) => t.id === id)
-  },
+  update: (id, patch) => { updateTransaction(id, patch); return loadTransactions().find((t) => t.id === id) },
   remove: (id) => {
-    releaseNative(id) // the background engine stops owning it
+    releaseNative(id)
     deleteTransaction(id)
   },
 }
 
 
 // A saved signature is used only when it is complete and switched on (smart plans are always on)
-const sigOf = (offer) =>
-  offer && offer.sig && offer.sig.complete && (offer.smart || offer.sigEnabled) ? offer.sig : null
 
 const slotOf = (simName) => (simName === 'SIM 1' ? 0 : 1)
 // ---------- Remember which SIM refuses Express ----------
-const EXPRESS_KEY = 'autobingwa:expressRefused'
-const EXPRESS_BLOCK_AFTER = 2 // refused runs in a row before Express is skipped
-const EXPRESS_REPROBE_MS = 3 * 3600000 // try Express again after this long
-const isRefusal = (msg) => /USSD failed, code -[12]\b/.test(msg) || /USSD error/.test(msg)
 
-function readRefusals() {
-  try { return JSON.parse(localStorage.getItem(EXPRESS_KEY) || '{}') || {} } catch (e) { return {} }
-}
-function skipExpress(slot) {
-  const r = readRefusals()[slot]
-  return Boolean(r && r.count >= EXPRESS_BLOCK_AFTER && Date.now() - r.at < EXPRESS_REPROBE_MS)
-}
-function noteExpress(slot, refused) {
-  const all = readRefusals()
-  all[slot] = refused ? { count: ((all[slot] && all[slot].count) || 0) + 1, at: Date.now() } : { count: 0, at: 0 }
-  try { localStorage.setItem(EXPRESS_KEY, JSON.stringify(all)) } catch (e) { /* not saved */ }
-}
 // Browser simulation for testing
 const simulatedBridge = {
-  async runUssd({ ussd, mode }) {
-    await new Promise((r) =>
-      setTimeout(r, mode === 'Express' ? 1500 : 3500)
-    )
+ 
 
-    const ok = Math.random() > 0.2
-
-    return {
-      ok,
-      responses: [
-        {
-          input: ussd,
-          text: ok
-            ? 'Your request is being processed. You will receive an SMS shortly.'
-            : 'Request failed. Please try again later.',
-        },
-      ],
-    }
-  },
+ 
   async sendSms({ to, text }) {
     console.log('AB (simulated) SMS to', to, text)
   },
@@ -121,106 +83,24 @@ const simulatedBridge = {
 
 // Real Android phone bridge
 const realBridge = {
-  async runUssd({ ussd, phone, mode: engineMode, offer }) {
-    const cfg = loadConfig()
-    // The offer's own mode wins. Nothing saved uses the mode from the app settings.
-    const mode = offer && (offer.type === 'Express' || offer.type === 'Advanced') ? offer.type : engineMode
-    // The offer's own SIM choice wins. "Default" (or nothing saved) uses the SIM from the app settings.
-    const simName = offer && (offer.execSim === 'SIM 1' || offer.execSim === 'SIM 2') ? offer.execSim : cfg.bingwaSim
-    const slot = slotOf(simName)
-    const u = loadUssd() // the USSD Settings page decides the timings
-    const timeouts = {
-      stepTimeoutMs: u.advancedTimeoutSec * 1000,
-      keyDelayMs: u.keyInputDelayMs,
-      totalTimeoutMs: (Number(cfg.totalTimeoutSec) || 90) * 1000,
-    }
-
-    // SIGNATURE: dial step by step and pick each option by what it says, not by its number
-    const sig = mode === 'Express' ? null : sigOf(offer)
-    if (sig) {
-      return runFlow({ ussd, phone, slot, express: false, sig: sig.steps, ...timeouts })
-    }
-
-    // EXPRESS MODE: One silent USSD request
-    if (mode === 'Express') {
-      const code = String(ussd).replace(/\bab\b/gi, phone)
-
-      // This SIM refused Express recently: go straight to the dialer window (it also gets Quick Bingwa chaining)
-      if (skipExpress(slot) && (await ussdServiceEnabled())) {
-        return runFlow({ ussd, phone, slot, express: false, ...timeouts })
-      }
-
-      const lead = (u.executionDelayMs || 0) + (u.initialDialDelayMs || 0)
-      if (lead > 0) await new Promise((r) => setTimeout(r, lead))
-
-      try {
-        const res = await AutoBingwa.runUssd({
-          code,
-          slot,
-          express: true,
-          timeoutMs: u.expressTimeoutSec * 1000,
-        })
-        noteExpress(slot, false)
-
-        return {
-          ok: true,
-          status: 'complete',
-          responses: [
-            {
-              input: code,
-              text: res.text || '',
-            },
-          ],
-        }
-      } catch (err) {
-        const msg = String(err && err.message ? err.message : err)
-        // The phone refused the silent request (code -1 or -2): try once more, then use the dialer window
-        if (isRefusal(msg)) {
-          try {
-            await new Promise((r) => setTimeout(r, 1500))
-            const again = await AutoBingwa.runUssd({ code, slot, express: true, timeoutMs: u.expressTimeoutSec * 1000 })
-            noteExpress(slot, false)
-            return { ok: true, status: 'complete', responses: [{ input: code, text: again.text || '' }] }
-          } catch (err2) {
-            console.error('AB express retry', err2)
-            const msg2 = String(err2 && err2.message ? err2.message : err2)
-            // A timeout on the retry means the request went out and may have sold: never dial again
-            if (/timed out/i.test(msg2)) {
-              return {
-                ok: false,
-                status: 'no_reply',
-                message: 'The request was sent but no answer came back. Check the customer before retrying.',
-                responses: [],
-              }
-            }
-            if (isRefusal(msg2)) noteExpress(slot, true)
-          }
-          if (await ussdServiceEnabled()) {
-            return runFlow({ ussd, phone, slot, express: false, ...timeouts })
-          }
-        }
-        // A timeout means the request went out but no answer came back. The plan may have sold,
-        // so report "no reply" (unknown) instead of a definite failure. That blocks retries and fallbacks.
-        if (/timed out/i.test(msg)) {
-          return {
-            ok: false,
-            status: 'no_reply',
-            message: 'The request was sent but no answer came back. Check the customer before retrying.',
-            responses: [],
-          }
-        }
-        throw err
-      }
-    }
-    // ADVANCED MODE: Interactive USSD flow
-    return runFlow({ ussd, phone, slot, express: false, ...timeouts })
-  },
-
   // Customer messages go out on the reply SIM
   async sendSms({ to, text }) {
     const cfg = loadConfig()
     return sendSms({ to, text, slot: slotOf(cfg.replySim) })
   },
+
+  // The native engine is the only one that dials. The app only hands work over.
+  async adopt(tx) {
+    const res = await AutoBingwa.nativeAdopt({ json: JSON.stringify(tx) })
+    return res && res.result
+  },
+  setRunning(on) {
+    return Promise.resolve(AutoBingwa.setNativeRunning({ on: Boolean(on) })).catch(() => {})
+  },
+  async createDirect(req) { const r = await AutoBingwa.nativeCreateDirect(req); return r && r.result },
+  async retry(id) { const r = await AutoBingwa.nativeRetry({ id }); return r && r.result },
+  async reschedule(id, at) { const r = await AutoBingwa.nativeReschedule({ id, at }); return r && r.result },
+  hold(on) { return Promise.resolve(AutoBingwa.nativeHold({ on: Boolean(on) })).catch(() => {}) },
 }
 
 const bridge = isNative() ? realBridge : simulatedBridge
@@ -238,6 +118,7 @@ export const engine = createEngine({
 // Sends each buyer's name and number to the admin Contacts page (queued while offline)
 startContactSync(engine)
 startNativeSync()
+ensureNativeOwner()
 refreshPhonebook(true)
 setInterval(() => refreshPhonebook(), 120000)
 if (isNative()) Promise.resolve(applyUssdSettings(loadUssd())).catch(() => {})

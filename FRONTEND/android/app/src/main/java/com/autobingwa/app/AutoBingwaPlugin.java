@@ -214,7 +214,7 @@ static volatile long lastPortalBeat = 0;
         try {
             if (on) {
                 ContextCompat.startForegroundService(ctx, new Intent(ctx, KeepAliveService.class));
-            } else if (!sp.getBoolean("keepalive", false)) {
+            } else if (!sp.getBoolean("keepalive", false) && !EngineCore.running(ctx)) {
                 ctx.stopService(new Intent(ctx, KeepAliveService.class));
             }
         } catch (Exception e) {
@@ -767,7 +767,7 @@ final boolean learn = learnArg != null && learnArg;
 public void stopKeepAlive(PluginCall call) {
     android.content.SharedPreferences sp = getContext().getSharedPreferences("autobingwa_prefs", android.content.Context.MODE_PRIVATE);
     sp.edit().putBoolean("keepalive", false).apply();
-    if (!sp.getBoolean("portal_on", false)) {
+    if (!sp.getBoolean("portal_on", false) && !EngineCore.running(getContext())) {
         getContext().stopService(new Intent(getContext(), KeepAliveService.class));
     }
     call.resolve();
@@ -847,6 +847,67 @@ public void nativeResumePaused(PluginCall call) {
     out.put("left", EngineCore.pausedCount(getContext()));
     call.resolve(out);
 }
+    // The app hands a transaction to the native engine, which is then the only thing that dials it
+    @PluginMethod
+    public void nativeAdopt(PluginCall call) {
+        android.content.Context ctx = getContext();
+        String json = call.getString("json", "");
+        if (json == null || json.isEmpty()) {
+            call.reject("Nothing to hand over");
+            return;
+        }
+        try {
+            if (!EngineCore.owns(ctx)) {
+                String why = EngineCore.cannotOwn(ctx);
+                if (why != null) {
+                    call.reject(why);
+                    return;
+                }
+                EngineCore.setOwner(ctx, true);
+            }
+            JSObject out = new JSObject();
+            out.put("result", EngineCore.adopt(ctx, new JSONObject(json)));
+            call.resolve(out);
+        } catch (Exception e) {
+            call.reject("Could not hand over: " + e.getMessage());
+        }
+    }
+        @PluginMethod
+    public void nativeCreateDirect(PluginCall call) {
+        android.content.Context ctx = getContext();
+        try {
+            if (!EngineCore.owns(ctx)) {
+                String why = EngineCore.cannotOwn(ctx);
+                if (why != null) { call.reject(why); return; }
+                EngineCore.setOwner(ctx, true);
+            }
+            JSObject out = new JSObject();
+            out.put("result", EngineCore.createDirect(ctx, call.getData()));
+            call.resolve(out);
+        } catch (Exception e) {
+            call.reject("Could not create it: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void nativeRetry(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("result", EngineCore.retry(getContext(), call.getString("id", "")));
+        call.resolve(out);
+    }
+
+    @PluginMethod
+    public void nativeReschedule(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("result", EngineCore.reschedule(getContext(), call.getString("id", ""), call.getLong("at", 0L)));
+        call.resolve(out);
+    }
+
+    @PluginMethod
+    public void nativeHold(PluginCall call) {
+        EngineCore.setHeld(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)));
+        call.resolve();
+    }
     // ---------- USSD Settings page ----------
     @PluginMethod
     public void setUssdSettings(PluginCall call) {

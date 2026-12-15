@@ -59,12 +59,13 @@ public class UssdFlow {
     // True while a USSD run is in progress. The app never comes forward or goes back during this time.
     public static volatile boolean busy = false;
     public static boolean awaitIdle(long ms) {
-    long end = System.currentTimeMillis() + ms;
-    while (busy && System.currentTimeMillis() < end) {
-        try { Thread.sleep(200); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+        try {
+            if (GATE.tryAcquire(ms, TimeUnit.MILLISECONDS)) { GATE.release(); return true; }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return false;
     }
-    return !busy;
-}
     // True when the run ended with a menu still open on the network (cancelled mid-flow)
     private static volatile boolean lastLive = false;
     // ---------- weak network settings ----------
@@ -217,7 +218,9 @@ public class UssdFlow {
     private static final String PREFS = "autobingwa_ussd";
     private static final int BLOCK_AFTER = 4;               // refused runs in a row before Express is skipped
     private static final long REPROBE_MS = 10L * 60000;     // try Express again after this long
-
+// After the LAST step is sent: wait this long for silence, then at most this much longer if the phone shows "USSD code running"
+private static final long FINAL_SILENCE_MS = 10_000;
+private static final long FINAL_EXTRA_MS = 10_000;
     private static boolean skipExpress(Context ctx, int slot) {
         SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (sp.getInt("refused" + slot, 0) < BLOCK_AFTER) return false;
@@ -409,7 +412,9 @@ public class UssdFlow {
             // While the last step has not been sent, nothing can have been bought, so dialing again is safe
             boolean beforeLast = !afterLast;
             long left = budgetMs - (System.currentTimeMillis() - started);
-            long base = afterLast ? Math.max(stepMs, 15000) : (i == 0 ? Math.min(stepMs, 12000) : stepMs);
+            long base = afterLast ? FINAL_SILENCE_MS : (i == 0 ? Math.min(stepMs, 12000) : stepMs);
+// hard deadline for the final screen, counted from the moment the last step was sent
+long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_VALUE;
             long wait = Math.min(base, Math.max(left, 1000));
             UssdAccessibilityService.Dialog d = carry != null ? carry : poll(wait);
             carry = null;
@@ -417,7 +422,8 @@ public class UssdFlow {
             // Weak network: the phone still shows "USSD code running", so the request is alive. Keep waiting.
             if (d == null && UssdAccessibilityService.sawProgress()) {
                 long hard = started + budgetMs;
-                long patience = System.currentTimeMillis() + (beforeLast ? Math.min(base * 2, progressStallMs) : base * 2);
+                long patience = Math.min(capEnd, System.currentTimeMillis()
+    + (beforeLast ? Math.min(base * 2, progressStallMs) : base * 2));
                 while (d == null && UssdAccessibilityService.sawProgress()
                         && System.currentTimeMillis() < Math.min(patience, hard)) {
                     d = poll(300);
@@ -427,8 +433,9 @@ public class UssdFlow {
             while (isProgress(d)) {
                 Log.d(TAG, "progress screen, waiting for the real one: " + d.text.replace('\n', ' '));
                 long hardEnd = started + budgetMs;
-                long until = Math.min(System.currentTimeMillis()
-                    + (beforeLast ? Math.max(progressStallMs, base) : base * 2), hardEnd);
+   long until = Math.min(Math.min(System.currentTimeMillis()
+    + (beforeLast ? Math.max(progressStallMs, base) : base * 2), hardEnd), capEnd);
+                 
                 UssdAccessibilityService.Dialog nx = null;
                 while (nx == null && System.currentTimeMillis() < until) nx = poll(300);
                 d = nx; // null falls into the existing timeout handling below
@@ -591,11 +598,10 @@ public class UssdFlow {
     public static JSObject run(Context ctx, int slot, String first, String[] steps,
                                long stepMs, long keyDelayMs, long totalMs, boolean useExpress, JSONArray sig,
                                boolean learn) {
-        boolean got = false;
+         boolean got = false;
         try {
-            // The engine's own thread (named "ab-ussd") waits only 4s for a stuck run; a manual run from the app waits for its turn
-            long waitSec = 10;
-            got = GATE.tryAcquire(waitSec, TimeUnit.SECONDS);
+            // Never dial on top of another run. 170s is longer than any run can last.
+            got = GATE.tryAcquire(170, TimeUnit.SECONDS);
         } catch (InterruptedException e) { // cut off while waiting for its turn: dial nothing
             Thread.currentThread().interrupt();
             JSObject cancelled = new JSObject();
@@ -604,7 +610,14 @@ public class UssdFlow {
             cancelled.put("responses", new JSArray());
             return cancelled;
         }
-        if (!got) Log.w(TAG, "a previous USSD run is still stuck; starting this one anyway");
+        if (!got) {
+            Log.w(TAG, "another USSD run never finished; dialing nothing");
+            JSObject busyOut = new JSObject();
+            busyOut.put("status", "error");
+            busyOut.put("message", "Another USSD session was still open. Nothing was dialed.");
+            busyOut.put("responses", new JSArray());
+            return busyOut;
+        }
         try {
             return runBody(ctx, slot, first, steps, stepMs, keyDelayMs, totalMs, useExpress, sig, learn);
         } finally {
@@ -743,7 +756,7 @@ final int maxRedials = learn ? 0 : (allowRetry ? redials : 1); // learning is on
                     if (s != null) {
                         boolean closed = s.closeAll();
                         Log.d(TAG, "USSD window closed=" + closed);
-                        nap(lastLive ? 1500 : 800); // normal payments keep the short wait
+                        nap(lastLive ? 1500 : (closed ? 150 : 800)); // closeAll() already confirmed the window is gone
                     }
                     UssdAccessibilityService.end(); // stops reading and gives the keyboard back, only after the window is closed
                 }

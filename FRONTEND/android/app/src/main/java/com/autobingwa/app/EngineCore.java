@@ -45,7 +45,7 @@ final class EngineCore {
     private static final ScheduledExecutorService WRITER = Executors.newSingleThreadScheduledExecutor();
     private static final AtomicBoolean pumping = new AtomicBoolean(false);
     private static volatile boolean recovered = false;
-    private static Waiter waiter = null;
+    private static final java.util.ArrayList<Waiter> waiters = new java.util.ArrayList<>();
 
     // The transaction list, kept in memory. Every access below holds LOCK.
     private static JSONArray txCache = null;
@@ -59,6 +59,10 @@ final class EngineCore {
     // The longest one USSD attempt may take. Settings can override it with "ussdTimeoutSec".
     private static final long DEFAULT_USSD_TIMEOUT_SEC = 60;
     private static volatile Thread lastUssdThread = null;
+    private static volatile boolean held = false; // a token payment is using the phone's USSD and airtime
+private static final long RENEW_GRACE_MS = 6L * 3600000;
+private static final int PENDING_MAX_TRIES = 2;
+static void setHeld(Context c, boolean on) { held = on; if (!on) pump(c); }
     // How many payments in a row ended with no reply from the phone (cut-off or timed out)
     private static int stallStreak = 0;
     // After this many in a row, the queue waits STALL_PAUSE_MS before dialing the next payment
@@ -202,10 +206,16 @@ final class EngineCore {
             return false;
         }
     }
-    static void setRunning(Context c, boolean on) {
-        sp(c).edit().putBoolean("running", on).commit();
-        if (on) pump(c);
+static void setRunning(Context c, boolean on) {
+    sp(c).edit().putBoolean("running", on).commit();
+    if (on) {
+        try {
+            androidx.core.content.ContextCompat.startForegroundService(c,
+                new android.content.Intent(c, KeepAliveService.class));
+        } catch (Exception e) { Log.w(TAG, "could not start the service: " + e.getMessage()); }
+        pump(c);
     }
+}
 
     // ---------- transactions (same field names as the app's transactions:list) ----------
     // The list is kept in memory and saved to its own file by a background thread.
@@ -665,23 +675,28 @@ final class EngineCore {
         Waiter(String phone) { this.phone = phone; }
     }
 
-    private static Waiter arm(String phone) {
-        synchronized (WAIT) {
-            waiter = new Waiter(phone);
-            return waiter;
-        }
+ private static Waiter arm(String phone) {
+    synchronized (WAIT) {
+        Waiter w = new Waiter(phone);
+        waiters.add(w);
+        return w;
     }
+}
 
-    private static void disarm(Waiter w) {
-        synchronized (WAIT) {
-            if (waiter == w) waiter = null;
-        }
+private static void disarm(Waiter w) {
+    synchronized (WAIT) {
+        waiters.remove(w);
     }
+}
 
-    private static boolean confirm(Context ctx, EngineRules.Conf cf, String text) {
-        Waiter w;
-        synchronized (WAIT) { w = waiter; }
-        if (w != null) {
+  private static boolean confirm(Context ctx, EngineRules.Conf cf, String text) {
+    Waiter hit = null;
+    boolean hitNumbered = false;
+    synchronized (WAIT) {
+        // With several payments waiting, only an SMS that names the customer's number may confirm one
+        boolean several = waiters.size() > 1;
+        for (Waiter w : waiters) {
+            if (w.got != null) continue; // this one already has its answer
             boolean mine = true;
             boolean numbered = false;
             if (cf.phone != null && !w.phone.isEmpty()) {
@@ -692,25 +707,26 @@ final class EngineCore {
             // "Thank you for choosing Safaricom" has no phone field: check the numbers inside the text
             if (mine && cf.phone == null && text != null && !w.phone.isEmpty()) {
                 java.util.List<EngineRules.Phone> named = EngineRules.phonesIn(text);
-                boolean hit = false;
-                for (EngineRules.Phone p : named) if (p.phone.equals(w.phone)) hit = true;
-                if (!named.isEmpty() && !hit) mine = false; // names a different customer
-                else if (hit) numbered = true;
+                boolean found = false;
+                for (EngineRules.Phone p : named) if (p.phone.equals(w.phone)) found = true;
+                if (!named.isEmpty() && !found) mine = false; // names a different customer
+                else if (found) numbered = true;
             }
-            // Strict: an SMS that does not name this customer's number is ignored
-            if (mine && w.strict && !numbered) mine = false;
-            if (mine) {
-                synchronized (w) {
-                    w.got = cf;
-                    w.text = text;
-                    w.numbered = numbered;
-                    w.notifyAll();
-                }
-                return true;
-            }
+            if (mine && (w.strict || several) && !numbered) mine = false;
+            if (mine) { hit = w; hitNumbered = numbered; break; } // oldest waiter first
         }
-        return completeLate(ctx, cf, text) || cancelPendingFallback(ctx, cf, text);
     }
+    if (hit != null) {
+        synchronized (hit) {
+            hit.got = cf;
+            hit.text = text;
+            hit.numbered = hitNumbered;
+            hit.notifyAll();
+        }
+        return true;
+    }
+    return completeLate(ctx, cf, text) || cancelPendingFallback(ctx, cf, text);
+}
     // A success SMS that arrives after the timeout: the purchase did go through
     private static boolean completeLate(Context ctx, EngineRules.Conf cf, String text) {
         if (!"success".equals(cf.status) || cf.phone == null) return false;
@@ -797,7 +813,7 @@ final class EngineCore {
                     if (!recovered) { logExitReasons(c); recovered = true; }
                     recoverOrphans(c); // nothing is being processed at this point, so a "Processing" row is left over
                     for (;;) {
-                        if (!running(c) || !hasToken(c)) break;
+                        if (!running(c) || held || !hasToken(c)) break;
                         JSONObject next = oldestPending(c);
                         if (next == null) break;
                         try {
@@ -832,7 +848,7 @@ final class EngineCore {
                     pumping.set(false);
                 }
                 // something may have arrived just as the loop ended
-                if (!crashed && running(c) && hasToken(c) && oldestPending(c) != null) pump(c);
+                if (!crashed && running(c) && !held && hasToken(c) && oldestPending(c) != null) pump(c);
             }
         });
     }
@@ -844,7 +860,7 @@ final class EngineCore {
             JSONArray a = load(c);
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.optJSONObject(i);
-                if (o != null && "Processing".equals(o.optString("status"))) {
+                if (o != null && "Processing".equals(o.optString("status")) && !awaiting.contains(o.optString("id"))) {
                     try {
                         o.put("status", "Failed");
                         o.put("rev", o.optLong("rev", 1) + 1);
@@ -997,10 +1013,10 @@ final class EngineCore {
             old.join(3_000);
             if (old.isAlive()) diag(c, "a previous USSD attempt is still stuck; starting the next one anyway");
         }
-// Never dial while any other USSD run (the app's or an earlier cut-off one) still has a session open
-if (!UssdFlow.awaitIdle(5_000)) {
-    diag(c, "USSD still busy after 5s, starting anyway");
-}
+        // Wait until no other USSD run (the app's or an earlier cut-off one) holds the dialer
+        if (!UssdFlow.awaitIdle(100_000)) {
+            diag(c, "USSD still busy after 100s");
+        }
         final JSONObject[] out = new JSONObject[1];
         final Throwable[] err = new Throwable[1];
         Thread t = new Thread(new Runnable() {
@@ -1054,7 +1070,10 @@ if (!UssdFlow.awaitIdle(5_000)) {
 
         JSONObject offer = findOffer(offers, startTx.opt("offerId"));
         if (offer == null) { failNow(c, id, label, "The offer was deleted."); return; }
-        String ussd = startTx.optString("ussd");
+        String ussd = EngineRules.fillPhone(offer.optString("ussd", ""), phone);
+if (!ussd.equals(startTx.optString("ussd"))) {
+    update(c, id, obj("ussd", ussd, "cost", offer.optDouble("safPrice", 0)));
+}
 
         // Re-check the time window just before dialing (a payment can wait in the queue past closing time)
         JSONObject tw = offer.optJSONObject("tw");
@@ -1137,13 +1156,21 @@ if (!UssdFlow.awaitIdle(5_000)) {
         boolean retryFailed = offer.optBoolean("retryFailed", true);
        boolean retryPending = offer.optBoolean("retryPending", false);
 boolean retryConn = offer.optBoolean("retryConn", false);
-        int attempt = 0;
+      long graceMs = positive(cfg.optLong("pendingWaitSec", 150), 150) * 1000;
+int pendingTries = 0;
+boolean afterPending = false;
+long budgetMs = TX_BUDGET_MS + (retryPending ? graceMs * PENDING_MAX_TRIES : 0);
+int attempt = 0;
         boolean switchedAlt = false; // the offer may be swapped for its alternative only once per payment
         JSONArray carry = new JSONArray(); // screens and notes from a dial that was abandoned
         boolean ok = false;
         boolean alreadyRec = false;
         String kind = "failed"; // ok | failed (nothing bought) | pending (may have sold) | stop (retrying cannot help)
         JSONArray rs = new JSONArray();
+          // set when the SMS will be awaited in the background
+Waiter deferred = null;      // set when the SMS will be awaited in the background
+long deferWaitMs = 0;
+boolean deferConn = false;
         for (;;) {
             attempt++;
             Waiter w = arm(phone);
@@ -1240,14 +1267,19 @@ boolean retryConn = offer.optBoolean("retryConn", false);
                 conf = new EngineRules.Conf("success", null, null);
             }
             // 2) otherwise Safaricom's SMS decides
-            if (conf == null && resultOk) {
-                long waitMs = connAfterSend ? Math.min(confirmMs, 10_000)
-    : "no_reply".equals(status) ? Math.min(confirmMs, 15_000) : confirmMs;
-conf = awaitConfirm(w, waitMs);
-                if (conf != null) smsText = w.text;
-            } else {
-                disarm(w);
-            }
+ if (conf == null && (resultOk || "no_reply".equals(status))) {
+    deferred = w; // keep the waiter armed; the SMS is awaited in the background
+    deferConn = connAfterSend;
+    deferWaitMs = connAfterSend ? Math.min(confirmMs, 10_000)
+        : "no_reply".equals(status) ? Math.min(confirmMs, 15_000) : confirmMs;
+} else {
+    disarm(w);
+}
+if (deferred != null) {
+    rs.put(resp("-", "No final reply yet. Waiting for Safaricom's SMS in the background. The queue moves on."));
+    update(c, id, obj("attempts", attempt, "responses", rs));
+    break;
+}
 
             ok = false;
             alreadyRec = conf != null && "Already recommended".equals(conf.reason);
@@ -1260,39 +1292,100 @@ conf = awaitConfirm(w, waitMs);
     rs.put(resp("-", "Connection problem after the purchase was sent. Check the customer before retrying."));
             } else if ("sig_mismatch".equals(status) || "wrong_path".equals(status) || message.toLowerCase().contains("accessibility")) {
                 kind = "stop";
-            } else if ("no_reply".equals(status) || resultOk) {
-                kind = "pending";
-                rs.put(resp("-", "No final reply or success message came back. Check the customer before retrying."));
-            } else {
-                kind = "failed";
-            }
-
+ } else if ("no_reply".equals(status) || resultOk) {
+    kind = "pending";
+    rs.put(resp("-", "No final reply or success message came back. Check the customer before retrying."));
+} else {
+    kind = "failed";
+}
+if (alreadyRec && afterPending) { // "already recommended" after an unknown result: the first try sold
+    StringBuilder all = new StringBuilder();
+    for (int q = 0; q < rs.length(); q++) {
+        JSONObject r0 = rs.optJSONObject(q);
+        if (r0 != null) all.append(r0.optString("text", "")).append(' ');
+    }
+    if (Pattern.compile("already\\s+been\\s+recommended", Pattern.CASE_INSENSITIVE).matcher(all).find()) {
+        ok = true; alreadyRec = false; kind = "ok";
+        rs.put(resp("-", "Safaricom says the customer already has this offer, so the earlier attempt sold. Marked Completed. No second purchase was made."));
+    }
+}
             update(c, id, obj("attempts", attempt, "responses", rs));
-boolean again = ("failed".equals(kind) && retryFailed) || ("pending".equals(kind) && retryPending) || ("conn".equals(kind) && retryConn);
+boolean again = "failed".equals(kind) && retryFailed;
             if ("ok".equals(kind) || !again || attempt > maxRetries) break;
             // One payment may not hold the queue for ever: no retry starts if it could not finish inside the time budget
             long spent = System.currentTimeMillis() - t0;
             // no retry unless the pause plus a dial (counted at most 30s) still fits in what is left of the 90s
-            if (spent + retryMs + Math.min(hardMs, 30_000) + 5_000 > TX_BUDGET_MS) {
+            if (spent + retryMs + Math.min(hardMs, 30_000) + 5_000 > budgetMs) {
                 rs.put(resp("-", "Stopped retrying: this payment used its time limit so the next customers are not kept waiting."));
                 update(c, id, obj("responses", rs));
                 diag(c, "retry budget used up for " + phone + " after " + attempt + " attempt(s)");
                 break;
             }
 if ("pending".equals(kind) || "conn".equals(kind)) {
+  if ("pending".equals(kind)) pendingTries++;
+afterPending = true;
     JSONArray more = new JSONArray();
     for (int i = 0; i < rs.length(); i++) more.put(rs.opt(i));
     more.put(resp("-", ("conn".equals(kind) ? "Retry connection problem" : "Retry pending")
         + " is on, so the app is trying again. The first attempt may already have sold."));
     update(c, id, obj("responses", more));
 }
-            Thread.sleep(retryMs);
+            Thread.sleep("pending".equals(kind) ? 0 : retryMs);
         }
-        if ("conn".equals(kind)) kind = "pending"; // still unknown after the last try: the owner must check, no backup offer
-     
-        charge(c); // the engine dialed: one token, whatever the outcome
-        // Fallback: only after a DEFINITE failure (all retries used) or "already recommended".
-        // A timeout or no reply may have sold, so it never triggers a backup.
+         charge(c); // the engine dialed: one token, whatever the outcome
+        if (deferred != null) {
+            finishLater(c, startTx, offer, id, label, deferred, deferWaitMs, deferConn, rs);
+            return; // the row stays Processing; the queue dials the next payment now
+        }
+        finish(c, startTx, offer, id, label, ok, alreadyRec, kind, rs);
+    }
+    // Payments that are Processing only because they wait for their SMS. recoverOrphans must leave them alone.
+    private static final java.util.Set<String> awaiting =
+        java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    // Waits for the SMS on its own thread, then finishes the payment. The queue is already on the next one.
+    private static void finishLater(final Context c, final JSONObject startTx, final JSONObject offer,
+                                    final String id, final String label, final Waiter w, final long waitMs,
+                                    final boolean conn, JSONArray rsIn) {
+        final JSONArray rs = copyOf(rsIn);
+        awaiting.add(id);
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    EngineRules.Conf conf = awaitConfirm(w, waitMs);
+                    boolean ok = false, alreadyRec = false;
+                    String kind;
+                    if (conf != null) {
+                        ok = "success".equals(conf.status);
+                        alreadyRec = "Already recommended".equals(conf.reason);
+                        if (w.text != null && !w.text.isEmpty()) rs.put(resp("SMS", w.text));
+                        kind = ok ? "ok" : conf.reason != null ? "stop" : "failed";
+                    } else {
+                        kind = "pending";
+                        rs.put(resp("-", conn
+                            ? "Connection problem after the purchase was sent. No SMS came. Check the customer before retrying."
+                            : "No confirmation SMS came back. Check the customer before retrying."));
+                    }
+                    finish(c, startTx, offer, id, label, ok, alreadyRec, kind, rs);
+                } catch (Throwable e) {
+                    Log.e(TAG, "finishLater", e);
+                    diag(c, "background confirm error for " + id + ": " + e);
+                    update(c, id, obj("status", "Failed", "completedAt", System.currentTimeMillis(), "outcome", "pending",
+                        "responses", copyOf(rs).put(resp("-", "Error while waiting for the SMS. Check the customer before retrying."))));
+                } finally {
+                    awaiting.remove(id);
+                    pump(c); // a backup offer may have been queued
+                }
+            }
+        }, "ab-confirm");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    // Everything that used to run after the retry loop: backup offer, reschedule, final status
+    private static void finish(Context c, JSONObject startTx, JSONObject offer, String id, String label,
+                               boolean ok, boolean alreadyRec, String kind, JSONArray rs) throws Exception {
+        if ("conn".equals(kind)) kind = "pending";
         if (!ok) {
             String trigger = alreadyRec ? "recommended" : "failed".equals(kind) ? "failed" : "";
             if (!trigger.isEmpty()) {
@@ -1310,8 +1403,6 @@ if ("pending".equals(kind) || "conn".equals(kind)) {
             }
         }
         long end = System.currentTimeMillis();
-
-        // A definite failure (nothing bought) with "try again tomorrow" switched on
         boolean already = startTx.optBoolean("autoRescheduled", false);
         if (!ok && "failed".equals(kind) && !alreadyRec && offer.optBoolean("autoReschedule", false) && !already) {
             update(c, id, obj("status", "Scheduled",
@@ -1320,10 +1411,8 @@ if ("pending".equals(kind) || "conn".equals(kind)) {
             Notifier.alert(c, "idle", "", "");
             return;
         }
-
-        // Step 4 will start the backup offer here. For now the reason is recorded so nothing is lost.
         JSONObject patch = obj("status", ok ? "Completed" : "Failed", "completedAt", end,
-            "outcome", ok ? "ok" : kind);
+            "outcome", ok ? "ok" : kind, "responses", rs);
         if (!ok) {
             String trigger = alreadyRec ? "recommended" : "failed".equals(kind) ? "failed" : "";
             if (!trigger.isEmpty()) patch.put("fallbackTrigger", trigger);
@@ -1340,7 +1429,6 @@ if ("pending".equals(kind) || "conn".equals(kind)) {
             Notifier.alert(c, "failed", "Failed: " + label, text);
         }
     }
-
     // Creates the backup transaction for a failed one. Returns null when there is no usable mapping.
     private static JSONObject startFallback(Context c, JSONObject tx, JSONObject offer, String trigger) {
         JSONObject snap = EngineStore.snapshot(c);
@@ -1413,10 +1501,24 @@ if ("pending".equals(kind) || "conn".equals(kind)) {
                 if (at > 0 && at <= now) due.add(o.optString("id"));
             }
         }
-        for (String id : due) {
-            update(c, id, obj("status", running(c) ? "Pending" : "Paused",
-                "scheduledFor", JSONObject.NULL, "fallbackPending", false));
-        }
+     for (String id : due) {
+    JSONObject r = row(c, id);
+    if (r == null) continue;
+    JSONObject rn = r.optJSONObject("renewal");
+    long at = r.optLong("scheduledFor", 0);
+    if (rn != null && !r.optBoolean("renewalNext", false)) {
+        update(c, id, obj("renewalNext", true));
+        spawnNextRenewal(c, r, rn);
+    }
+    if (rn != null && now - at > RENEW_GRACE_MS) { // missed by more than 6h: skipped, never bought late
+        JSONArray rs = copyOf(r.optJSONArray("responses"));
+        rs.put(resp("-", "Missed: the phone was not running at the renewal time."));
+        update(c, id, obj("status", "Skipped", "scheduledFor", JSONObject.NULL, "responses", rs));
+        continue;
+    }
+    update(c, id, obj("status", running(c) ? "Pending" : "Paused",
+        "scheduledFor", JSONObject.NULL, "fallbackPending", false));
+}
         pump(c);
     }
 
@@ -1456,6 +1558,55 @@ static int resumePaused(Context c, boolean process) {
     if (process && !ids.isEmpty()) pump(c);
     return ids.size();
 }
+    // The app hands over a transaction it made itself (Quick Dial, auto renewal, Retry, SMS older than the switch).
+    // From here on only the native queue dials it. Returns "ok", "duplicate" or "error: ...".
+    static String adopt(Context c, JSONObject tx) {
+        String id = tx.optString("id", "");
+        if (id.isEmpty()) return "error: the transaction has no id";
+        String code = tx.optString("mpesaId", "");
+        boolean exists = false;
+        synchronized (LOCK) {
+            JSONArray a = load(c);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                if (id.equals(o.optString("id"))) {
+                    if ("Processing".equals(o.optString("status"))) return "ok"; // being dialed right now
+                    exists = true;
+                    break;
+                }
+            }
+            // The same payment SMS was already taken by native: never make a second transaction
+            if (!exists && !code.isEmpty() && !tx.optBoolean("isFallback", false)) {
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject o = a.optJSONObject(i);
+                    if (o != null && code.equals(o.optString("mpesaId", ""))) return "duplicate";
+                }
+            }
+            if (!exists) {
+                try {
+                    JSONObject row = new JSONObject(tx.toString());
+                    row.put("engine", "native");
+row.put("status", "Scheduled".equals(tx.optString("status")) && tx.optLong("scheduledFor", 0) > 0 ? "Scheduled" : "Pending");
+                    if (id.startsWith("sl-") && row.optString("sitelinkOrderId", "").isEmpty()) {
+                        row.put("sitelinkOrderId", id.substring(3));
+                    }
+                    if (row.optLong("smsAt", 0) <= 0) row.put("smsAt", row.optLong("createdAt", System.currentTimeMillis()));
+                    if (row.optLong("rev", 0) <= 0) row.put("rev", 1);
+                    a.put(row);
+                    save(c, trimRows(a));
+                } catch (Exception e) {
+                    return "error: " + e.getMessage();
+                }
+            }
+        }
+        if (exists) { // a Retry of a row native already has
+            update(c, id, obj("status", "Pending", "engine", "native", "scheduledFor", JSONObject.NULL,
+                "fallbackPending", false, "completedAt", JSONObject.NULL));
+        }
+        pump(c);
+        return "ok";
+    }
     // The app is taking this transaction over (a retry or a release): the background engine lets go of it
     static void release(Context c, String id) {
         synchronized (LOCK) {
@@ -1519,6 +1670,10 @@ static int resumePaused(Context c, boolean process) {
     // Returns null when the transaction was created. Otherwise { result, message } to report back:
     // rejected = no offer here (the backend reassigns), unclear = the owner checks, failed = nothing was bought.
     static String[] ingestCloud(Context c, String jobId, String code, double amount, String rawPhone) {
+    return ingestCloud(c, jobId, code, amount, rawPhone, "");
+}
+
+static String[] ingestCloud(Context c, String jobId, String code, double amount, String rawPhone, String payerName) {
         String clean = code == null ? "" : code.trim().toUpperCase(Locale.US);
         if (clean.isEmpty() || amount <= 0) return new String[] { "failed", "The job had no code or amount." };
         if (hasCode(c, clean)) {
@@ -1538,7 +1693,7 @@ static int resumePaused(Context c, boolean process) {
             || offer.optBoolean("sigEnabled", false);
 
         JSONObject tx = obj(
-            "id", clean + "-" + now, "mpesaId", clean, "name", "", "phone", phone,
+            "id", clean + "-" + now, "mpesaId", clean, "name", payerName == null ? "" : payerName.trim(), "phone", phone,
             "account", "", "messageType", "direct", "blacklisted", false, "amount", amount,
             "rawMessage", "Cloud job " + jobId, "status", running(c) ? "Pending" : "Paused",
             "offerId", offer.opt("id"),
@@ -1552,7 +1707,112 @@ static int resumePaused(Context c, boolean process) {
         pump(c);
         return null;
     }
+    // A copy of one row, or null
+    private static JSONObject row(Context c, String id) {
+        synchronized (LOCK) {
+            JSONArray a = load(c);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o != null && id.equals(o.optString("id"))) {
+                    try { return new JSONObject(o.toString()); } catch (Exception e) { return o; }
+                }
+            }
+            return null;
+        }
+    }
 
+    // A transaction for ONE offer and phone (Quick Dial, auto renewal). Built from the service's own offer copy.
+    // Safe to call twice with the same id. Returns "ok", "duplicate" or "error: reason".
+    static String createDirect(Context c, JSONObject req) {
+        long now = System.currentTimeMillis();
+        String raw = req.optString("phone", "").trim();
+        EngineRules.Phone n = EngineRules.normalizePhone(raw);
+        String phone = n != null ? n.phone : raw;
+        if (phone.isEmpty()) return "error: The order had no customer number.";
+        JSONObject offer = findOffer(EngineStore.snapshot(c).optJSONArray("offers"), req.opt("offerId"));
+        if (offer == null) return "error: That offer is not on this phone. Open Settings and check that it matches.";
+        String id = req.optString("id", "");
+        if (id.isEmpty()) id = "QD-" + now + "-" + Integer.toString((int) (Math.random() * 46656), 36);
+
+        long at = req.optLong("scheduledFor", 0);
+        JSONObject renewal = req.optJSONObject("renewal");
+        boolean sched = at > 0 && (at > now || renewal != null); // a renewal always passes through tick(), which applies the grace rule
+        String status = sched ? "Scheduled" : running(c) ? "Pending" : "Paused";
+        double amount = req.optDouble("amount", 0);
+        if (amount <= 0) amount = offer.optDouble("price", 0);
+        boolean verified = offer.optBoolean("smart", false)
+            || (offer.has("signature") && !offer.isNull("signature") && !Boolean.FALSE.equals(offer.opt("signature")))
+            || offer.optBoolean("sigEnabled", false);
+        JSONArray rs = new JSONArray();
+        if (renewal != null) rs.put(resp("-", "Auto renewal, day " + renewal.optInt("day", 1) + " of " + renewal.optInt("of", 1)));
+
+        JSONObject tx = obj(
+            "id", id, "mpesaId", "", "name", req.optString("name", "").trim(), "phone", phone,
+            "account", "", "messageType", "direct", "blacklisted", false, "amount", amount,
+            "rawMessage", "", "status", status,
+            "scheduledFor", sched ? (Object) at : JSONObject.NULL,
+            "offerId", offer.opt("id"), "fallbackOf", JSONObject.NULL, "fixedOffer", true,
+            "offerName", offer.optString("name", ""),
+            "ussd", EngineRules.fillPhone(offer.optString("ussd", ""), phone),
+            "verified", verified, "cost", offer.optDouble("safPrice", 0),
+            "attempts", 0, "responses", rs, "createdAt", now, "smsAt", sched ? at : now,
+            "engine", "native", "source", req.optString("source", "quickdial"));
+        try {
+            String label = req.optString("label", "");
+            if (!label.isEmpty()) tx.put("label", label);
+            if (renewal != null) tx.put("renewal", new JSONObject(renewal.toString()));
+            if (id.startsWith("sl-")) tx.put("sitelinkOrderId", id.substring(3));
+        } catch (Exception ignored) { }
+
+        synchronized (LOCK) { // check and add under one lock, so two callers can never both create it
+            JSONArray a = load(c);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o != null && id.equals(o.optString("id"))) return "duplicate";
+            }
+            add(c, tx);
+        }
+        if ("Pending".equals(status)) pump(c);
+        return "ok";
+    }
+
+    // Retry on ANY status. "missing" = native never had this row, so the app adopts it instead.
+    static String retry(Context c, String id) {
+        JSONObject r = row(c, id);
+        if (r == null) return "missing";
+        if ("Processing".equals(r.optString("status"))) return "ok";
+        update(c, id, obj("status", "Pending", "scheduledFor", JSONObject.NULL, "fallbackPending", false,
+            "completedAt", JSONObject.NULL, "outcome", JSONObject.NULL,
+            "verify", JSONObject.NULL, "verifySince", JSONObject.NULL, "sorryAt", JSONObject.NULL));
+        pump(c);
+        return "ok";
+    }
+
+    static String reschedule(Context c, String id, long at) {
+        JSONObject rr = row(c, id);
+if (rr == null) return "missing";
+if ("Processing".equals(rr.optString("status"))) return "ok";
+        update(c, id, obj("status", "Scheduled", "scheduledFor", at, "engine", "native", "fallbackPending", false));
+        return "ok";
+    }
+
+    // The next day of an auto renewal. The id is fixed, so a second call can never double it.
+    private static void spawnNextRenewal(Context c, JSONObject r, JSONObject rn) {
+        try {
+            int day = rn.optInt("day", 1), of = rn.optInt("of", 1);
+            long start = rn.optLong("startAtMs", 0);
+            if (day >= of || start <= 0) return;
+            Calendar cal = Calendar.getInstance();
+            cal.setTimeInMillis(start);
+            cal.add(Calendar.DAY_OF_YEAR, day); // same clock time, one day later per step
+            JSONObject next = new JSONObject(rn.toString());
+            next.put("day", day + 1);
+            createDirect(c, obj("id", "RN-" + rn.optString("id") + "-d" + (day + 1), "offerId", rn.opt("offerId"),
+                "phone", r.optString("phone"), "scheduledFor", cal.getTimeInMillis(), "renewal", next, "source", "renewal"));
+        } catch (Exception e) {
+            Log.e(TAG, "next renewal", e);
+        }
+    }
     private static void failNow(Context c, String id, String label, String text) {
         update(c, id, obj("status", "Failed", "completedAt", System.currentTimeMillis(),
             "responses", new JSONArray().put(resp("-", text))));

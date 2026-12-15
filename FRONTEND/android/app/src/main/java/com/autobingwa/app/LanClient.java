@@ -15,7 +15,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONArray;
 import org.json.JSONObject;
-
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.InterfaceAddress;
+import java.net.NetworkInterface;
+import java.util.Collections;
 // Wi-Fi backup: asks the reader phone for jobs over the local network and reports each result back to it.
 final class LanClient {
     private static final ExecutorService NET = Executors.newSingleThreadExecutor();
@@ -39,8 +45,93 @@ final class LanClient {
 
     static String addr(Context c) { return sp(c).getString("lan_addr", ""); }
     static String key(Context c) { return sp(c).getString("lan_key", ""); }
-    static boolean configured(Context c) { return !addr(c).isEmpty() && !key(c).isEmpty(); }
+  static boolean configured(Context c) { return !key(c).isEmpty(); }
 
+static void saveKey(Context c, String key) {
+    String k = key == null ? "" : key.trim().toUpperCase(Locale.US);
+    if (!k.isEmpty()) sp(c).edit().putString("lan_key", k).apply();
+}
+
+private static volatile int misses = 0;
+
+// True when this phone is on Wi-Fi or is running a hotspot
+private static boolean haveLan() {
+    try {
+        for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+            String name = n.getName() == null ? "" : n.getName();
+            if (!n.isUp() || n.isLoopback()) continue;
+            if (!(name.startsWith("wlan") || name.startsWith("ap") || name.startsWith("swlan"))) continue;
+            for (InetAddress a : Collections.list(n.getInetAddresses())) {
+                if (a instanceof Inet4Address && a.isSiteLocalAddress()) return true;
+            }
+        }
+    } catch (Exception ignored) { }
+    return false;
+}
+
+private static String gateway(Context c) {
+    try {
+        android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager)
+            c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        int g = wm.getDhcpInfo().gateway;
+        if (g == 0) return "";
+        return (g & 0xff) + "." + ((g >> 8) & 0xff) + "." + ((g >> 16) & 0xff) + "." + ((g >> 24) & 0xff);
+    } catch (Throwable t) { return ""; }
+}
+
+private static boolean ping(Context c, String a) {
+    try {
+        return get(c, "http://" + a + "/ping?key=" + enc(key(c)), 1500).contains("true");
+    } catch (Exception e) { return false; }
+}
+
+// Asks every device on the Wi-Fi / hotspot "who is the reader?"
+private static String discover() {
+    DatagramSocket s = null;
+    try {
+        s = new DatagramSocket();
+        s.setBroadcast(true);
+        s.setSoTimeout(1500);
+        byte[] msg = "ABLAN?".getBytes("UTF-8");
+        for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+            String name = n.getName() == null ? "" : n.getName();
+            if (!n.isUp() || n.isLoopback()) continue;
+            if (!(name.startsWith("wlan") || name.startsWith("ap") || name.startsWith("swlan"))) continue;
+            for (InterfaceAddress ia : n.getInterfaceAddresses()) {
+                InetAddress b = ia.getBroadcast();
+                if (b == null) continue;
+                try { s.send(new DatagramPacket(msg, msg.length, b, 8766)); } catch (Exception ignored) { }
+            }
+        }
+        DatagramPacket p = new DatagramPacket(new byte[64], 64);
+        s.receive(p);
+        String r = new String(p.getData(), 0, p.getLength(), "UTF-8");
+        if (r.startsWith("ABLAN:")) return p.getAddress().getHostAddress() + ":" + r.substring(6).trim();
+    } catch (Exception ignored) {
+    } finally {
+        if (s != null) s.close();
+    }
+    return "";
+}
+
+private static boolean ensureAddr(Context c) {
+    if (!addr(c).isEmpty() && misses < 2) return true;
+    java.util.ArrayList<String> tries = new java.util.ArrayList<>();
+    String saved = addr(c);
+    if (!saved.isEmpty()) tries.add(saved);
+    String gw = gateway(c);
+    if (!gw.isEmpty() && !(gw + ":8765").equals(saved)) tries.add(gw + ":8765");
+    String found = "";
+    for (String a : tries) if (ping(c, a)) { found = a; break; }
+    if (found.isEmpty()) {
+        String d = discover();
+        if (!d.isEmpty() && ping(c, d)) found = d;
+    }
+    if (found.isEmpty()) return false;
+    sp(c).edit().putString("lan_addr", found).apply();
+    misses = 0;
+    return true;
+}
     private static String enc(String s) {
         try { return URLEncoder.encode(s == null ? "" : s, "UTF-8"); } catch (Exception e) { return ""; }
     }
@@ -106,35 +197,39 @@ final class LanClient {
         t.start();
     }
 
-    private static void loop(Context c) {
-        for (;;) {
-            try {
-                if (!CloudSync.paired(c) || "reader".equals(CloudSync.role(c)) || !configured(c)
-                        || EngineCore.cloudBlocker(c) != null) {
-                    Thread.sleep(2000); // not set up, or this phone cannot dial right now
-                    continue;
-                }
-                sendOutbox(c);
-                String dialer = sp(c).getString("cloud_device_id", "");
-                // The reader holds this request for up to 8 seconds and answers the moment a job exists
-                JSONArray jobs = new JSONArray(get(c, url(c, "/jobs", "dialer", dialer, "wait", "8"), 12000));
-                for (int i = 0; i < jobs.length(); i++) {
-                    JSONObject j = jobs.optJSONObject(i);
-                    if (j == null) continue;
-                    String code = j.optString("code");
-                    String jobId = "lan:" + code;
-                    if (code.isEmpty() || EngineCore.hasCloudJob(c, jobId)) continue;
-                    String[] problem = EngineCore.ingestCloud(c, jobId, code, j.optDouble("amount", 0), j.optString("phone"));
-                    if (problem != null) report(c, code, false, problem[1]);
-                    else EngineCore.note(c, "Wi-Fi backup job " + code + " taken from the reader");
-                }
-            } catch (InterruptedException e) {
-                return;
-            } catch (Throwable e) {
-                try { Thread.sleep(3000); } catch (InterruptedException ie) { return; } // reader not reachable
+private static void loop(Context c) {
+    for (;;) {
+        try {
+            if (!CloudSync.paired(c) || "reader".equals(CloudSync.role(c)) || !configured(c)
+                    || EngineCore.cloudBlocker(c) != null) {
+                Thread.sleep(2000); // not set up, or this phone cannot dial right now
+                continue;
             }
+            if (!haveLan()) { Thread.sleep(5000); continue; }      // not on Wi-Fi or a hotspot
+            if (!ensureAddr(c)) { Thread.sleep(8000); continue; }  // reader not found yet
+            sendOutbox(c);
+            String dialer = sp(c).getString("cloud_device_id", "");
+            // The reader holds this request for up to 8 seconds and answers the moment a job exists
+            JSONArray jobs = new JSONArray(get(c, url(c, "/jobs", "dialer", dialer, "wait", "8"), 12000));
+            misses = 0;
+            for (int i = 0; i < jobs.length(); i++) {
+                JSONObject j = jobs.optJSONObject(i);
+                if (j == null) continue;
+                String code = j.optString("code");
+                String jobId = "lan:" + code;
+                if (code.isEmpty() || EngineCore.hasCloudJob(c, jobId)) continue;
+                String[] problem = EngineCore.ingestCloud(c, jobId, code, j.optDouble("amount", 0), j.optString("phone"), j.optString("name", ""));
+                if (problem != null) report(c, code, false, problem[1]);
+                else EngineCore.note(c, "Wi-Fi backup job " + code + " taken from the reader");
+            }
+        } catch (InterruptedException e) {
+            return;
+        } catch (Throwable e) {
+            misses++; // after 2 misses the address is searched for again (the reader's IP may have changed)
+            try { Thread.sleep(3000); } catch (InterruptedException ie) { return; }
         }
     }
+}
 
     /** Tells the reader how a job ended. Kept on the phone and retried until the reader answers. */
     static void report(final Context ctx, String code, boolean ok, String msg) {

@@ -21,6 +21,10 @@ export function askChoice({ title, message, choices }) {
 }
 
 export async function confirmDialog(message, opts = {}) {
+  if (!host) {
+    // No dialog host on this screen (e.g. the admin page): use the browser's own confirm
+    return window.confirm((opts.title ? opts.title + '\n\n' : '') + message)
+  }
   const r = await askChoice({
     title: opts.title || 'Are you sure?',
     message,

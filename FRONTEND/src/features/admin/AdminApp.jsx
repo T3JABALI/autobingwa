@@ -13,7 +13,7 @@ import UpdatesAdmin from './UpdatesAdmin';
 import MessagesAdmin from './MessagesAdmin';
 import ConnectAdmin from './ConnectAdmin';
 import SitelinkAdmin from './SitelinkAdmin';
-
+import DialogHost from '../ui/DialogHost.jsx';
 const NAV = [
   ['home', 'Home', '⌂'],
   ['messages', 'Messages', '✉'],
@@ -158,6 +158,7 @@ export default function AdminApp({ email, logout }) {
         {body}
         {page !== 'home' && <footer className="ad-foot">AutoBingwa Admin • v1.0</footer>}
       </main>
+      <DialogHost />
     </div>
   );
 }

@@ -117,3 +117,14 @@ export async function setNativeRunning(on) {
     console.error('AB native running', e)
   }
 }
+// Native is the only engine. Keep asking until the service has accepted the data copy.
+export async function ensureNativeOwner() {
+  if (!isNative()) return
+  for (let i = 0; i < 60; i++) {
+    try {
+      const r = await setNativeEngine(true)
+      if (r && r.ok) return
+    } catch (e) { /* try again */ }
+    await new Promise((res) => setTimeout(res, 5000))
+  }
+}

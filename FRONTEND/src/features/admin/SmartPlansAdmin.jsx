@@ -75,7 +75,11 @@ export default function SmartPlansAdmin() {
       setOpenSid(null)
       flash('Plan deleted')
       load()
-    } catch (e) { flash(e.message || 'Could not delete the plan.') }
+    } catch (e) {
+      console.error('delete plan failed', p.sid, e)
+      setErr(e.message || 'Could not delete the plan.')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
   }
 
   // After an add, or an edit that changed the USSD, go straight to learning

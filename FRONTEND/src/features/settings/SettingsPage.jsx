@@ -1,7 +1,7 @@
 import { useAuth } from "../auth/AuthContext";
 import { useEffect, useRef, useState } from 'react'
 import { isNative, AutoBingwa, askPermissions } from '../../engine/native.js'
-import { engineStatus, localCounts, syncNow, setNativeEngine } from '../../engine/nativeSync.js'
+import { engineStatus, localCounts, syncNow } from '../../engine/nativeSync.js'
 import { normalizePhone } from '../../engine/engine.js'
 import UssdSettingsPage from './UssdSettingsPage.jsx'
 import {
@@ -88,8 +88,7 @@ export default function SettingsPage({ onBack, onProfileChange, onModeChange, li
   const cameraRef = useRef(null)
   const [eng, setEng] = useState(null)
   const [engBusy, setEngBusy] = useState(false)
-  const [own, setOwn] = useState(false)
-  const [ownMsg, setOwnMsg] = useState('')
+
   const [senders, setSenders] = useState(() => readJson(SENDERS_KEY, []))
   const [addingSender, setAddingSender] = useState(false)
   const [senderForm, setSenderForm] = useState({ number: '', label: '' })
@@ -100,30 +99,12 @@ export default function SettingsPage({ onBack, onProfileChange, onModeChange, li
     try {
       if (force) await syncNow(true)
       setEng(await engineStatus())
-      const o = await AutoBingwa.nativeOwner().catch(() => null)
-      if (o) setOwn(Boolean(o.owner))
+   
     } finally {
       setEngBusy(false)
     }
   }
-  async function toggleNative() {
-    if (!isNative()) return setOwnMsg('The background engine only exists in the Android app.')
-    setOwnMsg('')
-    setEngBusy(true)
-    try {
-      const r = await setNativeEngine(!own)
-      if (r && r.ok) {
-        setOwn(Boolean(r.owner))
-        setOwnMsg(r.owner ? 'On. New payments are now processed by the background engine.' : 'Off. The app handles payments again.')
-      } else {
-        setOwnMsg((r && r.reason) || 'Could not change this.')
-      }
-    } catch (e) {
-      setOwnMsg(String(e && e.message ? e.message : e))
-    } finally {
-      setEngBusy(false)
-    }
-  }
+  
   useEffect(() => { if (screen === 'main') loadEngine(true) }, [screen])
   function updateConfig(patch) {
     const next = { ...config, ...patch }
@@ -527,11 +508,6 @@ export default function SettingsPage({ onBack, onProfileChange, onModeChange, li
 
   
             <p className="sx-label">Background engine</p>
-            <div className="sx-item">
-              <span><strong>Process payments in the background</strong><small>Payments keep processing even when the app is closed</small></span>
-              <Switch on={own} onChange={toggleNative} label="Process payments in the background" />
-            </div>
-            {ownMsg && <p className="sx-pad st-desc">{ownMsg}</p>}
             <p className="sx-pad st-desc">{engLine()}</p>
             {isNative() && (
               <div className="sx-pad">

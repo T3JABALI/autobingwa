@@ -78,6 +78,28 @@ public class UssdAccessibilityService extends AccessibilityService {
     private volatile android.os.HandlerThread scanThread;
     private volatile Handler handler;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+     // The keyboard is only given back this long after the LAST payment, not after every payment
+    private static final long KEYBOARD_RESTORE_MS = 3_000;
+    private long lastKbCheck = 0;
+    private final Runnable restoreKeyboard = new Runnable() {
+        @Override public void run() { if (!active) keyboardHidden(false); }
+    };
+
+    // Called while a USSD window is being read. If something turned the keyboard back on, hide it again.
+    private void ensureKeyboardHidden() {
+        if (Build.VERSION.SDK_INT < 24) return;
+        long now = System.currentTimeMillis();
+        if (now - lastKbCheck < 1000) return; // check at most once a second
+        lastKbCheck = now;
+        try {
+            AccessibilityService.SoftKeyboardController kc = getSoftKeyboardController();
+            if (kc != null && kc.getShowMode() != AccessibilityService.SHOW_MODE_HIDDEN) {
+                mainHandler.post(new Runnable() {
+                    @Override public void run() { keyboardHidden(true); }
+                });
+            }
+        } catch (Exception ignored) { }
+    }
     private void safeScan() {
         try { scanNow(); } catch (Throwable t) { Log.d(TAG, "scan error: " + t); }
     }
@@ -108,6 +130,7 @@ public class UssdAccessibilityService extends AccessibilityService {
         active = true;
         final UssdAccessibilityService s = instance;
         if (s != null) {
+            s.mainHandler.removeCallbacks(s.restoreKeyboard); // the next payment cancels the pending keyboard restore
             s.lastRoot = null;
             s.cachedBox = null;
             s.cachedSend = null;
@@ -121,7 +144,7 @@ public class UssdAccessibilityService extends AccessibilityService {
         }
     }
 
-    public static void end() {
+       public static void end() {
         active = false;
         final UssdAccessibilityService s = instance;
         if (s != null) {
@@ -129,9 +152,8 @@ public class UssdAccessibilityService extends AccessibilityService {
             s.handler.removeCallbacks(s.scan);
             s.cachedBox = null;
             s.cachedSend = null;
-            s.mainHandler.post(new Runnable() {
-                @Override public void run() { s.keyboardHidden(false); }
-            });
+            s.mainHandler.removeCallbacks(s.restoreKeyboard);
+            s.mainHandler.postDelayed(s.restoreKeyboard, KEYBOARD_RESTORE_MS); // keyboard returns only after the last payment
         }
     }
     // True if a "USSD code running" window was seen since the last value was sent
@@ -162,6 +184,7 @@ public class UssdAccessibilityService extends AccessibilityService {
     }
     @Override public void onInterrupt() {}
     @Override public boolean onUnbind(android.content.Intent i) {
+       mainHandler.removeCallbacks(restoreKeyboard);
         keyboardHidden(false);
         instance = null;
         android.os.HandlerThread t = scanThread;
@@ -254,6 +277,7 @@ public class UssdAccessibilityService extends AccessibilityService {
         if (!active) return;
         AccessibilityNodeInfo root = phoneRoot();
         if (root == null) return;
+      ensureKeyboardHidden();
         StringBuilder sb = new StringBuilder();
         boolean[] input = { false };
         walk(root, sb, input);
