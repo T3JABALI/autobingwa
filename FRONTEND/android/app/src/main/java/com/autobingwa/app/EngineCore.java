@@ -1005,7 +1005,7 @@ private static void disarm(Waiter w) {
     private static JSONObject runUssdGuarded(final Context c, final String ussd, final String mode, final JSONObject offer,
                                              final int slot, final long stepMs, final long keyMs, final long totalMs)
             throws Exception {
-        final long limit = totalMs + 20_000;   // the attempt's own timeout, plus time for its cleanup
+        final long limit = totalMs + 30_000;   // the attempt's own timeout, plus time for its cleanup
 
         // A previous attempt that would not stop: give it a moment, then carry on regardless
         Thread old = lastUssdThread;
@@ -1140,7 +1140,7 @@ if (!ussd.equals(startTx.optString("ussd"))) {
         long stepMs = positive(cfg.optLong("stepTimeoutSec", 20), 20) * 1000;
         long keyMs = positive(cfg.optLong("keyDelayMs", 80), 80);
         long totalMs = positive(cfg.optLong("totalTimeoutSec", 90), 90) * 1000;
-        long retryMs = positive(cfg.optLong("retryAfterSec", 15), 15) * 1000;
+        long retryMs = 6000L;
         long confirmMs = positive(cfg.optLong("confirmWaitSec", 25), 25) * 1000;
         if (us != null) {
             stepMs = positive(us.optLong("advancedTimeoutSec", 30), 30) * 1000;
@@ -1175,7 +1175,24 @@ boolean deferConn = false;
             attempt++;
             Waiter w = arm(phone);
             UssdFlow.allowRetry = maxRetries > 0;   // hidden re-dials only when auto-retry is on
+            final Waiter armed = w;
+            UssdFlow.soldCheck = new UssdFlow.SoldCheck() {
+                @Override public boolean soldWithin(long ms) {
+                    long end = System.currentTimeMillis() + ms;
+                    synchronized (armed) {
+                        try {
+                            while (armed.got == null && System.currentTimeMillis() < end) {
+                                armed.wait(Math.max(1, end - System.currentTimeMillis()));
+                            }
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                        return armed.got != null && armed.numbered && "success".equals(armed.got.status);
+                    }
+                }
+            };
             JSONObject result = runUssdGuarded(c, ussd, mode, offer, slot, stepMs, keyMs, totalMs);
+            UssdFlow.soldCheck = null;
             String status = result.optString("status", "error");
             if ("no_reply".equals(status)) stallStreak++; else stallStreak = 0;
             String message = result.optString("message", "");
@@ -1267,7 +1284,8 @@ boolean deferConn = false;
                 conf = new EngineRules.Conf("success", null, null);
             }
             // 2) otherwise Safaricom's SMS decides
- if (conf == null && (resultOk || "no_reply".equals(status))) {
+
+   if (conf == null && (resultOk || "no_reply".equals(status) || result.optBoolean("lastSent", false))) {
     deferred = w; // keep the waiter armed; the SMS is awaited in the background
     deferConn = connAfterSend;
     deferWaitMs = connAfterSend ? Math.min(confirmMs, 10_000)
@@ -1330,7 +1348,16 @@ afterPending = true;
         + " is on, so the app is trying again. The first attempt may already have sold."));
     update(c, id, obj("responses", more));
 }
-            Thread.sleep("pending".equals(kind) ? 0 : retryMs);
+            // Keep listening during the pause, so a late success SMS stops the retry
+            Waiter guard = arm(phone);
+            guard.strict = true; // only an SMS naming this customer counts
+            EngineRules.Conf late = awaitConfirm(guard, retryMs);
+            if (late != null && "success".equals(late.status)) {
+                ok = true; alreadyRec = false; kind = "ok";
+                rs.put(resp("SMS", guard.text));
+                rs.put(resp("-", "The first attempt was confirmed by SMS, so no retry was made."));
+                break;
+            }
         }
          charge(c); // the engine dialed: one token, whatever the outcome
         if (deferred != null) {

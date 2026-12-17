@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { pinToPassword } from './pin';
 import './auth.css';
+import '../home/abExtras.css';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import logo from '../../../assets/icon-only.png';

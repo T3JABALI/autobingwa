@@ -146,7 +146,7 @@ export function GlowChart({ series = [], labels = [], upto = -1, from = 0, highl
             x={x(i)}
             y={H - 7}
             textAnchor="middle"
-            style={{ ...txt, fontSize: 7.5, fill: i === highlight ? '#22E07A' : 'var(--soft)', fontWeight: i === highlight ? 700 : 400 }}
+            style={{ ...txt, fontSize: 7.5, fill: i === highlight ? 'var(--primary)' : 'var(--soft)', fontWeight: i === highlight ? 700 : 400 }}
           >
             {d}
           </text>
@@ -182,7 +182,7 @@ export default function CommissionChart({ values = [], todayIndex = -1, hidden =
       highlight={todayIndex}
       showValues
       hidden={hidden}
-      series={[{ values, color: '#22E07A', fill: true }]}
+      series={[{ values, color: 'var(--primary)', fill: true }]}
     />
   )
 }

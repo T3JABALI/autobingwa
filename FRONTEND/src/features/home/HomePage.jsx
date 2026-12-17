@@ -1374,7 +1374,9 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
           <section>
             <button className="hm-linkhead" onClick={openAll} aria-label="Open all transactions">
               <h2>Recent transactions</h2>
-              <span className="hm-arrow" aria-hidden="true">→</span>
+              <span className="hm-arrow" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M3 9h9V4l10 8-10 8v-5H3z" /></svg>
+              </span>
             </button>
             {chipsFor(FILTERS)}
 

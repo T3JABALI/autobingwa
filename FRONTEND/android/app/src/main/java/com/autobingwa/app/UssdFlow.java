@@ -68,6 +68,9 @@ public class UssdFlow {
     }
     // True when the run ended with a menu still open on the network (cancelled mid-flow)
     private static volatile boolean lastLive = false;
+        private static volatile boolean lastStepSent = false;
+            public interface SoldCheck { boolean soldWithin(long ms); }
+    public static volatile SoldCheck soldCheck;
     // ---------- weak network settings ----------
     // How many times a run may be dialed AGAIN when the network dropped it before the last step was sent.
     // Dialing again is only ever done while nothing has been bought.
@@ -205,6 +208,13 @@ public class UssdFlow {
             Thread.currentThread().interrupt();
             status = "no_reply";
             message = "Express request was interrupted after sending. Check the confirmation SMS.";
+        }
+                SoldCheck check = soldCheck;
+        if ("error".equals(status) && (failure[0] == -1 || failure[0] == -2)
+                && check != null && check.soldWithin(4000)) {
+            status = "no_reply"; // not treated as a refusal, so it is never sent again
+            message = "Express reported a failure, but Safaricom's SMS confirmed the sale.";
+            failure[0] = 0;
         }
         Log.d(TAG, "express done: " + status + " in " + (System.currentTimeMillis() - sentAt) + "ms " + message);
         JSObject out = new JSObject();
@@ -403,6 +413,7 @@ private static final long FINAL_EXTRA_MS = 10_000;
         nap(initialDialDelayMs);
         UssdAccessibilityService.events.clear();
         dial(ctx, slot, first);
+                if (steps.length == 0) lastStepSent = true;
         String sent = first;
         r.status = "complete";
         UssdAccessibilityService.Dialog carry = null; // a screen already received while checking the last send
@@ -565,6 +576,7 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
             }
             sent = value;
             sentAt = System.currentTimeMillis();
+                        if (i == steps.length - 1) lastStepSent = true;
             Log.d(TAG, "TIMING step " + i + " typed and sent in " + (sentAt - typeStart) + "ms");
             nap(failureCheckDelayMs);
    if (!learn && i < steps.length - 1) {
@@ -648,6 +660,7 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
             PowerManager.WakeLock screen = null;
             boolean usedDialog = false;
             busy = true;
+                        lastStepSent = false;
                         lastLive = false;
             try {
                 cpu = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoBingwa:ussd");
@@ -662,7 +675,9 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
                         JSObject fast = runExpressResilient(ctx, slot, first, steps, totalMs, budget, started);
                         if (fast != null) {
                             boolean refused = isExpressRefusal(fast);
+                          
                             noteExpress(ctx, slot, refused);
+                                                       if (!refused) fast.put("lastSent", true);
                             if (!refused || !canDialog || !allowRetry) return fast;
                             add(responses, "-", "The network kept refusing the Express request. Nothing was bought. Using the dialer window.");
                         }
@@ -756,7 +771,7 @@ final int maxRedials = learn ? 0 : (allowRetry ? redials : 1); // learning is on
                     if (s != null) {
                         boolean closed = s.closeAll();
                         Log.d(TAG, "USSD window closed=" + closed);
-                        nap(lastLive ? 1500 : (closed ? 150 : 800)); // closeAll() already confirmed the window is gone
+                        nap(lastLive ? 1500 : (closed ? 50 : 800)); // closeAll() already confirmed the window is gone
                     }
                     UssdAccessibilityService.end(); // stops reading and gives the keyboard back, only after the window is closed
                 }
@@ -768,6 +783,7 @@ final int maxRedials = learn ? 0 : (allowRetry ? redials : 1); // learning is on
             out.put("status", status);
             out.put("message", message);
             out.put("responses", responses);
+                        out.put("lastSent", lastStepSent);
             return out;
         }
     }
