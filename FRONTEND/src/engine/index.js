@@ -44,7 +44,7 @@ function readJson(key, fallback) {
     return fallback
   }
 }
-
+import { deliverReply } from './replyDelivery.js'
 // Transactions the background engine is working on are hidden from the app's engine,
 // so the two engines can never dial the same payment. A retry or release hands one to the app.
 const NATIVE_BUSY = ['Pending', 'Processing', 'Scheduled']
@@ -189,8 +189,8 @@ function sendAutoReply(tx, trigger) {
       if (now) updateTransaction(cur.id, { responses: [...(now.responses || []), { input, text }] })
     }
     Promise.resolve()
-      .then(() => bridge.sendSms({ to: cur.phone, text }))
-      .then(() => log('Auto reply sent'))
+      .then(() => deliverReply({ to: cur.phone, text, sendViaSim: (to, msg) => bridge.sendSms({ to, text: msg }) }))
+      .then(log)
       .catch((err) => { console.error('AB auto reply', err); log('Auto reply failed') })
   } catch (e) {
     console.error('AB auto reply', e)

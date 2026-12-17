@@ -9,6 +9,7 @@ import './sidebar.css'
 import QuickDialPage from './features/quickdial/QuickDialPage.jsx'
 import AutoRenewalPage from './features/autorenewal/AutoRenewalPage.jsx'
 import TokensPage from './features/tokens/TokensPage.jsx'
+import SmsCustomersPage from './features/sms/SmsCustomersPage.jsx'
 import ClientsPage from './features/clients/ClientsPage.jsx'
 import ContactsPage from './features/contacts/ContactsPage.jsx'
 import AutoRepliesPage from './features/autoreplies/AutoRepliesPage.jsx'
@@ -68,7 +69,7 @@ const Ico = ({ children }) => (
 )
 const navigation = [
   'Home', 'Offers', 'Smart Data Plans', 'QuickDial', 'Sitelink', 'Autorenewal',
-  'Tokens', 'Client Management', 'Contacts',
+  'Tokens', 'SMS Customers', 'Client Management', 'Contacts',
   'Auto Replies', 'Autobingwa Connect', 'Fallback Plans', 'Referrals',
   'Phone Setup',
 ]
@@ -88,6 +89,8 @@ const navIcons = [
   <Ico><path d="M21 12a9 9 0 0 1-15.5 6.2" /><path d="M3 12a9 9 0 0 1 15.5-6.2" /><path d="M18.5 2v4h-4" /><path d="M5.5 22v-4h4" /></Ico>,
   // Tokens (coin)
   <Ico><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5.5" /><path d="M12 9.5v5" /></Ico>,
+  // SMS Customers (megaphone)
+  <Ico><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></Ico>,
   // Client Management (two people)
   <Ico><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><circle cx="17.5" cy="9" r="2.5" /><path d="M17 14.2c2.6.2 4.5 2 4.5 4.8" /></Ico>,
   // Contacts (address book)
@@ -2025,7 +2028,11 @@ if (!onboarded) return (
           <section className="panel">
             <TokensPage onBack={() => setActivePage('Home')} />
           </section>
-        ) : activePage === 'Client Management' ? (
+             ) : activePage === 'SMS Customers' ? (
+          <section className="panel">
+            <SmsCustomersPage onBack={() => setActivePage('Home')} />
+          </section>
+    ) : activePage === 'Client Management' ? (
           <section className="panel">
             <ClientsPage onBack={() => setActivePage('Home')} />
           </section>
@@ -2035,7 +2042,7 @@ if (!onboarded) return (
           </section>
         ) : activePage === 'Auto Replies' ? (
           <section className="panel fit fit-replies">
-            <AutoRepliesPage onBack={() => setActivePage('Home')} />
+     <AutoRepliesPage onBack={() => setActivePage('Home')} onBuySms={() => setActivePage('SMS Customers')} />
           </section>
         ) : activePage === 'Autobingwa Connect' ? (
           <section className="panel fit fit-md">

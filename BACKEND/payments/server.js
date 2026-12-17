@@ -13,6 +13,7 @@ import { initUsersTables, mountUsersRoutes } from './usersAdmin.js'
 import { initReferralTables, mountReferralRoutes } from './referrals.js'
 import { initSupportTables, mountSupportRoutes } from './supportAdmin.js'
 import { initSitelinkTables, mountSitelinkRoutes } from './sitelink.js'
+import { initSmsTables, mountSmsRoutes } from './smsCustomers.js'
 const {
   DARAJA_ENV = 'sandbox', CONSUMER_KEY, CONSUMER_SECRET, PASSKEY,
   SHORTCODE, TILL_NUMBER, CALLBACK_BASE, CALLBACK_SECRET, DATABASE_URL, PORT = 3000,
@@ -92,7 +93,8 @@ async function initDb() {
       await initReferralTables(pool)
             await initSupportTables(pool)
                   await initSitelinkTables(pool)
-       dbReady = true
+          await initSmsTables(pool)
+                  dbReady = true
     console.log('Database ready')
   } catch (e) {
     console.error('Database init failed, retrying in 10s:', e.message)
@@ -1530,6 +1532,10 @@ app.get('/tokens/mpesa/paid', async (req, res) => {
 mountSitelinkRoutes({
   app, pool, sbAdmin, requireAdmin, daraja, stamp, password, normalizePhone,
   normUssd, ussdError,
+  cfg: { SHORTCODE, TILL_NUMBER, LIVE, CALLBACK_BASE, CALLBACK_SECRET },
+})
+mountSmsRoutes({
+  app, pool, daraja, stamp, password, normalizePhone,
   cfg: { SHORTCODE, TILL_NUMBER, LIVE, CALLBACK_BASE, CALLBACK_SECRET },
 })
 app.listen(PORT, () => {

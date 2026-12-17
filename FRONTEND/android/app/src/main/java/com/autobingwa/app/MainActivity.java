@@ -33,6 +33,11 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AutoBingwaPlugin.class);
         super.onCreate(savedInstanceState);
+              // Lets the page follow the 412-wide viewport, and stops the phone's font size setting from enlarging text
+        try {
+            getBridge().getWebView().getSettings().setUseWideViewPort(true);
+            getBridge().getWebView().getSettings().setTextZoom(100);
+        } catch (Throwable ignored) { }
         // Lets the app come up over the lock screen and light the screen when the service wakes it
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);

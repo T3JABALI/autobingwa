@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
-import { confirmDialog } from '../ui/dialog.js'
-
+import { useEffect, useRef, useState } from 'react'
+import { getReplySettings, saveReplySettings } from '../../engine/autoRepliesStore.js'
+import { fetchReplyWallet } from '../../engine/replyDelivery.js'
 const KEY = 'autoreplies:list'
 
 const TRIGGERS = [
@@ -108,7 +108,7 @@ function Switch({ on, onChange, label }) {
   )
 }
 
-export default function AutoRepliesPage({ onBack }) {
+export default function AutoRepliesPage({ onBack, onBuySms }) {
   const [list, setList] = useState(load)
   const [screen, setScreen] = useState('list')
   const [editingId, setEditingId] = useState(null)
@@ -118,7 +118,14 @@ export default function AutoRepliesPage({ onBack }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const msgRef = useRef(null)
-
+  const [settings, setSettings] = useState(getReplySettings)
+  const [wallet, setWallet] = useState(null)
+  useEffect(() => { fetchReplyWallet().then(setWallet).catch(() => {}) }, [])
+  function choose(patch) {
+    const next = { ...settings, ...patch }
+    setSettings(next)
+    saveReplySettings(next)
+  }
   function update(next) {
     setList(next)
     save(next)
@@ -216,6 +223,7 @@ export default function AutoRepliesPage({ onBack }) {
           width: 100%; box-sizing: border-box; padding: 4px 4px 100px; position: relative;
         }
         .rp-inner { max-width: 560px; margin: 0 auto; }
+                .rp-send { display: grid; gap: 8px; padding: 12px; margin-bottom: 8px; border: 1px solid var(--rp-border); border-radius: 14px; font-size: 14px; }
         .rp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
         .rp-head h1 { margin: 0; font-size: 22px; font-weight: 700; }
         .rp-icon {
@@ -344,7 +352,24 @@ export default function AutoRepliesPage({ onBack }) {
             </div>
 
             {notice && <p className="rp-note" role="status">{notice}</p>}
-
+            <section className="rp-send">
+              <b>Send replies from</b>
+              <div className="rp-chips">
+                <button type="button" className={`rp-chip ${settings.via === 'sim' ? 'on' : ''}`} onClick={() => choose({ via: 'sim' })}>My SIM</button>
+                <button type="button" className={`rp-chip ${settings.via === 'credit' ? 'on' : ''}`} onClick={() => choose({ via: 'credit' })}>SMS credit</button>
+              </div>
+              {settings.via === 'credit' && (
+                <>
+                  <b>If SMS credit fails</b>
+                  <div className="rp-chips">
+                    <button type="button" className={`rp-chip ${settings.fallback === 'sim' ? 'on' : ''}`} onClick={() => choose({ fallback: 'sim' })}>Use my SIM</button>
+                    <button type="button" className={`rp-chip ${settings.fallback === 'none' ? 'on' : ''}`} onClick={() => choose({ fallback: 'none' })}>Don't send</button>
+                  </div>
+                  <span>{wallet ? `${wallet.credit} SMS left · ${wallet.repliesToday} sent today · from ${wallet.sender}` : 'Checking credit…'}</span>
+                  <button type="button" className="rp-chip" onClick={onBuySms}>Buy SMS</button>
+                </>
+              )}
+            </section>
             <div className="rp-list">
               {list.map((r) => (
                 <article className="rp-card" key={r.id}>

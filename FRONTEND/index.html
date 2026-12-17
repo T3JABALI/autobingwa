@@ -3,7 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/autobingwa-logo.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" id="vp" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>
+      // Makes every phone draw the app as if it were 412 wide, then shrinks it to fit
+      (function () {
+        var DESIGN = 412 // bigger number = smaller items
+        var w = window.screen.width
+        if (!w || w >= DESIGN) return
+        var s = w / DESIGN
+        document.getElementById('vp').setAttribute('content',
+          'width=' + DESIGN + ', initial-scale=' + s + ', minimum-scale=' + s +
+          ', maximum-scale=' + s + ', user-scalable=no, viewport-fit=cover')
+      })()
+    </script>
     <title>AutoBingwa</title>
   </head>
   <body>

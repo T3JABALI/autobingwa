@@ -24,3 +24,14 @@ export function findAutoReply(trigger, amount) {
     null
   )
 }
+const SET_KEY = 'autoreplies:settings'
+// via: 'sim' | 'credit'     fallback (when credit cannot send): 'sim' | 'none'
+export function getReplySettings() {
+  try {
+    const v = JSON.parse(localStorage.getItem(SET_KEY) || 'null')
+    return { via: v && v.via === 'credit' ? 'credit' : 'sim', fallback: v && v.fallback === 'none' ? 'none' : 'sim' }
+  } catch (e) { return { via: 'sim', fallback: 'sim' } }
+}
+export function saveReplySettings(s) {
+  try { localStorage.setItem(SET_KEY, JSON.stringify(s)) } catch (e) { /* storage full */ }
+}
