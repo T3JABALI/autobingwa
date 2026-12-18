@@ -426,13 +426,13 @@ private static final long FINAL_EXTRA_MS = 10_000;
             long base = afterLast ? FINAL_SILENCE_MS : (i == 0 ? Math.min(stepMs, 12000) : stepMs);
 // hard deadline for the final screen, counted from the moment the last step was sent
 long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_VALUE;
-            long wait = Math.min(base, Math.max(left, 1000));
+            long wait = afterLast ? base : Math.min(base, Math.max(left, 1000));
             UssdAccessibilityService.Dialog d = carry != null ? carry : poll(wait);
             carry = null;
 
             // Weak network: the phone still shows "USSD code running", so the request is alive. Keep waiting.
             if (d == null && UssdAccessibilityService.sawProgress()) {
-                long hard = started + budgetMs;
+                long hard = afterLast ? Long.MAX_VALUE : started + budgetMs;
                 long patience = Math.min(capEnd, System.currentTimeMillis()
     + (beforeLast ? Math.min(base * 2, progressStallMs) : base * 2));
                 while (d == null && UssdAccessibilityService.sawProgress()
@@ -443,7 +443,7 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
             // A progress dialog is not an answer: keep waiting for the real screen
             while (isProgress(d)) {
                 Log.d(TAG, "progress screen, waiting for the real one: " + d.text.replace('\n', ' '));
-                long hardEnd = started + budgetMs;
+                  long hardEnd = afterLast ? Long.MAX_VALUE : started + budgetMs;
    long until = Math.min(Math.min(System.currentTimeMillis()
     + (beforeLast ? Math.max(progressStallMs, base) : base * 2), hardEnd), capEnd);
                  

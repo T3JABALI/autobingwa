@@ -264,18 +264,18 @@ const HOME_EXTRA = `
     white-space: normal !important; overflow: visible !important;
     text-overflow: clip !important; max-width: none !important; overflow-wrap: anywhere;
   }
-      /* Scanner and eye sit at the top right of the screen */
-  .hm-s-home .hm-sec-acts { position: fixed; top: 10px; right: 12px; z-index: 45; }
-  .topbar .greeting { padding-right: 82px !important; }
+ 
   .topbar .greet-name { overflow-wrap: normal !important; word-break: normal !important; }
 
   /* Dark mode: scanner looks like the eye */
    .app.dark .hm-qrbtn { background: transparent !important; color: inherit !important; }
 
-  /* Scanner and eye: top right, level with the menu button */
-  .hm-s-home .hm-sec-acts { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 26px); right: 12px; z-index: 45; }
-  /* No "Balances" title: that row takes no space, so the cards move up */
-  .hm-s-home .hm-sec-head-acts { margin: 0 !important; height: 0; min-height: 0; }
+  /* Scanner and eye: a small row above the cards, never on top of them */
+  .hm-s-home .hm-sec-head-acts { display: flex !important; justify-content: flex-end; margin: 0 0 6px !important; height: auto !important; min-height: 0 !important; }
+  .hm-s-home .hm-sec-acts { position: static !important; display: flex; align-items: center; gap: 8px; }
+  .hm-s-home .hm-sec-acts .hm-icon { width: 36px !important; height: 36px !important; }
+  .hm-s-home .hm-qrbtn { width: 36px !important; height: 36px !important; }
+  .hm-s-home .hm-qrbtn svg { width: 20px !important; height: 20px !important; }
   /* Overview cards: short, wide rectangles with small numbers */
   .app .hm-page.hm-s-home .hm-stats { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; }
   .app .hm-page.hm-s-home .hm-stats .hm-stat {

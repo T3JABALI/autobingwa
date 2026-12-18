@@ -55,7 +55,8 @@ export function parseMpesa(text) {
   const account = (raw.match(/Account(?:\s+Number)?\s+(?!balance\b)([A-Za-z0-9#\-]+)/i) || [])[1] || ''
   const seg = (raw.match(/\bfrom\s+(.+?)(?:\s+on\s+\d|\.\s|\.$|$)/i) || [])[1] || ''
 
-  const found = findPhone(seg) || findPhone(account)
+  // Paybill: the customer is the Account Number. The payer's own phone is only a fallback.
+  const found = findPhone(account) || findPhone(seg)
   const masked = Boolean(found && found.masked)
   const name = seg
     .replace(CANDIDATE_RE, '')

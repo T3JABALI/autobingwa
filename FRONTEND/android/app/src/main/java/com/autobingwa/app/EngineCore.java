@@ -1148,7 +1148,15 @@ if (!ussd.equals(startTx.optString("ussd"))) {
             if ("Express".equals(mode)) totalMs = positive(us.optLong("expressTimeoutSec", 20), 20) * 1000;
         }
         long hardMs = positive(us != null ? us.optLong("ussdTimeoutSec", 0) : 0,
-            positive(cfg.optLong("ussdTimeoutSec", 0), DEFAULT_USSD_TIMEOUT_SEC)) * 1000;
+      
+        positive(cfg.optLong("ussdTimeoutSec", 0), DEFAULT_USSD_TIMEOUT_SEC)) * 1000;
+             // A long path (e.g. *544#, 15 screens) on a slow network cannot fit a flat 40s.
+        // Allow about 6s per screen, up to 90s. Short paths keep the Settings value. Express is not affected.
+        if (!"Express".equals(mode)) {
+            String[] pathParts = splitUssd(ussd);
+            int screens = pathParts == null ? 1 : pathParts.length;
+            hardMs = Math.max(hardMs, Math.min(90_000L, 6_000L * (screens + 1)));
+        }
         totalMs = "Express".equals(mode) ? Math.min(totalMs, hardMs) : hardMs;
         stepMs = Math.min(stepMs, hardMs);
         int maxRetries = offer.optBoolean("autoRetry", false) ? Math.max(0, offer.optInt("retryCount", 0))

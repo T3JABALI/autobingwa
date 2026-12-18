@@ -13,7 +13,7 @@ const MAX_BUY = 100000
 const OWN_SENDER_FEE = 7000
 const OPT_OUT_LEN = 10       // keep the same as the app
 const MAX_TO = 5000
-const CHUNK = 200            // numbers per Onfon request
+const CHUNK = 50             // numbers per Onfon request
 const NAME_OK = /^[A-Z0-9]{3,11}$/
 
 const costFor = (n) => Math.ceil((n * RATE_CENTS) / 100)
@@ -52,39 +52,78 @@ export async function initSmsTables(pool) {
     payment_id TEXT UNIQUE, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
 }
 
-// Sends through Onfon in chunks. Returns which numbers were accepted and which were refused.
-async function onfonSend(sender, text, numbers) {
+const PARALLEL = 4          // batches sent at the same time
+const MAX_REQUESTS = 400    // safety cap per send
+
+// One request to Onfon. retry = true only when Onfon answered and refused the WHOLE request.
+// A timeout or network error is never retried, because the texts may already have been sent.
+async function onfonBatch(sender, text, part) {
   const accepted = [], refused = []
-  for (let i = 0; i < numbers.length; i += CHUNK) {
-    const part = numbers.slice(i, i + CHUNK)
-    try {
-      const r = await fetch(ONFON_URL, {
-        method: 'POST',
-        headers: { AccessKey: ONFON_ACCESS_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          SenderId: sender,
-          MessageParameters: part.map((n) => ({ Number: n, Text: text })),
-          ApiKey: ONFON_API_KEY, ClientId: ONFON_CLIENT_ID,
-        }),
-        signal: AbortSignal.timeout(30000),
-      })
-      const raw = await r.text()
-      let d = null
-      try { d = JSON.parse(raw) } catch { /* not json */ }
-      if (!r.ok || !d || Number(d.ErrorCode) !== 0) {
-        console.error('onfon refused', r.status, raw.slice(0, 300))
-        refused.push(...part)
-        continue
-      }
-      const rows = Array.isArray(d.Data) ? d.Data : []
-      const bad = new Set(rows.filter((x) => Number(x.MessageErrorCode) !== 0).map((x) => String(x.MobileNumber)))
-      part.forEach((n) => (bad.has(n) ? refused : accepted).push(n))
-    } catch (e) {
-      console.error('onfon', e.message)
-      refused.push(...part)
+  try {
+    const r = await fetch(ONFON_URL, {
+      method: 'POST',
+      headers: { AccessKey: ONFON_ACCESS_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        SenderId: sender,
+        MessageParameters: part.map((n) => ({ Number: n, Text: text })),
+        ApiKey: ONFON_API_KEY, ClientId: ONFON_CLIENT_ID,
+      }),
+      signal: AbortSignal.timeout(30000),
+    })
+    const raw = await r.text()
+    let d = null
+    try { d = JSON.parse(raw) } catch { /* not json */ }
+    if (!r.ok || !d || Number(d.ErrorCode) !== 0) {
+      console.error('onfon refused', part.length, 'number(s)', r.status, raw.slice(0, 300))
+      const why = d ? (d.ErrorDescription || d.ErrorMessage || d.Message || '') : ''
+      const reason = `Onfon (HTTP ${r.status}, code ${d && d.ErrorCode !== undefined ? d.ErrorCode : '?'}): ${why || raw.slice(0, 150) || 'no reply text'}`
+      return { accepted, refused: [...part], retry: true, reason }
+    }
+    const rows = Array.isArray(d.Data) ? d.Data : []
+    const badRows = rows.filter((x) => Number(x.MessageErrorCode) !== 0)
+    const bad = new Set(badRows.map((x) => String(x.MobileNumber)))
+    part.forEach((n) => (bad.has(n) ? refused : accepted).push(n))
+    const b = badRows[0]
+    const reason = b ? `Number ${b.MobileNumber}: ${b.MessageErrorDescription || b.MessageErrorCode}` : ''
+    return { accepted, refused, retry: false, reason }
+  } catch (e) {
+    console.error('onfon', e.message)
+    return { accepted, refused: [...part], retry: false, reason: 'Could not reach Onfon: ' + e.message }
+  }
+}
+
+// Sends a group. If Onfon refuses all of it, split it in half and send both halves at once.
+async function sendGroup(sender, text, part, budget, out) {
+  budget.used++
+  const r = await onfonBatch(sender, text, part)
+  out.accepted.push(...r.accepted)
+  if (r.reason && !out.reason) out.reason = r.reason
+  if (!r.refused.length) return
+  if (!r.retry || part.length === 1 || budget.used >= MAX_REQUESTS) {
+    out.refused.push(...r.refused)
+    return
+  }
+  const mid = Math.ceil(part.length / 2)
+  await Promise.all([
+    sendGroup(sender, text, part.slice(0, mid), budget, out),
+    sendGroup(sender, text, part.slice(mid), budget, out),
+  ])
+}
+
+async function onfonSend(sender, text, numbers) {
+  const out = { accepted: [], refused: [], reason: '' }
+  const budget = { used: 0 }
+  const groups = []
+  for (let i = 0; i < numbers.length; i += CHUNK) groups.push(numbers.slice(i, i + CHUNK))
+  let next = 0
+  const worker = async () => {
+    while (next < groups.length) {
+      const g = groups[next++]
+      await sendGroup(sender, text, g, budget, out)
     }
   }
-  return { accepted, refused }
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, groups.length) }, worker))
+  return out
 }
 
 export function mountSmsRoutes({ app, pool, daraja, stamp, password, normalizePhone, cfg }) {
@@ -296,7 +335,7 @@ export function mountSmsRoutes({ app, pool, daraja, stamp, password, normalizePh
       }
       const ins = await pool.query('INSERT INTO sms_sends (device_id,sender,text,recipients,parts,accepted,refused) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
         [deviceId, sender, text, to.length, parts, out.accepted.length, out.refused.length])
-      if (!out.accepted.length) return res.status(502).json({ error: 'The SMS gateway did not accept the message. Your credit was returned. Please try again.' })
+      if (!out.accepted.length) return res.status(502).json({ error: 'The SMS gateway did not accept the message. Your credit was returned.' + (out.reason ? ' Reason: ' + out.reason : '') })
       res.json({ ok: true, id: Number(ins.rows[0].id), sent: out.accepted.length, failed: out.refused.length, credit, sender })
     } catch (e) { console.error('sms send', e); res.status(500).json({ error: 'Could not send. Please try again.' }) }
   })

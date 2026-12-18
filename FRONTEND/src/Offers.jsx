@@ -218,12 +218,17 @@ export default function Offers({ offers = [], onSave = () => {}, onDelete = () =
     setSheet(null)
     flash('Saved')
   }
-  const toggle = useCallback((o) => {
+  const toggle = useCallback(async (o) => {
     if (o.enabled) {
       const deps = relyingOn(live.current.offers, o.id)
       if (deps.length) {
-        flash(`${deps.map((d) => d.name).join(', ')} uses this offer outside its time window. Change that window first.`)
-        return
+        const ok = await confirmDialog(
+          `${deps.map((d) => d.name).join(', ')} uses ${o.name} outside its time window. If you switch ${o.name} off, that time window will be switched off and ${deps.length > 1 ? 'those offers' : 'that offer'} will sell at all hours.`,
+          { title: 'Switch off offer?', confirmLabel: 'Switch off', danger: true }
+        )
+        if (!ok) return
+        // Same rule as delete: a window cannot rely on an offer that is off
+        deps.forEach((d) => live.current.onSave({ ...d, tw: { ...d.tw, on: false, altId: '' } }))
       }
     }
     live.current.onSave({ ...o, enabled: !o.enabled })
@@ -250,11 +255,12 @@ export default function Offers({ offers = [], onSave = () => {}, onDelete = () =
   const remove = useCallback(async (o) => {
     setCardMenu(null)
     const deps = relyingOn(live.current.offers, o.id)
-    if (deps.length) {
-      flash(`${deps.map((d) => d.name).join(', ')} uses this offer outside its time window. Change that window first.`)
-      return
-    }
-    if (await confirmDialog(`${o.name} will be removed for good.`, { title: 'Delete offer?', confirmLabel: 'Delete', danger: true })) {
+    const warn = deps.length
+      ? `${o.name} will be removed for good. ${deps.map((d) => d.name).join(', ')} uses it outside its time window, so the time window will be switched off and ${deps.length > 1 ? 'those offers' : 'that offer'} will sell at all hours.`
+      : `${o.name} will be removed for good.`
+    if (await confirmDialog(warn, { title: 'Delete offer?', confirmLabel: 'Delete', danger: true })) {
+      // Switch off the window on every offer that used this one as its alternative
+      deps.forEach((d) => live.current.onSave({ ...d, tw: { ...d.tw, on: false, altId: '' } }))
       live.current.onDelete(o.id)
       flash('Offer deleted')
     }

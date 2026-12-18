@@ -87,8 +87,9 @@ final class EngineRules {
         Matcher fm = FROM.matcher(p.raw);
         String seg = fm.find() ? fm.group(1) : "";
 
-        Phone found = findPhone(seg);
-        if (found == null) found = findPhone(p.account);
+        // Paybill: the customer is the Account Number. The payer's own phone is only a fallback.
+        Phone found = findPhone(p.account);
+        if (found == null) found = findPhone(seg);
         p.masked = found != null && found.masked;
                 p.maskedPhone = p.masked ? found.phone : "";
         p.name = ACCOUNT_WORDS.matcher(CANDIDATE.matcher(seg).replaceAll(""))

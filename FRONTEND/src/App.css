@@ -1959,3 +1959,38 @@ button, [role="tab"], [role="switch"] {
   }
 }
 /* ===== END FLAT PAGES ===== */
+/* ===== TOP BAR: start below the phone's status bar ===== */
+.app header.topbar,
+.app.slim-top header.topbar {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 28px) !important;
+}
+.app header.topbar {
+  min-height: 90px !important;
+  align-items: center !important;
+}
+.app.slim-top header.topbar {
+  min-height: 0 !important;
+}
+/* ===== END TOP BAR ===== */
+/* ===== HOME: compact header, scanner + eye beside the greeting ===== */
+.app:not(.slim-top) header.topbar {
+  min-height: 0 !important;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+}
+.app .hm-page.hm-s-home .hm-sec-head-acts {
+  position: fixed !important;
+  top: calc(env(safe-area-inset-top, 0px) + 24px) !important;
+  right: 14px !important;
+  left: auto !important;
+  width: auto !important;
+  margin: 0 !important;
+  z-index: 50 !important;
+}
+.app .hm-page.hm-s-home .hm-sec-acts .hm-icon,
+.app .hm-page.hm-s-home .hm-qrbtn {
+  width: 32px !important;
+  height: 32px !important;
+}
+/* ===== END HOME ===== */

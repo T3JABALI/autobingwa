@@ -18,7 +18,7 @@ export const USSD_PROFILES = {
     expressTimeoutSec: 20, advancedTimeoutSec: 30, stepTimeoutMs: 50, betweenMs: 0,
     executionDelayMs: 0, keyInputDelayMs: 0, initialDialDelayMs: 0,
     okButtonDelayMs: 0, failureCheckDelayMs: 0, screenStabilityMs: 50,
-    cleanupDelayMs: 50, inputRetries: 2, checkIntervalMs: 30, inputSearchMs: 100, rootNodeMs: 0,
+    cleanupDelayMs: 0, inputRetries: 2, checkIntervalMs: 30, inputSearchMs: 100, rootNodeMs: 0,
   },
 }
 
