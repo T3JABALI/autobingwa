@@ -579,9 +579,8 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
                         if (i == steps.length - 1) lastStepSent = true;
             Log.d(TAG, "TIMING step " + i + " typed and sent in " + (sentAt - typeStart) + "ms");
             nap(failureCheckDelayMs);
-   if (!learn && i < steps.length - 1) {
-    carry = resendIfStuck(d.text, value);
-}
+            // A step is typed ONCE. If no screen comes back, the timeout path redials safely
+            // (nothing is bought before the last step). Typing again here could land on the next screen.
         }
         return r;
     }

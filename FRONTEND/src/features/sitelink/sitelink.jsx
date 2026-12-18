@@ -10,6 +10,8 @@ const STORE_KEY = 'ab-sitelink'
 const USERNAME_RE = /^[a-z0-9][a-z0-9_-]{2,19}$/
 const RESERVED = ['admin', 'api', 'app', 'login', 'signup', 'support', 'help', 'store', 'shop',
   'settings', 'www', 'autobingwa', 'offers', 'privacy', 'terms']
+// Only offers below this price can be sold in the online store
+const STORE_LIMIT = 500
 
 
 const FILTERS = [
@@ -70,17 +72,16 @@ function inRange(ts, id) {
 const timeOf = (ts) => new Date(ts).toLocaleTimeString('en-KE', { hour: 'numeric', minute: '2-digit' })
 const kes = (n) => Number(n).toLocaleString('en-KE')
 
-/* ---------- payout helpers ---------- */
-function payoutError(mode, raw) {
+/* ---------- payout helpers: the agent is paid to an M-Pesa phone number ---------- */
+function payoutError(raw) {
   const v = raw.replace(/\s+/g, '')
   if (!v) return ''
-  if (mode === 'till') return /^\d{5,7}$/.test(v) ? '' : 'A till number has 5 to 7 digits.'
   return /^(07|01)\d{8}$/.test(v) ? '' : 'Enter a number like 0712 345 678.'
 }
-const payoutValid = (mode, raw) => !!raw.trim() && !payoutError(mode, raw)
+const payoutValid = (raw) => !!raw.trim() && !payoutError(raw)
 
 function showPayout(p) {
-  return p && p.mode === 'till' && p.number ? `Till ${p.number}` : ''
+  return p && p.mode === 'phone' && p.number ? `M-Pesa ${p.number}` : ''
 }
 
 /* ---------- icons ---------- */
@@ -129,19 +130,20 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
   const [copied, setCopied] = useState(false)
   const [query, setQuery] = useState('')
   const [range, setRange] = useState('today')
-  const [form, setForm] = useState({ name: '', username: '', tagline: '', phone: '', mode: 'till', number: '' })
+  const [form, setForm] = useState({ name: '', username: '', tagline: '', phone: '', number: '' })
 
   useEffect(() => {
     try { localStorage.setItem(STORE_KEY, JSON.stringify({ picked: data.picked || [] })) } catch { /* storage full */ }
   }, [data])
 
   const offers = useMemo(() => readOffers(offersProp), [offersProp])
-  const sellable = offers.filter(o => o.enabled)
+  // Only enabled offers below KES 500 can be sold in the online store
+  const sellable = offers.filter(o => o.enabled && o.price < STORE_LIMIT)
   const stock = picked
     .map(id => offers.find(o => String(o.id) === String(id)))
-    .filter(Boolean)
+    .filter(o => o && o.price < STORE_LIMIT)
 
-      /* ---------- the server holds the store ---------- */
+  /* ---------- the server holds the store ---------- */
   async function loadMe() {
     try {
       const r = await api('GET', '/sitelink/me')
@@ -166,11 +168,11 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
     try {
       const r = await api('GET', '/sitelink/orders?range=30d')
       setPurchases(r.orders || [])
-            saveSitelinkContacts(r.orders || [])
+      saveSitelinkContacts(r.orders || [])
       writeCache(cacheKey, { purchases: r.orders || [] })
     } catch (e) { /* keep the last list */ }
   }
-   useEffect(() => {
+  useEffect(() => {
     loadMe()
     window.addEventListener('online', loadMe)
     return () => window.removeEventListener('online', loadMe)
@@ -214,18 +216,19 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
     const t = setInterval(loadOrders, 20000)
     return () => clearInterval(t)
   }, [store && store.username])
+
   /* ---------- store details ---------- */
   const uname = form.username
   const unameError = !uname ? ''
     : !USERNAME_RE.test(uname) ? 'Use 3 to 20 characters: letters, numbers, - or _.'
     : RESERVED.includes(uname) ? 'That name is reserved. Try another.' : ''
-  const numError = payoutError(form.mode, form.number)
+  const numError = payoutError(form.number)
   const phoneError = form.phone.trim() && !/^(07|01)\d{8}$/.test(form.phone.replace(/\s+/g, ''))
     ? 'Enter a number like 0712 345 678, or leave it empty.' : ''
   const nameBad = !store && nameCheck !== '' && nameCheck !== 'ok' && nameCheck !== 'checking'
   const nameOk = store ? true : nameCheck === 'ok'
   const canSave = form.name.trim().length >= 2 && uname && !unameError && nameOk && !phoneError
-    && payoutValid(form.mode, form.number) && !busy
+    && payoutValid(form.number) && !busy
 
   const view = editing ? form : (store || form)
   const shownName = view.name.trim()
@@ -237,7 +240,7 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
   function startEdit() {
     setForm({
       name: store.name, username: store.username, tagline: store.tagline || '', phone: store.phone || '',
-      mode: 'till', number: store.payout?.mode === 'till' ? store.payout.number : '',
+      number: store.payout?.mode === 'phone' ? store.payout.number : '',
     })
     setEditing(true)
   }
@@ -248,7 +251,7 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
     setNote('')
     const body = {
       name: form.name.trim(), tagline: form.tagline.trim(), phone: form.phone.replace(/\s+/g, ''),
-      payout: { mode: form.mode, number: form.number.replace(/\s+/g, '') },
+      payout: { mode: 'phone', number: form.number.replace(/\s+/g, '') },
     }
     try {
       if (store) await api('PUT', '/sitelink', body)
@@ -346,7 +349,7 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
           <h1>Sitelink</h1>
           <p>{store && !editing ? `${DOMAIN}/${store.username}` : 'Your own store link for customers'}</p>
         </div>
-          </header>
+      </header>
 
       {note && <p className="sl-note" role="alert">{note}</p>}
       {syncErr && store && <p className="sl-note" role="alert">Your store offers were not updated: {syncErr}</p>}
@@ -374,9 +377,9 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
               <span className={`sl-chip-status ${isOpen ? 'live' : ''}`}>{isOpen ? 'Live' : 'Paused'}</span>
             </div>
 
-      <div className="sl-biglink">
-  <span>{DOMAIN}/<b className={view.username ? '' : 'ph'}>{shownUser}</b></span>
-</div>
+            <div className="sl-biglink">
+              <span>{DOMAIN}/<b className={view.username ? '' : 'ph'}>{shownUser}</b></span>
+            </div>
 
             {store && !editing && (
               <div className="sl-hero-actions">
@@ -400,8 +403,8 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
               </div>
               <div className="sl-r">
                 <div>
-                  <b>Your till number</b>
-                  <small className={showPayout(store.payout) ? '' : 'warn'}>{showPayout(store.payout) || 'Not set. Customers cannot buy until you add your till.'}</small>
+                  <b>Your payout number</b>
+                  <small className={showPayout(store.payout) ? '' : 'warn'}>{showPayout(store.payout) || 'Not set. Customers cannot buy until you add the M-Pesa number that receives your sales.'}</small>
                 </div>
                 <button type="button" className="sl-link-btn" onClick={startEdit}>{showPayout(store.payout) ? 'Change' : 'Add'}</button>
               </div>
@@ -418,7 +421,7 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
           {editing && (
             <form className="sl-form" onSubmit={saveStore}>
               <h3>{store ? 'Edit store details' : 'Set up your store'}</h3>
-              <p className="sl-sub">Customers get an order on your link, pay your till, and the app sends their offer automatically.</p>
+              <p className="sl-sub">Customers open your link and get an M-Pesa prompt on their phone. The full amount of each sale is sent to your number straight away, and the app sends their offer automatically.</p>
 
               <label className="sl-field">Store name
                 <input value={form.name} maxLength={40} placeholder="e.g. Mwangi Data Hub"
@@ -452,11 +455,11 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
                   {phoneError || 'Customers can call or WhatsApp you from your store page.'}
                 </small>
               </label>
-              <label className="sl-field">Your Buy Goods till number
-                <input value={form.number} inputMode="numeric" maxLength={7} placeholder="e.g. 3062600"
-                  onChange={e => setField('number', e.target.value.replace(/[^0-9]/g, ''))} />
+              <label className="sl-field">M-Pesa number that receives your sales
+                <input value={form.number} inputMode="tel" maxLength={14} placeholder="e.g. 0712 345 678"
+                  onChange={e => setField('number', e.target.value.replace(/[^0-9 ]/g, ''))} />
                 <small className={numError ? 'err' : ''}>
-                  {numError || 'Customers pay this till directly, so your money comes straight to you. Keep AutoBingwa running with automation on.'}
+                  {numError || 'Each sale is sent here as soon as the customer pays. You can change this number any time. Keep AutoBingwa running with automation on so offers are sent.'}
                 </small>
               </label>
 
@@ -483,8 +486,8 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
                 <div className="sl-empty">
                   <b>{sellable.length ? 'Your store has no offers yet' : 'You have no offers to sell yet'}</b>
                   <p>{sellable.length
-                    ? 'Pick the offers customers can buy from your link.'
-                    : 'Create offers on the Offers page, then come back to add them to your store.'}</p>
+                    ? 'Pick the offers customers can buy from your link. Only offers below KES 500 can be sold here.'
+                    : 'Only offers below KES 500 can be sold in the store. Create one on the Offers page, then come back to add it.'}</p>
                   {sellable.length === 0 && onOpenOffers &&
                     <button type="button" className="sl-btn ghost" onClick={onOpenOffers}>Go to Offers</button>}
                 </div>
@@ -511,7 +514,7 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
 
       {tab === 'purchases' && (
         <section>
-    
+
           <div className="sl-filters" role="group" aria-label="Period">
             {counts.map(f => (
               <button key={f.id} type="button" className={`sl-fchip ${range === f.id ? 'on' : ''}`}
@@ -571,11 +574,11 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
         <div className="sl-scrim" onClick={() => setSheet(false)}>
           <div className="sl-sheet" role="dialog" aria-label="Choose offers" onClick={e => e.stopPropagation()}>
             <div className="sl-sheet-head">
-              <div><b>Choose offers for your store</b><small>{picked.length} selected</small></div>
+              <div><b>Choose offers for your store</b><small>{stock.length} selected · only offers below KES 500</small></div>
               <button type="button" className="sl-btn primary small" onClick={() => setSheet(false)}>Done</button>
             </div>
             {sellable.length === 0 ? (
-              <div className="sl-empty"><b>No enabled offers</b><p>Add or enable offers on the Offers page first.</p></div>
+              <div className="sl-empty"><b>No offers below KES 500</b><p>Add or enable offers below KES 500 on the Offers page first.</p></div>
             ) : (
               <>
                 <div className="sl-chips">

@@ -4,7 +4,35 @@ import { storePage, notFoundPage } from './sitelinkPage.js'
 import path from 'path'
 import { fileURLToPath } from 'url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-
+// ---------- Sitelink's own live paybill. Separate from the token and subscription setup. ----------
+const SL = {
+  KEY: process.env.SL_CONSUMER_KEY, SECRET: process.env.SL_CONSUMER_SECRET, PASSKEY: process.env.SL_PASSKEY,
+  SHORTCODE: process.env.SL_SHORTCODE, INITIATOR: process.env.SL_INITIATOR_NAME,
+  CREDENTIAL: process.env.SL_SECURITY_CREDENTIAL, B2C_ON: process.env.SL_B2C_ENABLED === 'true',
+}
+const SL_BASE = 'https://api.safaricom.co.ke'
+const slReady = () => !!(SL.KEY && SL.SECRET && SL.PASSKEY && SL.SHORTCODE)
+const slStamp = () => new Date(Date.now() + 3 * 3600000).toISOString().replace(/[-:T]/g, '').slice(0, 14)
+const slPassword = (ts) => Buffer.from(`${SL.SHORTCODE}${SL.PASSKEY}${ts}`).toString('base64')
+let slToken = { value: '', until: 0 }
+async function slAccessToken() {
+  if (slToken.value && Date.now() < slToken.until) return slToken.value
+  const auth = Buffer.from(`${SL.KEY}:${SL.SECRET}`).toString('base64')
+  const r = await fetch(`${SL_BASE}/oauth/v1/generate?grant_type=client_credentials`, {
+    headers: { Authorization: `Basic ${auth}` }, signal: AbortSignal.timeout(20000) })
+  if (!r.ok) throw new Error('Sitelink Daraja auth failed (' + r.status + ')')
+  const d = await r.json()
+  slToken = { value: d.access_token, until: Date.now() + (Number(d.expires_in) - 60) * 1000 }
+  return slToken.value
+}
+async function slDaraja(path, body) {
+  const r = await fetch(SL_BASE + path, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await slAccessToken()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(20000) })
+  const text = await r.text()
+  try { return JSON.parse(text) } catch { return { errorMessage: 'M-Pesa replied (' + r.status + ') with an unreadable response.' } }
+}
 const DOMAIN = process.env.SITELINK_DOMAIN || 'autobingwaapp.co.ke'
 const FEE_PCT = Math.min(50, Math.max(0, Number(process.env.SITELINK_FEE_PERCENT) || 0))
 const USERNAME_RE = /^[a-z0-9][a-z0-9_-]{2,19}$/
@@ -87,6 +115,14 @@ export async function initSitelinkTables(pool) {
   await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ')
   await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS till TEXT')
   await pool.query("CREATE INDEX IF NOT EXISTS sitelink_orders_awaiting ON sitelink_orders (sitelink_id, price) WHERE status='awaiting'")
+    await pool.query("ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS payout_phone TEXT NOT NULL DEFAULT ''")
+  await pool.query("ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS payout_status TEXT NOT NULL DEFAULT 'none'")
+  await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS payout_ref TEXT')
+  await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS payout_conv TEXT')
+  await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS payout_receipt TEXT')
+  await pool.query("ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS payout_msg TEXT NOT NULL DEFAULT ''")
+  await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS payout_tries INT NOT NULL DEFAULT 0')
+  await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS payout_at TIMESTAMPTZ')
 }
 
 export function mountSitelinkRoutes(ctx) {
@@ -121,7 +157,7 @@ export function mountSitelinkRoutes(ctx) {
 
   const getStore = async (userId) => (await pool.query('SELECT * FROM sitelinks WHERE user_id=$1', [String(userId)])).rows[0]
   const openState = (s) => !s.is_open ? { status: 'closed', reason: 'paused' }
-    : s.payout_mode !== 'till' ? { status: 'closed', reason: 'no-till' }
+    : s.payout_mode !== 'phone' ? { status: 'closed', reason: 'no-till' }
     : { status: 'open', reason: '' }
   /* ---------- agent side (signed in to the app) ---------- */
 
@@ -149,11 +185,10 @@ export function mountSitelinkRoutes(ctx) {
     }
     if (creating || b.payout !== undefined) {
       const po = b.payout || {}
-      const num = String(po.number || '').replace(/\s+/g, '')
-      const err = payoutError('till', num)
-      if (err) return { error: err }
-      out.payout_mode = 'till'
-      out.payout_number = num
+      const p = normalizePhone(String(po.number || ''))
+      if (!p) return { error: 'Enter the M-Pesa number that receives your sales, like 0712 345 678.' }
+      out.payout_mode = 'phone'
+      out.payout_number = p
     }
     if (b.open !== undefined) out.is_open = !!b.open
     return out
@@ -175,11 +210,11 @@ export function mountSitelinkRoutes(ctx) {
     try {
       const s = await getStore(req.agent.id)
       if (!s) return res.json({ store: null })
-      const offers = (await pool.query('SELECT offer_id AS id, name, category, price FROM sitelink_offers WHERE sitelink_id=$1 ORDER BY pos', [s.id])).rows
+      const offers = (await pool.query('SELECT offer_id AS id, name, category, price FROM sitelink_offers WHERE sitelink_id=$1 AND price < 500 ORDER BY pos', [s.id])).rows
       const st = openState(s)
       res.json({
         store: { username: s.username, name: s.name, tagline: s.tagline, phone: local(s.phone), open: s.is_open,
-          payout: { mode: s.payout_mode, number: s.payout_number }, link: 'https://' + DOMAIN + '/' + s.username },
+          payout: { mode: s.payout_mode, number: s.payout_mode === 'phone' ? local(s.payout_number) : s.payout_number }, link: 'https://' + DOMAIN + '/' + s.username },
         offers, status: st.status, reason: st.reason })
     } catch (e) { console.error('sitelink me', e); res.status(500).json(FAIL) }
   })
@@ -243,7 +278,7 @@ export function mountSitelinkRoutes(ctx) {
           return res.status(400).json({ error: 'Each offer needs a name and a price.' })
         const bad = ussdError(ussd)
         if (bad) return res.status(400).json({ error: '"' + name + '": ' + bad })
-        if (seen.has(id)) continue
+           if (seen.has(id) || price >= 500) continue // the online store sells offers below KES 500 only
         seen.add(id)
         rows.push([s.id, id, name, str(o.category, 30) || 'Data', price, ussd, rows.length])
       }
@@ -447,16 +482,17 @@ export function mountSitelinkRoutes(ctx) {
   /* ---------- paying ---------- */
 
   async function markPaid(id, receipt) {
-    await pool.query("UPDATE sitelink_orders SET status='paid', receipt=$2, paid_at=now() WHERE id=$1 AND status='pending'", [id, receipt || null])
+    const r = await pool.query("UPDATE sitelink_orders SET status='paid', receipt=$2, paid_at=now() WHERE id=$1 AND status='pending'", [id, receipt || null])
+    if (r.rowCount) payOut(id).catch((e) => console.error('sitelink payout', e.message)) // the agent is paid as soon as the money is in
   }
 
   // If the callback never arrived, ask Safaricom directly (after 40 seconds)
   async function checkOrder(o) {
     if (o.status !== 'pending' || !o.checkout_id) return o
     if (Date.now() - new Date(o.created_at).getTime() < 40000) return o
-    const ts = stamp()
-    const q = await daraja('/mpesa/stkpushquery/v1/query', {
-      BusinessShortCode: SHORTCODE, Password: password(ts), Timestamp: ts, CheckoutRequestID: o.checkout_id })
+    const ts = slStamp()
+    const q = await slDaraja('/mpesa/stkpushquery/v1/query', {
+      BusinessShortCode: SL.SHORTCODE, Password: slPassword(ts), Timestamp: ts, CheckoutRequestID: o.checkout_id })
     if (q.ResultCode === undefined) return o
     const code = Number(q.ResultCode)
     if (code === 0) await markPaid(o.id, o.checkout_id)
@@ -479,7 +515,7 @@ export function mountSitelinkRoutes(ctx) {
   async function loadStore(username) {
     const s = (await pool.query('SELECT * FROM sitelinks WHERE username=$1', [username])).rows[0]
     if (!s) return null
-    const offers = (await pool.query('SELECT offer_id AS id, name, category, price FROM sitelink_offers WHERE sitelink_id=$1 ORDER BY pos', [s.id])).rows
+    const offers = (await pool.query('SELECT offer_id AS id, name, category, price FROM sitelink_offers WHERE sitelink_id=$1 AND price < 500 ORDER BY pos', [s.id])).rows
     return { s, offers }
   }
   const publicData = (s, offers) => ({
@@ -504,31 +540,49 @@ export function mountSitelinkRoutes(ctx) {
       const b = req.body || {}
       const st = await loadStore(String(b.username || '').toLowerCase())
       if (!st) return res.status(404).json({ error: 'Store not found.' })
-      const o = (await pool.query('SELECT * FROM sitelink_offers WHERE sitelink_id=$1 AND offer_id=$2', [st.s.id, str(b.offerId, 64)])).rows[0]
+      const o = (await pool.query('SELECT * FROM sitelink_offers WHERE sitelink_id=$1 AND offer_id=$2 AND price < 500', [st.s.id, str(b.offerId, 64)])).rows[0]
       if (!o) return res.status(404).json({ error: 'That offer is no longer in this store.' })
       const payer = normalizePhone(b.payerPhone)
       if (!payer) return res.status(400).json({ error: 'Enter the M-Pesa number you will pay from, for example 0712 345 678.' })
       const recipient = b.forOther ? normalizePhone(b.recipientPhone) : payer
       if (!recipient) return res.status(400).json({ error: 'Enter a valid number to receive the offer.' })
       if (!st.s.is_open) return res.status(409).json({ error: 'This store is closed right now.' })
-      if (st.s.payout_mode !== 'till' || !st.s.payout_number) return res.status(409).json({ error: 'This store cannot take orders yet. Contact the seller.' })
+      if (st.s.payout_mode !== 'phone' || !st.s.payout_number) return res.status(409).json({ error: 'This store cannot take orders yet. Contact the seller.' })
+      if (!slReady()) return res.status(503).json({ error: 'Payments are not ready yet. Try again later.' })
 
-      // The same payer with the same amount already waiting: show that order again, or ask them to finish it first
+      // Same payer and offer already waiting for the PIN: show that order again instead of sending a second prompt
       const open = (await pool.query(
-        "SELECT id, offer_id, recipient_phone FROM sitelink_orders WHERE sitelink_id=$1 AND payer_phone=$2 AND price=$3 AND status='awaiting' AND expires_at > now() ORDER BY created_at DESC LIMIT 1",
+        "SELECT id, offer_id, recipient_phone FROM sitelink_orders WHERE sitelink_id=$1 AND payer_phone=$2 AND price=$3 AND status='pending' AND created_at > now() - interval '2 minutes' ORDER BY created_at DESC LIMIT 1",
         [st.s.id, payer, o.price])).rows[0]
       if (open) {
         if (open.offer_id === o.offer_id && open.recipient_phone === recipient) return res.json({ orderId: open.id })
-        return res.status(409).json({ error: 'You already have an order of KES ' + o.price + ' waiting for payment. Pay it first, or wait a few minutes for it to expire.' })
+        return res.status(409).json({ error: 'You already have a payment prompt waiting on your phone. Finish it, or wait a minute and try again.' })
       }
       const recent = await pool.query("SELECT count(*)::int AS n FROM sitelink_orders WHERE payer_phone=$1 AND created_at > now() - interval '10 minutes'", [payer])
       if (recent.rows[0].n >= 5) return res.status(429).json({ error: 'Too many attempts. Wait a few minutes and try again.' })
 
       const id = crypto.randomUUID()
+      // payout_phone is the agent's number at this moment, so a later change cannot redirect this sale
       await pool.query(
-        `INSERT INTO sitelink_orders (id, sitelink_id, offer_id, offer_name, ussd, price, fee, customer_name, payer_phone, recipient_phone, status, direct, expires_at, till)
-         VALUES ($1,$2,$3,$4,$5,$6,0,'M-Pesa customer',$7,$8,'awaiting',true, now() + interval '10 minutes', $9)`,
+        `INSERT INTO sitelink_orders (id, sitelink_id, offer_id, offer_name, ussd, price, fee, customer_name, payer_phone, recipient_phone, status, direct, payout_phone)
+         VALUES ($1,$2,$3,$4,$5,$6,0,'M-Pesa customer',$7,$8,'pending',true,$9)`,
         [id, st.s.id, o.offer_id, o.name, o.ussd, o.price, payer, recipient, st.s.payout_number])
+
+      const ts = slStamp()
+      let d
+      try {
+        d = await slDaraja('/mpesa/stkpush/v1/processrequest', {
+          BusinessShortCode: SL.SHORTCODE, Password: slPassword(ts), Timestamp: ts,
+          TransactionType: 'CustomerPayBillOnline', Amount: o.price, PartyA: payer, PartyB: SL.SHORTCODE, PhoneNumber: payer,
+          CallBackURL: `${CALLBACK_BASE}/pay/sitelink/callback/${CALLBACK_SECRET}`,
+          AccountReference: 'Sitelink', TransactionDesc: 'Sitelink' })
+      } catch (e) { d = { errorMessage: 'Could not reach M-Pesa. Try again.' } }
+      if (d.ResponseCode !== '0') {
+        console.error('sitelink stk refused', d)
+        await pool.query("UPDATE sitelink_orders SET status='cancelled', message=$2 WHERE id=$1", [id, str(d.errorMessage || d.ResponseDescription || 'M-Pesa refused the request.', 200)])
+        return res.status(502).json({ error: d.errorMessage || d.ResponseDescription || 'M-Pesa could not send the prompt. Try again.' })
+      }
+      await pool.query('UPDATE sitelink_orders SET checkout_id=$2 WHERE id=$1', [id, d.CheckoutRequestID])
       res.json({ orderId: id })
     } catch (e) { console.error('sitelink order', e); res.status(500).json({ error: 'Could not create your order.' }) }
   })
@@ -540,7 +594,7 @@ export function mountSitelinkRoutes(ctx) {
       await expireAwaiting()
       let o = await find()
       if (!o) return res.status(404).json({ error: 'Not found.' })
-      if (!o.direct) o = await checkOrder(o) // orders from the old STK flow
+      o = await checkOrder(o) // asks Safaricom if the callback never arrived
       if (o.status === 'paid') { await expireOffline(); o = await find() }
       const stalled = o.status === 'delivering' && (!o.claimed_at || Date.now() - new Date(o.claimed_at).getTime() > 6 * MIN)
       const left = o.status === 'awaiting' && o.expires_at ? Math.max(0, new Date(o.expires_at).getTime() - Date.now()) : 0
@@ -573,7 +627,81 @@ export function mountSitelinkRoutes(ctx) {
       }
     } catch (e) { console.error('sitelink callback', e) }
   })
+  /* ---------- paying the agent (B2C) ---------- */
 
+  // Sends the sale to the agent's phone. Safe to call more than once: only one call can claim an order.
+  async function payOut(id) {
+    if (!SL.B2C_ON || !SL.INITIATOR || !SL.CREDENTIAL || !slReady()) return
+    const r = await pool.query(
+      `UPDATE sitelink_orders SET payout_status='sending', payout_tries=payout_tries+1, payout_at=now()
+       WHERE id=$1 AND payout_phone<>'' AND status IN ${PAID_STATES} AND payout_status IN ('none','retry') AND payout_tries < 5
+       RETURNING id, price, payout_phone, offer_name`, [id])
+    const o = r.rows[0]
+    if (!o) return
+    const ref = crypto.randomUUID()
+    await pool.query('UPDATE sitelink_orders SET payout_ref=$2 WHERE id=$1', [id, ref])
+    let d
+    try {
+      d = await slDaraja('/mpesa/b2c/v3/paymentrequest', {
+        OriginatorConversationID: ref, InitiatorName: SL.INITIATOR, SecurityCredential: SL.CREDENTIAL,
+        CommandID: 'BusinessPayment', Amount: o.price, PartyA: SL.SHORTCODE, PartyB: o.payout_phone,
+        Remarks: 'Sitelink sale', Occasion: 'Sitelink',
+        QueueTimeOutURL: `${CALLBACK_BASE}/pay/sitelink/b2c/timeout/${CALLBACK_SECRET}`,
+        ResultURL: `${CALLBACK_BASE}/pay/sitelink/b2c/result/${CALLBACK_SECRET}` })
+    } catch (e) {
+      // We cannot tell if Safaricom got it. Never retry on its own, or the agent could be paid twice.
+      await pool.query("UPDATE sitelink_orders SET payout_status='check', payout_msg=$2 WHERE id=$1", [id, 'No answer from M-Pesa. Check the paybill statement before paying again.'])
+      return
+    }
+    if (d.ResponseCode === '0') {
+      await pool.query('UPDATE sitelink_orders SET payout_conv=$2 WHERE id=$1', [id, str(d.ConversationID, 64)])
+      return // the result arrives on the result URL
+    }
+    // Refused straight away, so nothing was sent and it is safe to try again
+    console.error('sitelink b2c refused', d)
+    await pool.query("UPDATE sitelink_orders SET payout_status='retry', payout_msg=$2 WHERE id=$1", [id, str(d.errorMessage || d.ResponseDescription || 'M-Pesa refused the payout.', 200)])
+  }
+
+  // Safaricom tells us how the payout went
+  app.post('/pay/sitelink/b2c/result/:secret', async (req, res) => {
+    res.json({ ResultCode: 0, ResultDesc: 'Accepted' })
+    if (req.params.secret !== CALLBACK_SECRET) return
+    try {
+      const r = req.body && req.body.Result
+      if (!r || !r.OriginatorConversationID) return
+      const ref = String(r.OriginatorConversationID)
+      if (Number(r.ResultCode) === 0) {
+        await pool.query("UPDATE sitelink_orders SET payout_status='paid', payout_receipt=$2, payout_msg='' WHERE payout_ref=$1 AND payout_status IN ('sending','check')",
+          [ref, str(r.TransactionID, 30)])
+      } else {
+        await pool.query("UPDATE sitelink_orders SET payout_status=CASE WHEN payout_tries < 5 THEN 'retry' ELSE 'failed' END, payout_msg=$2 WHERE payout_ref=$1 AND payout_status IN ('sending','check')",
+          [ref, str(r.ResultDesc || 'The payout failed.', 200)])
+      }
+    } catch (e) { console.error('sitelink b2c result', e) }
+  })
+
+  // No answer in time: the real result may still come, so only mark it for checking
+  app.post('/pay/sitelink/b2c/timeout/:secret', async (req, res) => {
+    res.json({ ResultCode: 0, ResultDesc: 'Accepted' })
+    if (req.params.secret !== CALLBACK_SECRET) return
+    try {
+      const r = req.body && req.body.Result
+      if (!r || !r.OriginatorConversationID) return
+      await pool.query("UPDATE sitelink_orders SET payout_status='check', payout_msg='M-Pesa timed out. Check the paybill statement.' WHERE payout_ref=$1 AND payout_status='sending'", [String(r.OriginatorConversationID)])
+    } catch (e) { console.error('sitelink b2c timeout', e) }
+  })
+
+  // Every minute: pay anything waiting (for example while B2C was switched off), retry refused payouts
+  async function payoutSweep() {
+    if (!SL.B2C_ON) return
+    await pool.query("UPDATE sitelink_orders SET payout_status='check', payout_msg='No result from M-Pesa. Check the paybill statement.' WHERE payout_status='sending' AND payout_at < now() - interval '10 minutes'")
+    const r = await pool.query(
+      `SELECT id FROM sitelink_orders WHERE payout_phone<>'' AND status IN ${PAID_STATES}
+       AND payout_status IN ('none','retry') AND payout_tries < 5 AND (payout_at IS NULL OR payout_at < now() - interval '1 minute')
+       ORDER BY paid_at LIMIT 10`)
+    for (const x of r.rows) await payOut(x.id)
+  }
+  setInterval(() => { payoutSweep().catch((e) => console.error('sitelink payout sweep', e.message)) }, MIN)
   /* ---------- admin: money owed to agents ---------- */
 
   // Everything the customer paid to the till is owed to the agent, delivered or not.

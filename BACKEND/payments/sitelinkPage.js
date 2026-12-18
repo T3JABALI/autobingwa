@@ -204,7 +204,7 @@ const SCRIPT = String.raw`
   }
 
   function paintHint() {
-    $('bh').textContent = 'Next you will see the till to pay KES ' + kes(cur.price) + '. ' +
+    $('bh').textContent = 'A payment prompt for KES ' + kes(cur.price) + ' will be sent to the number you pay from. ' +
       (mode === 'other' ? 'The offer will be sent to the second number.' : 'The offer will be sent to the number you pay from.');
   }
   function setMode(m) {
@@ -255,7 +255,7 @@ const SCRIPT = String.raw`
     $('bt').textContent = o.name;
     $('bp').textContent = 'KES ' + kes(o.price);
     $('bform').hidden = false; $('bstate').hidden = true; $('bpay').hidden = true;
-    $('be').textContent = ''; $('bg').disabled = false; $('bg').textContent = 'Continue';
+    $('be').textContent = ''; $('bg').disabled = false; $('bg').textContent = 'Send payment prompt';
     $('fp').value = ''; $('fr').value = '';
     setMode('me');
     paintHint();
@@ -285,7 +285,10 @@ const SCRIPT = String.raw`
       if (s.status === 'review') return state('warn', 'Checking your order', 'Kindly contact the seller if the offer does not arrive.', true, what);
       if (s.status === 'expired') return state('bad', 'Order expired', 'We did not receive your payment in time. If you already paid, contact the seller. If not, start a new order.', true, what);
       if (s.status === 'cancelled') return state('bad', 'Payment not completed', s.message || 'You were not charged.', true);
-      if (s.status === 'awaiting') showPay(s);
+      if (s.status === 'pending') {
+        state('wait', 'Check your phone', 'A M-Pesa prompt for KES ' + kes(s.price) + ' was sent to ' + show(s.from) + '. Enter your M-Pesa PIN to pay. This page updates by itself.', false);
+        $('sx').hidden = false; // lets them close the page and come back later
+      } else if (s.status === 'awaiting') showPay(s);
       else if (s.stalled) state('warn', 'Not confirmed yet', 'If you have not received your offer, kindly contact the seller. Please do not pay again.', true, what);
       else state('wait', 'Payment received', 'Kindly wait as we send your offer...', false);
       if (n >= 400) return state('warn', 'Taking longer than usual', 'Kindly contact the seller if the offer does not arrive.', true, what);
@@ -397,7 +400,7 @@ ${LOGO ? `<style>.olg{display:block;background-image:url("${LOGO}")}</style>` : 
   <h2>Choose an offer</h2>
   <div class="chips" id="chips"></div>
   <div class="list" id="list"></div>
-  <p class="foot">Pay the seller's till with M-Pesa. Your offer is sent right after payment.</p>
+  <p class="foot">You will get an M-Pesa prompt on your phone. Enter your PIN and your offer is sent right after payment.</p>
   <footer class="hx">
     <p class="hx-by">Powered by</p>
     <h3 class="hx-name">HYBRIX CODEWORKS</h3>
@@ -426,7 +429,7 @@ ${LOGO ? `<style>.olg{display:block;background-image:url("${LOGO}")}</style>` : 
     <label id="lr" hidden>Number to receive the offer<input id="fr" inputmode="tel" placeholder="0712 345 678"></label>
     <p class="hint" id="bh"></p>
     <p class="err" id="be"></p>
-    <div class="row"><button class="ghost" id="bc" type="button">Cancel</button><button class="go" id="bg" type="button">Continue</button></div>
+    <div class="row"><button class="ghost" id="bc" type="button">Cancel</button><button class="go" id="bg" type="button">Send payment prompt</button></div>
   </div>
   <div id="bpay" hidden>
     <h3 id="pt"></h3>
