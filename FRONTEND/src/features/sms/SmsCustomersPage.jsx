@@ -21,7 +21,7 @@ async function call(path, opts = {}) {
   let r
   try {
     r = await fetch(API + path, { ...rest, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
-  } catch { throw new Error('No internet connection. Please try again.') }
+  } catch { throw new Error('The connection was lost. If the message was already sent, your credit and history will update shortly. Reopen this page to check before sending again.') }
   const d = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(d.error || 'Something went wrong. Please try again.')
   return d
@@ -78,6 +78,7 @@ function smsParts(text) {
   return len <= one ? 1 : Math.ceil(len / multi)
 }
 const NAME_OK = /^[A-Za-z0-9]{3,11}$/
+const MAX_TO = 100000 // must match the server
 const when = (t) => new Date(t).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 const P = {
@@ -302,6 +303,7 @@ const left = Math.max(0, limit - len)
 const pct = clean ? Math.min(100, (len / limit) * 100) : 0
   const blocker = !text.trim() ? 'Write your message first.'
     : !recipients.list.length ? 'Add at least one customer.'
+    : recipients.list.length > MAX_TO ? `Send to at most ${MAX_TO.toLocaleString('en-KE')} customers at a time. Remove ${(recipients.list.length - MAX_TO).toLocaleString('en-KE')}.`
     : short > 0 ? `You need ${short.toLocaleString('en-KE')} more SMS credit.` : ''
 
   const flash = (m) => setNote(m)
@@ -311,6 +313,13 @@ const pct = clean ? Math.min(100, (len / limit) * 100) : 0
     try {
       const r = await smsApi.send({ text: text.trim(), to: recipients.list })
       setCredit(r.credit)
+      if (r.queued) {
+        setText(''); setPicked([]); setPasted('')
+        setSheet(null); setView('home')
+        flash(`Sending to ${r.count.toLocaleString('en-KE')} customers in the background. Your history and credit refunds update when it finishes.`)
+        setTimeout(refresh, 90000); setTimeout(refresh, 240000); setTimeout(refresh, 480000)
+        return
+      }
       setHistory((h) => [{ id: r.id, text: text.trim(), count: r.sent, parts, sender: r.sender, at: Date.now() }, ...h].slice(0, 30))
       setText(''); setPicked([]); setPasted('')
       setSheet(null); setView('home')
