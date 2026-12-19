@@ -44,6 +44,13 @@ const EAT = 3 * 3600000, DAY = 86400000, MIN = 60000
 const dayStart = (back) => new Date(Math.floor((Date.now() + EAT) / DAY) * DAY - EAT - back * DAY)
 const str = (v, max = 500) => String(v ?? '').slice(0, max)
 const local = (p) => (p ? '0' + String(p).slice(3) : '')
+const REF_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const makeRef = (name) => {
+  const n = String(name || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'STORE'
+  let t = ''
+  for (let i = 0; i < 12 - n.length; i++) t += REF_CHARS[crypto.randomInt(REF_CHARS.length)]
+  return n + t
+}
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex')
 const firstWord = (n) => {
   const w = String(n).trim().split(/\s+/)[0] || ''
@@ -156,6 +163,18 @@ export function mountSitelinkRoutes(ctx) {
   }
 
   const getStore = async (userId) => (await pool.query('SELECT * FROM sitelinks WHERE user_id=$1', [String(userId)])).rows[0]
+    // Every store gets one fixed 12-character account number, made the first time it is needed
+  async function ensureRef(s) {
+    if (s.account_ref) return s.account_ref
+    for (let i = 0; i < 5; i++) {
+      try {
+        const r = await pool.query('UPDATE sitelinks SET account_ref=$2 WHERE id=$1 AND account_ref IS NULL RETURNING account_ref', [s.id, makeRef(s.name)])
+        if (r.rows[0]) return r.rows[0].account_ref
+        return (await pool.query('SELECT account_ref FROM sitelinks WHERE id=$1', [s.id])).rows[0].account_ref
+      } catch (e) { if (e.code !== '23505') throw e } // code already used by another store: try a new one
+    }
+    throw new Error('could not make an account number')
+  }
   const openState = (s) => !s.is_open ? { status: 'closed', reason: 'paused' }
     : s.payout_mode !== 'phone' ? { status: 'closed', reason: 'no-till' }
     : { status: 'open', reason: '' }
@@ -575,7 +594,7 @@ export function mountSitelinkRoutes(ctx) {
           BusinessShortCode: SL.SHORTCODE, Password: slPassword(ts), Timestamp: ts,
           TransactionType: 'CustomerPayBillOnline', Amount: o.price, PartyA: payer, PartyB: SL.SHORTCODE, PhoneNumber: payer,
           CallBackURL: `${CALLBACK_BASE}/pay/sitelink/callback/${CALLBACK_SECRET}`,
-          AccountReference: 'Sitelink', TransactionDesc: 'Sitelink' })
+          AccountReference: await ensureRef(st.s), TransactionDesc: 'Sitelink' })
       } catch (e) { d = { errorMessage: 'Could not reach M-Pesa. Try again.' } }
       if (d.ResponseCode !== '0') {
         console.error('sitelink stk refused', d)
@@ -631,7 +650,10 @@ export function mountSitelinkRoutes(ctx) {
 
   // Sends the sale to the agent's phone. Safe to call more than once: only one call can claim an order.
   async function payOut(id) {
-    if (!SL.B2C_ON || !SL.INITIATOR || !SL.CREDENTIAL || !slReady()) return
+    if (!SL.B2C_ON || !SL.INITIATOR || !SL.CREDENTIAL || !slReady()) {
+      console.error('sitelink payout skipped: B2C_ON=' + SL.B2C_ON + ' initiator=' + !!SL.INITIATOR + ' credential=' + !!SL.CREDENTIAL + ' ready=' + slReady())
+      return
+    }
     const r = await pool.query(
       `UPDATE sitelink_orders SET payout_status='sending', payout_tries=payout_tries+1, payout_at=now()
        WHERE id=$1 AND payout_phone<>'' AND status IN ${PAID_STATES} AND payout_status IN ('none','retry') AND payout_tries < 5
@@ -653,6 +675,7 @@ export function mountSitelinkRoutes(ctx) {
       await pool.query("UPDATE sitelink_orders SET payout_status='check', payout_msg=$2 WHERE id=$1", [id, 'No answer from M-Pesa. Check the paybill statement before paying again.'])
       return
     }
+    console.log('sitelink b2c reply', id, JSON.stringify(d))
     if (d.ResponseCode === '0') {
       await pool.query('UPDATE sitelink_orders SET payout_conv=$2 WHERE id=$1', [id, str(d.ConversationID, 64)])
       return // the result arrives on the result URL
@@ -674,7 +697,10 @@ export function mountSitelinkRoutes(ctx) {
         await pool.query("UPDATE sitelink_orders SET payout_status='paid', payout_receipt=$2, payout_msg='' WHERE payout_ref=$1 AND payout_status IN ('sending','check')",
           [ref, str(r.TransactionID, 30)])
       } else {
-        await pool.query("UPDATE sitelink_orders SET payout_status=CASE WHEN payout_tries < 5 THEN 'retry' ELSE 'failed' END, payout_msg=$2 WHERE payout_ref=$1 AND payout_status IN ('sending','check')",
+                console.error('sitelink b2c result failed', ref, r.ResultCode, r.ResultDesc)
+         await pool.query('ALTER TABLE sitelinks ADD COLUMN IF NOT EXISTS account_ref TEXT')
+  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS sitelinks_account_ref ON sitelinks (account_ref) WHERE account_ref IS NOT NULL')
+                await pool.query("UPDATE sitelink_orders SET payout_status=CASE WHEN payout_tries < 5 THEN 'retry' ELSE 'failed' END, payout_msg=$2 WHERE payout_ref=$1 AND payout_status IN ('sending','check')",
           [ref, str(r.ResultDesc || 'The payout failed.', 200)])
       }
     } catch (e) { console.error('sitelink b2c result', e) }
