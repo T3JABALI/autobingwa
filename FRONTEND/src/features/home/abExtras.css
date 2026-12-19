@@ -1833,3 +1833,83 @@ body .au-wrap .au-btn { background: #34e08a; color: #03140c; border: 0; border-r
 body .au-wrap .au-google { background: #15221c; color: #eef6f2; border: 1px solid #1e2e27; border-radius: 16px; }
 body .au-wrap :is(.au-hint, .au-or) { color: #8da398; }
 body .au-wrap .au-link { color: #34e08a; }
+/* ===== AT-RISK MESSAGE (Customers tab) ===== */
+body .app .cu-msg-open {
+  width: 100%; padding: 14px; border: 0; border-radius: 16px; font-size: 15px; font-weight: 800;
+  background: var(--primary); color: var(--on-primary); box-shadow: 0 6px 16px var(--of-glow);
+}
+body .app .cu-msg {
+  position: relative; display: grid; gap: 10px; padding: 14px 14px 14px 20px; border-radius: 22px;
+  background: var(--card); border: 1px solid var(--border); box-shadow: var(--of-shadow);
+}
+body .app .cu-msg::before {
+  content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 4px;
+  border-radius: 0 4px 4px 0; background: var(--primary); box-shadow: 0 0 10px var(--of-glow);
+}
+body .app.dark .cu-msg { background: linear-gradient(145deg, #0f1a15, #070d0a); border-color: #1d3a2c; }
+body .app .cu-msg-title { margin: 0; font-size: 16px; font-weight: 800; color: var(--text); }
+body .app .cu-msg-label { margin: 2px 0 -2px; font-size: 12.5px; font-weight: 800; color: var(--soft); }
+body .app .cu-msg-note { margin: 0; font-size: 12px; color: var(--soft); }
+
+/* Group chips (wrap onto new lines when there are many) */
+body .app .cu-msg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+body .app .cu-msg-chip {
+  display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--soft);
+  font-family: inherit; font-size: 12.5px; font-weight: 800; white-space: nowrap;
+}
+body .app .cu-msg-chip em {
+  padding: 1px 7px; border-radius: 999px; background: var(--muted-bg); color: var(--soft);
+  font-style: normal; font-size: 11px; font-weight: 800;
+}
+body .app .cu-msg-chip.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); box-shadow: 0 0 12px var(--of-glow); }
+body .app .cu-msg-chip.on em { background: color-mix(in srgb, var(--on-primary) 22%, transparent); color: var(--on-primary); }
+
+/* Send-with switch: credit / own SIM */
+body .app .cu-msg-seg {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 16px;
+  background: var(--bg); border: 1px solid var(--border);
+}
+body .app .cu-msg-seg button {
+  padding: 10px 4px; border: 0; border-radius: 12px; background: transparent; color: var(--soft);
+  font-family: inherit; font-size: 13px; font-weight: 800;
+}
+body .app .cu-msg-seg button.on { background: var(--primary); color: var(--on-primary); box-shadow: 0 0 14px var(--of-glow); }
+
+/* Message box */
+body .app .cu-msg-area {
+  width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 14px;
+  background: var(--bg); color: var(--text); border: 1.5px solid var(--border);
+  font: inherit; font-size: 15px; font-weight: 600; resize: vertical;
+}
+body .app .cu-msg-area::placeholder { color: var(--soft); font-weight: 500; }
+body .app .cu-msg-area:focus {
+  outline: none; border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+/* Messages */
+body .app .cu-msg-info { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--soft); }
+body .app .cu-msg-info.bad { color: var(--danger); font-weight: 700; }
+body .app .cu-msg-err, body .app .cu-msg-ok {
+  margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 700;
+}
+body .app .cu-msg-err {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+}
+body .app .cu-msg-ok {
+  color: var(--of-gtxt);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+/* Buttons */
+body .app .cu-msg-btn {
+  width: 100%; padding: 14px; border: 0; border-radius: 16px; font-family: inherit; font-size: 15px; font-weight: 800;
+  background: var(--primary); color: var(--on-primary); box-shadow: 0 6px 16px var(--of-glow);
+}
+body .app .cu-msg-btn.ghost { background: var(--muted-bg); color: var(--text); border: 1px solid var(--border); box-shadow: none; }
+body .app .cu-msg-btn:disabled { opacity: .45; box-shadow: none; }
+/* ===== END AT-RISK MESSAGE ===== */

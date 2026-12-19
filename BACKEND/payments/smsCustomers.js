@@ -88,7 +88,7 @@ async function onfonBatch(sender, text, part) {
     return { accepted, refused, retry: false, reason }
   } catch (e) {
     console.error('onfon', e.message)
-    return { accepted, refused: [...part], retry: false, reason: 'Could not reach Onfon: ' + e.message }
+    return { accepted, refused: [], unsure: [...part], retry: false, reason: 'No reply from Onfon: ' + e.message }
   }
 }
 
@@ -97,6 +97,7 @@ async function sendGroup(sender, text, part, budget, out) {
   budget.used++
   const r = await onfonBatch(sender, text, part)
   out.accepted.push(...r.accepted)
+  if (r.unsure) out.unsure.push(...r.unsure)
   if (r.reason && !out.reason) out.reason = r.reason
   if (!r.refused.length) return
   if (!r.retry || part.length === 1 || budget.used >= MAX_REQUESTS) {
@@ -112,7 +113,7 @@ async function sendGroup(sender, text, part, budget, out) {
 }
 
 async function onfonSend(sender, text, numbers) {
-  const out = { accepted: [], refused: [], reason: '' }
+  const out = { accepted: [], refused: [], unsure: [], reason: '' }
   const budget = { used: 0, size: CHUNK_START }
   let pos = 0
   const worker = async () => {
@@ -328,14 +329,14 @@ export function mountSmsRoutes({ app, pool, daraja, stamp, password, normalizePh
 
       const run = async () => {
         let out
-        try { out = await onfonSend(sender, text, to) } catch (e) { console.error('send', e); out = { accepted: [], refused: to, reason: '' } }
+        try { out = await onfonSend(sender, text, to) } catch (e) { console.error('send', e); out = { accepted: [], refused: to, unsure: [], reason: '' } }
         let credit = w.rows[0].credit
         if (out.refused.length) {
           const back = await pool.query('UPDATE sms_wallets SET credit=credit+$2, updated_at=now() WHERE device_id=$1 RETURNING credit', [deviceId, out.refused.length * parts])
           credit = back.rows[0].credit
         }
         const ins = await pool.query('INSERT INTO sms_sends (device_id,sender,text,recipients,parts,accepted,refused) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
-          [deviceId, sender, text, to.length, parts, out.accepted.length, out.refused.length])
+          [deviceId, sender, text, to.length, parts, out.accepted.length + out.unsure.length, out.refused.length])
         return { out, credit, id: Number(ins.rows[0].id) }
       }
 
@@ -346,8 +347,8 @@ export function mountSmsRoutes({ app, pool, daraja, stamp, password, normalizePh
         return
       }
       const { out, credit, id } = await run()
-      if (!out.accepted.length) return res.status(502).json({ error: 'The SMS gateway did not accept the message. Your credit was returned.' + (out.reason ? ' Reason: ' + out.reason : '') })
-      res.json({ ok: true, id, sent: out.accepted.length, failed: out.refused.length, credit, sender })
+      if (!out.accepted.length && !out.unsure.length) return res.status(502).json({ error: 'The SMS gateway did not accept the message. Your credit was returned.' + (out.reason ? ' Reason: ' + out.reason : '') })
+      res.json({ ok: true, id, sent: out.accepted.length + out.unsure.length, failed: out.refused.length, credit, sender })
     } catch (e) { console.error('sms send', e); res.status(500).json({ error: 'Could not send. Please try again.' }) }
   })
 }

@@ -336,7 +336,16 @@ const pct = clean ? Math.min(100, (len / limit) * 100) : 0
   const toggleAll = () => setPicked((p) => allShown
     ? p.filter((x) => !shown.some((c) => c.phone === x))
     : [...new Set([...p, ...shown.map((c) => c.phone)])])
-
+  // Quick select: the first N customers in the book
+  const perCustomer = Math.max(1, parts) // SMS used per customer by the current message
+  const creditFits = Math.min(Math.floor(credit / perCustomer), book.length, MAX_TO)
+  const allCount = Math.min(book.length, MAX_TO)
+  const steps = [...new Set(
+    book.length > 100
+      ? [100, 500, 1000, 2500, 5000, 10000, 25000, 50000].filter((n) => n < book.length)
+      : [Math.ceil(book.length / 4), Math.ceil(book.length / 2)].filter((n) => n > 0 && n < book.length)
+  )].slice(0, 6)
+  const pickFirst = (n) => setPicked(book.slice(0, n).map((c) => c.phone))
   const title = view === 'pick' ? 'Choose customers' : view === 'compose' ? 'New message' : 'SMS Customers'
   const goBack = () => (view === 'pick' ? setView('compose') : view === 'compose' ? setView('home') : onBack())
 
@@ -464,6 +473,28 @@ const pct = clean ? Math.min(100, (len / limit) * 100) : 0
             </p>
           ) : (
             <>
+              <h3 className="sm-h">Quick select</h3>
+              <div className="sm-packs">
+                {creditFits > 0 && (
+                  <button className={`sm-pack ${picked.length === creditFits ? 'on' : ''}`} onClick={() => pickFirst(creditFits)}>
+                    {picked.length === creditFits && <Ic d={P.check} size={15} />} My credit · {creditFits.toLocaleString('en-KE')}
+                  </button>
+                )}
+                {steps.map((n) => (
+                  <button key={n} className={`sm-pack ${picked.length === n ? 'on' : ''}`} onClick={() => pickFirst(n)}>
+                    {picked.length === n && <Ic d={P.check} size={15} />} {n.toLocaleString('en-KE')}
+                  </button>
+                ))}
+                <button className={`sm-pack ${picked.length === allCount ? 'on' : ''}`} onClick={() => pickFirst(allCount)}>
+                  {picked.length === allCount && <Ic d={P.check} size={15} />} All · {allCount.toLocaleString('en-KE')}
+                </button>
+              </div>
+              <p className={`sm-hint ${creditFits === 0 ? 'bad' : ''}`}>
+                {creditFits > 0
+                  ? `Your ${credit.toLocaleString('en-KE')} SMS credit covers ${creditFits.toLocaleString('en-KE')} customers at ${perCustomer} SMS each.`
+                  : 'You have no SMS credit left to cover customers. Top up first.'}
+              </p>
+              {picked.length > 0 && <button className="sm-linkbtn" onClick={() => setPicked([])}>Clear all ({picked.length.toLocaleString('en-KE')})</button>}
               <input className="sm-search" placeholder="Search name or number" value={q} onChange={(e) => setQ(e.target.value)} />
               <button className="sm-linkbtn" onClick={toggleAll}>{allShown ? 'Clear shown' : `Select all shown (${shown.length})`}</button>
               <ul className="sm-list">

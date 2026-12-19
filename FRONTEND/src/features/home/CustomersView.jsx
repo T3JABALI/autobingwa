@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-
+import AtRiskMessage from './AtRiskMessage.jsx'
 const DAY = 86400000
 const PERIODS = [['today', 'Today'], ['week', 'This week'], ['month', 'This month']]
 
@@ -91,6 +91,7 @@ export default function CustomersView({ done, lifetime = [], now }) {
           </button>
           <div><h3>{title}</h3><small>{sub} · {rows.length}</small></div>
         </div>
+                {view === 'risk' && <AtRiskMessage rows={rows} now={now} />}
         {rows.length === 0 && <div className="cu-empty">No customers here yet</div>}
         <div className="cu-list">
           {rows.map((c) => <ContactCard key={c.key} c={c} now={now} />)}
