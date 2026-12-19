@@ -62,6 +62,15 @@ function read(key, fallback) {
 function write(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* storage full */ }
 }
+// Fisher-Yates shuffle: returns a new, randomly ordered copy
+function shuffle(arr) {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
 function cleanPhone(raw) {
   const m = String(raw).replace(/\D/g, '').match(/^(?:254|0)?([17]\d{8})$/)
   return m ? '254' + m[1] : null
@@ -259,7 +268,7 @@ export default function SmsCustomersPage({ onBack }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const book = useMemo(loadCustomers, [])
-
+const [order, setOrder] = useState(() => shuffle(book)) // order shown on the Choose customers page
   useEffect(() => write('ab-sms-credit', credit), [credit])
   useEffect(() => write('ab-sms-history', history), [history])
   useEffect(() => write('ab-sms-sender-req', req), [req])
@@ -330,13 +339,13 @@ const pct = clean ? Math.min(100, (len / limit) * 100) : 0
     finally { setBusy(false) }
   }
 
-  const shown = book.filter((c) => (c.name + c.phone).toLowerCase().includes(q.toLowerCase()))
+  const shown = order.filter((c) => (c.name + c.phone).toLowerCase().includes(q.toLowerCase()))
   const allShown = shown.length > 0 && shown.every((c) => picked.includes(c.phone))
   const toggle = (ph) => setPicked((p) => p.includes(ph) ? p.filter((x) => x !== ph) : [...p, ph])
   const toggleAll = () => setPicked((p) => allShown
     ? p.filter((x) => !shown.some((c) => c.phone === x))
     : [...new Set([...p, ...shown.map((c) => c.phone)])])
-  // Quick select: the first N customers in the book
+  // Quick select: N random customers from the book
   const perCustomer = Math.max(1, parts) // SMS used per customer by the current message
   const creditFits = Math.min(Math.floor(credit / perCustomer), book.length, MAX_TO)
   const allCount = Math.min(book.length, MAX_TO)
@@ -345,7 +354,12 @@ const pct = clean ? Math.min(100, (len / limit) * 100) : 0
       ? [100, 500, 1000, 2500, 5000, 10000, 25000, 50000].filter((n) => n < book.length)
       : [Math.ceil(book.length / 4), Math.ceil(book.length / 2)].filter((n) => n > 0 && n < book.length)
   )].slice(0, 6)
-  const pickFirst = (n) => setPicked(book.slice(0, n).map((c) => c.phone))
+  const pickRandom = (n) => {
+  const s = shuffle(book)
+  setOrder(s)                                  // reshuffle the list on screen
+  setPicked(s.slice(0, n).map((c) => c.phone)) // pick N random ones
+}
+const openPick = () => { setOrder(shuffle(book)); setView('pick') } // fresh shuffle each time the page opens
   const title = view === 'pick' ? 'Choose customers' : view === 'compose' ? 'New message' : 'SMS Customers'
   const goBack = () => (view === 'pick' ? setView('compose') : view === 'compose' ? setView('home') : onBack())
 
@@ -440,11 +454,19 @@ const pct = clean ? Math.min(100, (len / limit) * 100) : 0
           <Bubble sender={sender} text={text.trim()} />
 
           <h3 className="sm-h pad">Who gets it</h3>
-          <button className="sm-card sm-own" onClick={() => setView('pick')}>
-            <div className="sm-own-ic"><Ic d={P.users} size={22} /></div>
-            <div><b>Choose from your customer book</b><span>{picked.length ? `${picked.length} selected` : 'Tap to select people'}</span></div>
-            <Ic d={P.next} />
-          </button>
+          <button
+  type="button"
+  className="sm-card sm-own"
+  onClick={openPick}
+  style={{ width: '100%', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12 }}
+>
+  <div className="sm-own-ic" style={{ pointerEvents: 'none' }}><Ic d={P.users} size={22} /></div>
+  <div style={{ flex: 1, pointerEvents: 'none' }}>
+    <b>Choose from your customer book</b>
+    <span>{picked.length ? `${picked.length} selected` : 'Tap to select people'}</span>
+  </div>
+  <span style={{ pointerEvents: 'none' }}><Ic d={P.next} /></span>
+</button>
           <label className="sm-field">
             <span>Or paste numbers (spaces, commas or new lines)</span>
             <textarea rows={3} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="0712345678, 0722000111" />
@@ -476,16 +498,16 @@ const pct = clean ? Math.min(100, (len / limit) * 100) : 0
               <h3 className="sm-h">Quick select</h3>
               <div className="sm-packs">
                 {creditFits > 0 && (
-                  <button className={`sm-pack ${picked.length === creditFits ? 'on' : ''}`} onClick={() => pickFirst(creditFits)}>
+                  <button className={`sm-pack ${picked.length === creditFits ? 'on' : ''}`} onClick={() => pickRandom(creditFits)}>
                     {picked.length === creditFits && <Ic d={P.check} size={15} />} My credit · {creditFits.toLocaleString('en-KE')}
                   </button>
                 )}
                 {steps.map((n) => (
-                  <button key={n} className={`sm-pack ${picked.length === n ? 'on' : ''}`} onClick={() => pickFirst(n)}>
+                  <button key={n} className={`sm-pack ${picked.length === n ? 'on' : ''}`} onClick={() => pickRandom(n)}>
                     {picked.length === n && <Ic d={P.check} size={15} />} {n.toLocaleString('en-KE')}
                   </button>
                 ))}
-                <button className={`sm-pack ${picked.length === allCount ? 'on' : ''}`} onClick={() => pickFirst(allCount)}>
+                <button className={`sm-pack ${picked.length === allCount ? 'on' : ''}`} onClick={() => pickRandom(allCount)}>
                   {picked.length === allCount && <Ic d={P.check} size={15} />} All · {allCount.toLocaleString('en-KE')}
                 </button>
               </div>
