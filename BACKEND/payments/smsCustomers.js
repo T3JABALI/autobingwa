@@ -12,8 +12,9 @@ const MIN_BUY = 100
 const MAX_BUY = 100000
 const OWN_SENDER_FEE = 7000
 const OPT_OUT_LEN = 10       // keep the same as the app
-const MAX_TO = 5000
-const CHUNK = 50             // numbers per Onfon request
+const MAX_TO = 100000
+const MAX_SYNC = 10000       // up to this many are sent while the customer waits; more are sent in the background
+const CHUNK_START = 200      // numbers per Onfon request at first; shrinks if Onfon refuses
 const NAME_OK = /^[A-Z0-9]{3,11}$/
 
 const costFor = (n) => Math.ceil((n * RATE_CENTS) / 100)
@@ -52,9 +53,8 @@ export async function initSmsTables(pool) {
     payment_id TEXT UNIQUE, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
 }
 
-const PARALLEL = 4          // batches sent at the same time
-const MAX_REQUESTS = 400    // safety cap per send
-
+const PARALLEL = 5          // batches sent at the same time
+const MAX_REQUESTS = 3000   // safety cap per send
 // One request to Onfon. retry = true only when Onfon answered and refused the WHOLE request.
 // A timeout or network error is never retried, because the texts may already have been sent.
 async function onfonBatch(sender, text, part) {
@@ -104,6 +104,7 @@ async function sendGroup(sender, text, part, budget, out) {
     return
   }
   const mid = Math.ceil(part.length / 2)
+  budget.size = Math.max(1, Math.min(budget.size, mid)) // later groups start at the size that worked
   await Promise.all([
     sendGroup(sender, text, part.slice(0, mid), budget, out),
     sendGroup(sender, text, part.slice(mid), budget, out),
@@ -112,17 +113,17 @@ async function sendGroup(sender, text, part, budget, out) {
 
 async function onfonSend(sender, text, numbers) {
   const out = { accepted: [], refused: [], reason: '' }
-  const budget = { used: 0 }
-  const groups = []
-  for (let i = 0; i < numbers.length; i += CHUNK) groups.push(numbers.slice(i, i + CHUNK))
-  let next = 0
+  const budget = { used: 0, size: CHUNK_START }
+  let pos = 0
   const worker = async () => {
-    while (next < groups.length) {
-      const g = groups[next++]
+    while (pos < numbers.length) {
+      const g = numbers.slice(pos, pos + budget.size)
+      pos += g.length
       await sendGroup(sender, text, g, budget, out)
     }
   }
-  await Promise.all(Array.from({ length: Math.min(PARALLEL, groups.length) }, worker))
+  const workers = Math.max(1, Math.min(PARALLEL, Math.ceil(numbers.length / budget.size)))
+  await Promise.all(Array.from({ length: workers }, worker))
   return out
 }
 
@@ -325,18 +326,28 @@ export function mountSmsRoutes({ app, pool, daraja, stamp, password, normalizePh
       const s = await pool.query("SELECT name FROM sms_sender_requests WHERE device_id=$1 AND status='Approved' ORDER BY id DESC LIMIT 1", [deviceId])
       const sender = s.rows[0] ? s.rows[0].name : SMS_SHARED_SENDER
 
-      let out
-      try { out = await onfonSend(sender, text, to) } catch (e) { console.error('send', e); out = { accepted: [], refused: to } }
-
-      let credit = w.rows[0].credit
-      if (out.refused.length) {
-        const back = await pool.query('UPDATE sms_wallets SET credit=credit+$2, updated_at=now() WHERE device_id=$1 RETURNING credit', [deviceId, out.refused.length * parts])
-        credit = back.rows[0].credit
+      const run = async () => {
+        let out
+        try { out = await onfonSend(sender, text, to) } catch (e) { console.error('send', e); out = { accepted: [], refused: to, reason: '' } }
+        let credit = w.rows[0].credit
+        if (out.refused.length) {
+          const back = await pool.query('UPDATE sms_wallets SET credit=credit+$2, updated_at=now() WHERE device_id=$1 RETURNING credit', [deviceId, out.refused.length * parts])
+          credit = back.rows[0].credit
+        }
+        const ins = await pool.query('INSERT INTO sms_sends (device_id,sender,text,recipients,parts,accepted,refused) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+          [deviceId, sender, text, to.length, parts, out.accepted.length, out.refused.length])
+        return { out, credit, id: Number(ins.rows[0].id) }
       }
-      const ins = await pool.query('INSERT INTO sms_sends (device_id,sender,text,recipients,parts,accepted,refused) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
-        [deviceId, sender, text, to.length, parts, out.accepted.length, out.refused.length])
+
+      if (to.length > MAX_SYNC) {
+        // Big send: answer now, keep sending in the background
+        res.json({ ok: true, queued: true, count: to.length, credit: w.rows[0].credit, sender })
+        run().catch((e) => console.error('big send', e.message))
+        return
+      }
+      const { out, credit, id } = await run()
       if (!out.accepted.length) return res.status(502).json({ error: 'The SMS gateway did not accept the message. Your credit was returned.' + (out.reason ? ' Reason: ' + out.reason : '') })
-      res.json({ ok: true, id: Number(ins.rows[0].id), sent: out.accepted.length, failed: out.refused.length, credit, sender })
+      res.json({ ok: true, id, sent: out.accepted.length, failed: out.refused.length, credit, sender })
     } catch (e) { console.error('sms send', e); res.status(500).json({ error: 'Could not send. Please try again.' }) }
   })
 }
