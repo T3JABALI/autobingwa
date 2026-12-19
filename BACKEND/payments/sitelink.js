@@ -116,6 +116,8 @@ export async function initSitelinkTables(pool) {
     mode TEXT, number TEXT, reference TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
   await pool.query('ALTER TABLE sitelinks ADD COLUMN IF NOT EXISTS seen_at TIMESTAMPTZ')
   await pool.query('ALTER TABLE sitelinks ADD COLUMN IF NOT EXISTS device_key_hash TEXT')
+    await pool.query('ALTER TABLE sitelinks ADD COLUMN IF NOT EXISTS account_ref TEXT')
+  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS sitelinks_account_ref ON sitelinks (account_ref) WHERE account_ref IS NOT NULL')
   await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS queued_at TIMESTAMPTZ')
   await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ')
   await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS direct BOOLEAN NOT NULL DEFAULT false')
@@ -697,10 +699,8 @@ export function mountSitelinkRoutes(ctx) {
         await pool.query("UPDATE sitelink_orders SET payout_status='paid', payout_receipt=$2, payout_msg='' WHERE payout_ref=$1 AND payout_status IN ('sending','check')",
           [ref, str(r.TransactionID, 30)])
       } else {
-                console.error('sitelink b2c result failed', ref, r.ResultCode, r.ResultDesc)
-         await pool.query('ALTER TABLE sitelinks ADD COLUMN IF NOT EXISTS account_ref TEXT')
-  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS sitelinks_account_ref ON sitelinks (account_ref) WHERE account_ref IS NOT NULL')
-                await pool.query("UPDATE sitelink_orders SET payout_status=CASE WHEN payout_tries < 5 THEN 'retry' ELSE 'failed' END, payout_msg=$2 WHERE payout_ref=$1 AND payout_status IN ('sending','check')",
+        console.error('sitelink b2c result failed', ref, r.ResultCode, r.ResultDesc)
+        await pool.query("UPDATE sitelink_orders SET payout_status=CASE WHEN payout_tries < 5 THEN 'retry' ELSE 'failed' END, payout_msg=$2 WHERE payout_ref=$1 AND payout_status IN ('sending','check')",
           [ref, str(r.ResultDesc || 'The payout failed.', 200)])
       }
     } catch (e) { console.error('sitelink b2c result', e) }
