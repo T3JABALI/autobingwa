@@ -1140,7 +1140,7 @@ if (!ussd.equals(startTx.optString("ussd"))) {
         long stepMs = positive(cfg.optLong("stepTimeoutSec", 20), 20) * 1000;
         long keyMs = positive(cfg.optLong("keyDelayMs", 80), 80);
         long totalMs = positive(cfg.optLong("totalTimeoutSec", 90), 90) * 1000;
-        long retryMs = 6000L;
+        long retryMs = 5000L;
         long confirmMs = positive(cfg.optLong("confirmWaitSec", 25), 25) * 1000;
         if (us != null) {
             stepMs = positive(us.optLong("advancedTimeoutSec", 30), 30) * 1000;
@@ -1166,11 +1166,11 @@ if (!ussd.equals(startTx.optString("ussd"))) {
 boolean retryConn = offer.optBoolean("retryConn", false);
       long graceMs = positive(cfg.optLong("pendingWaitSec", 150), 150) * 1000;
 int pendingTries = 0;
-boolean afterPending = false;
+boolean afterPending = startTx.optInt("pendingRetries", 0) > 0; // this is a requeued retry
 long budgetMs = TX_BUDGET_MS + (retryPending ? graceMs * PENDING_MAX_TRIES : 0);
 int attempt = 0;
         boolean switchedAlt = false; // the offer may be swapped for its alternative only once per payment
-        JSONArray carry = new JSONArray(); // screens and notes from a dial that was abandoned
+        JSONArray carry = startTx.optInt("pendingRetries", 0) > 0 ? copyOf(startTx.optJSONArray("responses")) : new JSONArray(); // screens and notes from a dial that was abandoned
         boolean ok = false;
         boolean alreadyRec = false;
         String kind = "failed"; // ok | failed (nothing bought) | pending (may have sold) | stop (retrying cannot help)
@@ -1293,7 +1293,7 @@ boolean deferConn = false;
             }
             // 2) otherwise Safaricom's SMS decides
 
-   if (conf == null && (resultOk || "no_reply".equals(status) || result.optBoolean("lastSent", false))) {
+if (conf == null && (resultOk || "no_reply".equals(status) || result.optBoolean("lastSent", false))) {
     deferred = w; // keep the waiter armed; the SMS is awaited in the background
     deferConn = connAfterSend;
     deferWaitMs = connAfterSend ? Math.min(confirmMs, 10_000)
@@ -1396,6 +1396,17 @@ afterPending = true;
                         if (w.text != null && !w.text.isEmpty()) rs.put(resp("SMS", w.text));
                         kind = ok ? "ok" : conf.reason != null ? "stop" : "failed";
                     } else {
+                        int done = startTx.optInt("pendingRetries", 0);
+                        boolean wantRetry = offer.optBoolean("autoRetry", false)
+                            && (conn ? offer.optBoolean("retryConn", false) : offer.optBoolean("retryPending", false))
+                            && done < Math.min(Math.max(0, offer.optInt("retryCount", 0)), PENDING_MAX_TRIES);
+                        if (wantRetry) {
+                            rs.put(resp("-", "No confirmation SMS came. Sending it again (retry " + (done + 1)
+                                + "). Other customers go first. The first attempt may already have sold."));
+                            update(c, id, obj("status", "Pending", "pendingRetries", done + 1,
+                                "smsAt", System.currentTimeMillis(), "completedAt", JSONObject.NULL, "responses", rs));
+                            return; // the finally block below clears the wait and starts the queue
+                        }
                         kind = "pending";
                         rs.put(resp("-", conn
                             ? "Connection problem after the purchase was sent. No SMS came. Check the customer before retrying."

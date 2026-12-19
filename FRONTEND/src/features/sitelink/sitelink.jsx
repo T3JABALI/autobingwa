@@ -12,7 +12,7 @@ const RESERVED = ['admin', 'api', 'app', 'login', 'signup', 'support', 'help', '
   'settings', 'www', 'autobingwa', 'offers', 'privacy', 'terms']
 // Only offers below this price can be sold in the online store
 const STORE_LIMIT = 500
-
+const STORE_MIN = 10
 
 const FILTERS = [
   { id: 'today', label: 'Today' },
@@ -138,10 +138,10 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
 
   const offers = useMemo(() => readOffers(offersProp), [offersProp])
   // Only enabled offers below KES 500 can be sold in the online store
-  const sellable = offers.filter(o => o.enabled && o.price < STORE_LIMIT)
+   const sellable = offers.filter(o => o.enabled && o.price >= STORE_MIN && o.price < STORE_LIMIT)
   const stock = picked
     .map(id => offers.find(o => String(o.id) === String(id)))
-    .filter(o => o && o.price < STORE_LIMIT)
+    .filter(o => o && o.price >= STORE_MIN && o.price < STORE_LIMIT)
 
   /* ---------- the server holds the store ---------- */
   async function loadMe() {
@@ -486,8 +486,8 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
                 <div className="sl-empty">
                   <b>{sellable.length ? 'Your store has no offers yet' : 'You have no offers to sell yet'}</b>
                   <p>{sellable.length
-                    ? 'Pick the offers customers can buy from your link. Only offers below KES 500 can be sold here.'
-                    : 'Only offers below KES 500 can be sold in the store. Create one on the Offers page, then come back to add it.'}</p>
+                    ? 'Pick the offers customers can buy from your link. Only offers from KES 10 to KES 499 can be sold here.'
+                    : 'Only offers from KES 10 to KES 499 can be sold in the store. Create one on the Offers page, then come back to add it.'}</p>
                   {sellable.length === 0 && onOpenOffers &&
                     <button type="button" className="sl-btn ghost" onClick={onOpenOffers}>Go to Offers</button>}
                 </div>
@@ -574,11 +574,11 @@ export default function Sitelink({ offers: offersProp, onBack, onOpenOffers }) {
         <div className="sl-scrim" onClick={() => setSheet(false)}>
           <div className="sl-sheet" role="dialog" aria-label="Choose offers" onClick={e => e.stopPropagation()}>
             <div className="sl-sheet-head">
-              <div><b>Choose offers for your store</b><small>{stock.length} selected · only offers below KES 500</small></div>
+              <div><b>Choose offers for your store</b><small>{stock.length} selected · only offers from KES 10 to KES 499</small></div>
               <button type="button" className="sl-btn primary small" onClick={() => setSheet(false)}>Done</button>
             </div>
             {sellable.length === 0 ? (
-              <div className="sl-empty"><b>No offers below KES 500</b><p>Add or enable offers below KES 500 on the Offers page first.</p></div>
+              <div className="sl-empty"><b>No offers from KES 10 to KES 499</b><p>Add or enable offers in this price range on the Offers page first.</p></div>
             ) : (
               <>
                 <div className="sl-chips">

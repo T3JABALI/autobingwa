@@ -59,7 +59,10 @@ const firstWord = (n) => {
 const FAIL = { error: 'Something went wrong. Try again.' }
 // Orders whose money reached the till. The agent is owed these whether or not the offer was delivered.
 const PAID_STATES = "('paid','delivering','delivered','failed')"
-
+// Below this amount M-Pesa refuses a B2C payout, so the sale is paid by hand from the admin page
+const B2C_MIN = Math.max(1, Number(process.env.SL_B2C_MIN) || 10)
+// Paid orders the admin must pay by hand: small ones, failed payouts, and ones left unpaid for 15 minutes
+const owedSql = (p = '') => `${p}status IN ${PAID_STATES} AND ${p}payout_id IS NULL AND ${p}payout_phone<>'' AND (${p}payout_status IN ('manual','failed','check') OR (${p}payout_status IN ('none','retry') AND ${p}paid_at < now() - interval '15 minutes'))`
 function payoutError(mode, num) {
   if (mode !== 'till' && mode !== 'phone') return 'Choose where your sales are paid: a till or an M-Pesa number.'
   if (mode === 'till') return /^\d{5,7}$/.test(num) ? '' : 'A till number has 5 to 7 digits.'
@@ -231,7 +234,7 @@ export function mountSitelinkRoutes(ctx) {
     try {
       const s = await getStore(req.agent.id)
       if (!s) return res.json({ store: null })
-      const offers = (await pool.query('SELECT offer_id AS id, name, category, price FROM sitelink_offers WHERE sitelink_id=$1 AND price < 500 ORDER BY pos', [s.id])).rows
+      const offers = (await pool.query('SELECT offer_id AS id, name, category, price FROM sitelink_offers WHERE sitelink_id=$1 AND price >= 10 AND price < 500 ORDER BY pos', [s.id])).rows
       const st = openState(s)
       res.json({
         store: { username: s.username, name: s.name, tagline: s.tagline, phone: local(s.phone), open: s.is_open,
@@ -299,7 +302,7 @@ export function mountSitelinkRoutes(ctx) {
           return res.status(400).json({ error: 'Each offer needs a name and a price.' })
         const bad = ussdError(ussd)
         if (bad) return res.status(400).json({ error: '"' + name + '": ' + bad })
-           if (seen.has(id) || price >= 500) continue // the online store sells offers below KES 500 only
+           if (seen.has(id) || price < 10 || price >= 500) continue // the online store sells offers from KES 10 to KES 499 only
         seen.add(id)
         rows.push([s.id, id, name, str(o.category, 30) || 'Data', price, ussd, rows.length])
       }
@@ -561,7 +564,7 @@ export function mountSitelinkRoutes(ctx) {
       const b = req.body || {}
       const st = await loadStore(String(b.username || '').toLowerCase())
       if (!st) return res.status(404).json({ error: 'Store not found.' })
-      const o = (await pool.query('SELECT * FROM sitelink_offers WHERE sitelink_id=$1 AND offer_id=$2 AND price < 500', [st.s.id, str(b.offerId, 64)])).rows[0]
+      const o = (await pool.query('SELECT * FROM sitelink_offers WHERE sitelink_id=$1 AND offer_id=$2 AND price >= 10 AND price < 500', [st.s.id, str(b.offerId, 64)])).rows[0]
       if (!o) return res.status(404).json({ error: 'That offer is no longer in this store.' })
       const payer = normalizePhone(b.payerPhone)
       if (!payer) return res.status(400).json({ error: 'Enter the M-Pesa number you will pay from, for example 0712 345 678.' })
@@ -656,9 +659,10 @@ export function mountSitelinkRoutes(ctx) {
       console.error('sitelink payout skipped: B2C_ON=' + SL.B2C_ON + ' initiator=' + !!SL.INITIATOR + ' credential=' + !!SL.CREDENTIAL + ' ready=' + slReady())
       return
     }
+    await pool.query("UPDATE sitelink_orders SET payout_status='manual', payout_msg='Below the M-Pesa payout minimum. Pay by hand.' WHERE id=$1 AND price < $2 AND payout_id IS NULL AND payout_status IN ('none','retry')", [id, B2C_MIN])
     const r = await pool.query(
       `UPDATE sitelink_orders SET payout_status='sending', payout_tries=payout_tries+1, payout_at=now()
-       WHERE id=$1 AND payout_phone<>'' AND status IN ${PAID_STATES} AND payout_status IN ('none','retry') AND payout_tries < 5
+       WHERE id=$1 AND payout_phone<>'' AND payout_id IS NULL AND status IN ${PAID_STATES} AND payout_status IN ('none','retry') AND payout_tries < 5
        RETURNING id, price, payout_phone, offer_name`, [id])
     const o = r.rows[0]
     if (!o) return
@@ -722,7 +726,7 @@ export function mountSitelinkRoutes(ctx) {
     if (!SL.B2C_ON) return
     await pool.query("UPDATE sitelink_orders SET payout_status='check', payout_msg='No result from M-Pesa. Check the paybill statement.' WHERE payout_status='sending' AND payout_at < now() - interval '10 minutes'")
     const r = await pool.query(
-      `SELECT id FROM sitelink_orders WHERE payout_phone<>'' AND status IN ${PAID_STATES}
+      `SELECT id FROM sitelink_orders WHERE payout_phone<>'' AND payout_id IS NULL AND status IN ${PAID_STATES}
        AND payout_status IN ('none','retry') AND payout_tries < 5 AND (payout_at IS NULL OR payout_at < now() - interval '1 minute')
        ORDER BY paid_at LIMIT 10`)
     for (const x of r.rows) await payOut(x.id)
@@ -742,7 +746,7 @@ export function mountSitelinkRoutes(ctx) {
                 COALESCE(sum(o.price - o.fee),0)::int AS amount,
                 (count(*) FILTER (WHERE o.status='failed'))::int AS undelivered,
                 min(o.paid_at) AS first_at, max(o.paid_at) AS last_at
-         FROM sitelinks s JOIN sitelink_orders o ON o.sitelink_id=s.id AND o.status IN ${PAID_STATES} AND o.payout_id IS NULL AND o.direct=false
+         FROM sitelinks s JOIN sitelink_orders o ON o.sitelink_id=s.id AND ${owedSql('o.')}
          GROUP BY s.id ORDER BY amount DESC`)
       res.json({ stores: r.rows })
     } catch (e) { console.error('sitelink owed', e); res.status(500).json(FAIL) }
@@ -753,7 +757,7 @@ export function mountSitelinkRoutes(ctx) {
     try {
       const r = await pool.query(
         `SELECT id, offer_name, price, fee, status, receipt, recipient_phone, paid_at
-         FROM sitelink_orders WHERE sitelink_id=$1 AND status IN ${PAID_STATES} AND payout_id IS NULL AND direct=false
+         FROM sitelink_orders WHERE sitelink_id=$1 AND ${owedSql()}
          ORDER BY paid_at DESC LIMIT 300`, [str(req.params.id, 64)])
       res.json({ orders: r.rows.map((o) => ({
         id: o.id, offer: o.offer_name, price: o.price, fee: o.fee, status: o.status,
@@ -789,7 +793,7 @@ export function mountSitelinkRoutes(ctx) {
       if (dup.rowCount) { await c.query('ROLLBACK'); return res.status(409).json({ error: 'That M-Pesa reference was already recorded for a payout.' }) }
       const s = (await c.query('SELECT * FROM sitelinks WHERE id=$1', [sid])).rows[0]
       if (!s) { await c.query('ROLLBACK'); return res.status(404).json({ error: 'Store not found.' }) }
-      const rows = (await c.query(`SELECT id, price, fee FROM sitelink_orders WHERE sitelink_id=$1 AND status IN ${PAID_STATES} AND payout_id IS NULL AND direct=false FOR UPDATE`, [sid])).rows
+      const rows = (await c.query(`SELECT id, price, fee FROM sitelink_orders WHERE sitelink_id=$1 AND ${owedSql()} FOR UPDATE`, [sid])).rows
       if (!rows.length) { await c.query('ROLLBACK'); return res.status(404).json({ error: 'Nothing is owed to this store.' }) }
       const amount = rows.reduce((t, r) => t + r.price - r.fee, 0)
       if (amount !== expAmount || String(s.payout_number).replace(/\s+/g, '') !== expNumber) {
@@ -799,7 +803,7 @@ export function mountSitelinkRoutes(ctx) {
       const pid = crypto.randomUUID()
       await c.query('INSERT INTO sitelink_payouts (id, sitelink_id, amount, orders, mode, number, reference) VALUES ($1,$2,$3,$4,$5,$6,$7)',
         [pid, sid, amount, rows.length, s.payout_mode, s.payout_number, reference])
-      await c.query('UPDATE sitelink_orders SET payout_id=$1 WHERE id = ANY($2::text[])', [pid, rows.map((r) => r.id)])
+      await c.query("UPDATE sitelink_orders SET payout_id=$1, payout_status='settled' WHERE id = ANY($2::text[])", [pid, rows.map((r) => r.id)])
       await c.query('COMMIT')
       res.json({ ok: true, amount, orders: rows.length })
     } catch (e) {
