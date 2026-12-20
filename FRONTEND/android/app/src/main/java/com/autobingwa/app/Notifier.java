@@ -20,7 +20,8 @@ public class Notifier {
     static final int ID_PROC = 1003;
     static final int ID_MOTIVE = 1004;
     static final int ID_SMS = 1005;
-
+    static final String CH_REM = "ab_reminder"; // silent channel, the alarm class makes the sound
+    static final int ID_REM = 1006;
     // Each line must stay short so it fits the small pill on one line
     private static final String[][] MOTIVE = {
         { "Discipline, Consistency; Blueprints of Success", "" },
@@ -41,6 +42,11 @@ public class Notifier {
         pop.setSound(null, null);
         pop.enableVibration(false);
         pop.setShowBadge(false);
+                NotificationChannel rem = new NotificationChannel(CH_REM, "Reminder alarms", NotificationManager.IMPORTANCE_HIGH);
+        rem.setSound(null, null);
+        rem.enableVibration(false);
+        rem.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(rem);
         nm.createNotificationChannel(run);
         nm.createNotificationChannel(alert);
         nm.createNotificationChannel(pop);
@@ -145,7 +151,39 @@ public class Notifier {
             // notifications may be switched off
         }
     }
+    // The ringing reminder: tap opens the app, with Turn off and Snooze buttons right on it
+    static void reminder(Context c, String key, String title, String text) {
+        try {
+            channels(c);
+            PendingIntent open = open(c);
+            Intent st = new Intent(c, ReminderReceiver.class).setAction(ReminderReceiver.STOP).putExtra("key", key);
+            Intent sn = new Intent(c, ReminderReceiver.class).setAction(ReminderReceiver.SNOOZE).putExtra("key", key);
+            int fl = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
+            PendingIntent pStop = PendingIntent.getBroadcast(c, 1, st, fl);
+            PendingIntent pSnooze = PendingIntent.getBroadcast(c, 2, sn, fl);
+            NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_REM)
+                .setSmallIcon(c.getApplicationInfo().icon)
+                .setContentTitle("\u23F0 " + title)
+                .setContentText(text)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setContentIntent(open)
+                .setFullScreenIntent(open, true)
+                .addAction(0, "Turn off", pStop)
+                .addAction(0, "Snooze 10 min", pSnooze);
+            c.getSystemService(NotificationManager.class).notify(ID_REM, b.build());
+        } catch (Exception e) {
+            // notifications may be switched off
+        }
+    }
 
+    static void clearReminder(Context c) {
+        try { c.getSystemService(NotificationManager.class).cancel(ID_REM); } catch (Exception e) { }
+    }
     // kind: processing | idle | failed
     static void alert(Context c, String kind, String title, String text) {
         try {

@@ -24,6 +24,7 @@ import ModeDialog from './features/home/ModeDialog.jsx'
 import Toaster from './features/notify/Toaster.jsx'
 import UpdatesPage from './features/updates/UpdatesPage.jsx'
 import UpdatePrompt from './features/updates/UpdatePrompt.jsx'
+import ReminderHost from './features/settings/ReminderHost.jsx'
 import PhoneSetupPage from './features/setup/PhoneSetupPage.jsx'
 import SupportPage from './features/support/SupportPage.jsx'
 import DialogHost from './features/ui/DialogHost.jsx'
@@ -2111,6 +2112,7 @@ if (!onboarded) return (
          <DialogHost />
          <PortalSync />
          <UpdatePrompt />
+                  <ReminderHost />
       <TokenGate hidden={activePage === 'Tokens'} onBuy={() => setActivePage('Tokens')} />
       {modeOpen && (
         <ModeDialog mode={mode} onSelect={changeMode} onClose={() => setModeOpen(false)} />

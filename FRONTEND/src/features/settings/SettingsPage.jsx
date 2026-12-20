@@ -4,6 +4,7 @@ import { isNative, AutoBingwa, askPermissions } from '../../engine/native.js'
 import { engineStatus, localCounts, syncNow } from '../../engine/nativeSync.js'
 import { normalizePhone } from '../../engine/engine.js'
 import UssdSettingsPage from './UssdSettingsPage.jsx'
+import RemindersPage from './RemindersPage.jsx'
 import {
   PROFILE_KEY, CONFIG_KEY, CLIENTS_KEY, readJson, writeJson, loadConfig, savedContactName,
 } from '../../engine/config.js'
@@ -465,7 +466,11 @@ export default function SettingsPage({ onBack, onProfileChange, onModeChange, li
             {sxToggle('Till messages', '', 'processTill')}
             {sxToggle('Paybill messages', '', 'processPaybill')}
             {sxToggle('SiteLink messages', '', 'processSitelink')}
-
+            <p className="sx-label">Reminders</p>
+            <button className="sx-item" onClick={() => { setNotice(''); setScreen('reminders') }}>
+              <span><strong>Reminders</strong><small>Alarms for low airtime, low tokens and accessibility off</small></span>
+              <Chevron />
+            </button>
             <p className="sx-label">My customers</p>
             {sxToggle('Auto-save contacts', 'Saved to your phone after each payment', 'autoSave')}
             {config.autoSave && (
@@ -525,6 +530,7 @@ export default function SettingsPage({ onBack, onProfileChange, onModeChange, li
           </div>
         )}
         {screen === 'ussd' && <UssdSettingsPage onBack={() => setScreen('main')} />}
+                    {screen === 'reminders' && <RemindersPage onBack={() => setScreen('main')} />}
                   {screen === 'senders' && (
           <div className="as">
             <div className="st-head">

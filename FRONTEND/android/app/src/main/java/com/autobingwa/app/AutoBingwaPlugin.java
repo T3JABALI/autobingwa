@@ -908,6 +908,46 @@ public void nativeResumePaused(PluginCall call) {
         EngineCore.setHeld(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)));
         call.resolve();
     }
+       @PluginMethod
+    public void alarmStart(PluginCall call) {
+        ReminderAlarm.fire(getContext(), call.getString("key", "test"), call.getString("title", "Reminder"),
+            call.getString("text", ""), call.getString("mode", "both"));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void alarmStop(PluginCall call) {
+        ReminderAlarm.stop(getContext());
+        call.resolve();
+    }
+
+    // The app asks what is ringing, so its popup matches the alarm
+    @PluginMethod
+    public void alarmState(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("ringing", ReminderAlarm.ringing);
+        o.put("key", ReminderAlarm.curKey);
+        o.put("title", ReminderAlarm.curTitle);
+        o.put("text", ReminderAlarm.curText);
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void alarmSnooze(PluginCall call) {
+        Integer m = call.getInt("minutes", 10);
+        ReminderCheck.snooze(getContext(), call.getString("key", ""), m == null ? 10 : m);
+        ReminderAlarm.stop(getContext());
+        call.resolve();
+    }
+
+    // The app's reminder settings plus the latest airtime balance, for the background checker
+    @PluginMethod
+    public void saveReminders(PluginCall call) {
+        String json = call.getString("json", "{}");
+        getContext().getSharedPreferences("autobingwa_prefs", android.content.Context.MODE_PRIVATE)
+            .edit().putString("reminders", json == null ? "{}" : json).apply();
+        call.resolve();
+    }
     // ---------- USSD Settings page ----------
     @PluginMethod
     public void setUssdSettings(PluginCall call) {

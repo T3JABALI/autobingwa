@@ -339,12 +339,22 @@ const pct = clean ? Math.min(100, (len / limit) * 100) : 0
     finally { setBusy(false) }
   }
 
-  const shown = order.filter((c) => (c.name + c.phone).toLowerCase().includes(q.toLowerCase()))
-  const allShown = shown.length > 0 && shown.every((c) => picked.includes(c.phone))
+  const pickedSet = useMemo(() => new Set(picked), [picked])
+const shown = useMemo(() => {
+  const needle = q.toLowerCase()
+  const match = order.filter((c) => (c.name + c.phone).toLowerCase().includes(needle))
+  const on = [], off = []
+  match.forEach((c) => (pickedSet.has(c.phone) ? on : off).push(c)) // selected first, shuffled order kept
+  return [...on, ...off]
+}, [order, q, pickedSet])
+  const allShown = shown.length > 0 && shown.every((c) => pickedSet.has(c.phone))
   const toggle = (ph) => setPicked((p) => p.includes(ph) ? p.filter((x) => x !== ph) : [...p, ph])
-  const toggleAll = () => setPicked((p) => allShown
-    ? p.filter((x) => !shown.some((c) => c.phone === x))
-    : [...new Set([...p, ...shown.map((c) => c.phone)])])
+  const toggleAll = () => setPicked((p) => {
+  const shownPhones = new Set(shown.map((c) => c.phone))
+  return allShown
+    ? p.filter((x) => !shownPhones.has(x))
+    : [...new Set([...p, ...shownPhones])]
+})
   // Quick select: N random customers from the book
   const perCustomer = Math.max(1, parts) // SMS used per customer by the current message
   const creditFits = Math.min(Math.floor(credit / perCustomer), book.length, MAX_TO)
@@ -521,7 +531,7 @@ const openPick = () => { setOrder(shuffle(book)); setView('pick') } // fresh shu
               <button className="sm-linkbtn" onClick={toggleAll}>{allShown ? 'Clear shown' : `Select all shown (${shown.length})`}</button>
               <ul className="sm-list">
                 {shown.map((c) => {
-                  const on = picked.includes(c.phone)
+                  const on = pickedSet.has(c.phone)
                   return (
                     <li key={c.phone}>
                       <button className={`sm-person ${on ? 'on' : ''}`} onClick={() => toggle(c.phone)}>

@@ -320,8 +320,11 @@ public class KeepAliveService extends Service {
                                         holdCpu();
                         ticks++;
                         boolean auto = getSharedPreferences("autobingwa_prefs", Context.MODE_PRIVATE).getBoolean("keepalive", false);
-                        if (ticks % 3 == 0) ensureAccessibility();                       // every 30 s
-if (auto && ticks % 30 == 0) Notifier.motivate(getApplicationContext()); // every 5 min
+                        if (ticks % 3 == 0) ensureAccessibility();   
+                                                         if (ticks % 3 == 1) ReminderCheck.tick(getApplicationContext()); // every 30 s           // every 30 s
+if (auto && ticks % 
+    
+    30 == 0) Notifier.motivate(getApplicationContext()); // every 5 min
 
                         long now = System.currentTimeMillis();
                         long silent = now - AutoBingwaPlugin.lastBeat;
