@@ -73,20 +73,8 @@ public class KeepAliveService extends Service {
 
       // Brings the app to the front so the web engine runs again. MainActivity sends it back afterwards.
     // Never during a USSD purchase: it would cover the phone's USSD window.
+    // The app never opens by itself. Payments are dialed by the background engine.
     static void wakeNow(Context ctx) {
-        try {
-            if (UssdFlow.busy) return;
-            lastWakeAt = System.currentTimeMillis();
-            Intent i = new Intent(ctx, MainActivity.class);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            i.putExtra("restart", true);
-            // Android 10+ only lets a background service open an activity with "Display over other apps"
-            if (Build.VERSION.SDK_INT < 29 || Settings.canDrawOverlays(ctx)) {
-                ctx.startActivity(i);
-            }
-        } catch (Exception e) {
-            Log.e("AutoBingwa", "wakeNow", e);
-        }
     }
 
     private void wakeApp() { wakeNow(this); }
@@ -195,12 +183,83 @@ public class KeepAliveService extends Service {
             while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
             in.close();
             JSONArray cmds = new JSONObject(bo.toString("UTF-8")).optJSONArray("commands");
-            if (cmds != null && cmds.length() > 0 && PortalQueue.add(getApplicationContext(), cmds)) {
+            JSONArray rest = new JSONArray(); // commands Java cannot run yet
+            for (int i = 0; cmds != null && i < cmds.length(); i++) {
+                JSONObject cmd = cmds.optJSONObject(i);
+                if (cmd != null && !runHere(cmd, id, secret)) rest.put(cmd);
+            }
+            if (rest.length() > 0 && PortalQueue.add(getApplicationContext(), rest)) {
                 AutoBingwaPlugin.pokeCommands();
-                wakeApp(); // commands need the web engine to run them
             }
         } catch (Exception e) {
             Log.w("AutoBingwa", "native sync failed: " + e.getMessage());
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+        // Runs the portal commands Java can do itself. False means leave it for the web part.
+    private boolean runHere(JSONObject cmd, String connectId, String secret) {
+        Context ctx = getApplicationContext();
+        if (!EngineCore.owns(ctx)) return false;
+        String type = cmd.optString("type");
+
+        if ("start".equals(type) || "stop".equals(type)) {
+            boolean on = "start".equals(type);
+            EngineCore.setRunning(ctx, on);
+            if (on) EngineCore.resumePaused(ctx, true); // dial payments that arrived while stopped
+            return true;
+        }
+
+        if ("tx_retry".equals(type)) {
+            JSONObject p = cmd.optJSONObject("payload");
+            String txId = p == null ? "" : p.optString("txId");
+            JSONArray all = EngineCore.recent(ctx);
+            JSONObject tx = null;
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject o = all.optJSONObject(i);
+                if (o != null && txId.equals(o.optString("id"))) tx = o;
+            }
+            if (tx == null) return false;
+
+            boolean ok = false;
+            String msg;
+            if (!"Failed".equals(tx.optString("status"))) msg = "Only a failed transaction can be retried.";
+            else if (tx.optBoolean("hasFallback")) msg = "A fallback plan was already started for this one.";
+            else if (!EngineCore.hasToken(ctx)) msg = "You have no active token. Buy a token to continue.";
+            else {
+                EngineCore.retry(ctx, txId);
+                ok = true;
+                msg = "Retry started on the phone.";
+            }
+            report(cmd, ok, msg, connectId, secret);
+            return true;
+        }
+        return false;
+    }
+
+    // Tells the portal how a command went
+    private void report(JSONObject cmd, boolean ok, String msg, String connectId, String secret) {
+        HttpURLConnection c = null;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("id", cmd.opt("id"));
+            body.put("ok", ok);
+            body.put("msg", msg);
+            c = (HttpURLConnection) new URL("https://autobingwa-payments-l22u.onrender.com/device/command-result").openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(10000);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("X-Connect-Id", connectId);
+            c.setRequestProperty("X-Device-Secret", secret);
+            OutputStream os = c.getOutputStream();
+            os.write(body.toString().getBytes("UTF-8"));
+            os.close();
+            int code = c.getResponseCode();
+            if (code != 200) Log.w("AutoBingwa", "command result answered " + code);
+        } catch (Exception e) {
+            Log.w("AutoBingwa", "command result failed: " + e.getMessage());
         } finally {
             if (c != null) c.disconnect();
         }

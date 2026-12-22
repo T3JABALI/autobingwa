@@ -56,6 +56,7 @@ let lastSaved = ''
 let lastSnapKey = ''
 let lastSnapAt = 0
 let lastTickAt = 0
+let registerAfter = 0 // no new register attempt before this time
 let lastBattery = { level: 0, charging: false }
 let worker = null
 let appListener = null
@@ -524,8 +525,19 @@ async function tick(force) {
     if (!id) return // no Connect ID yet: generate one on the Autobingwa Connect page
 
     let secret = localStorage.getItem(SECRET_KEY + id)
+    if (!secret && isNative()) {
+      try {
+        const saved = await AutoBingwa.getPortalSecret({ id })
+        if (saved && saved.secret) {
+          secret = saved.secret
+          localStorage.setItem(SECRET_KEY + id, secret)
+        }
+      } catch (e) { /* older native build */ }
+    }
     if (!secret) {
       if (!on) return // never registered and switched off: nothing to tell the server
+      if (Date.now() < registerAfter) return
+      registerAfter = Date.now() + 10 * 60000 // try at most every 10 minutes
       const r = await post('/device/register', { connectId: id })
       if (!r.ok) {
         console.error('portal register failed', r.status, r.j.error)

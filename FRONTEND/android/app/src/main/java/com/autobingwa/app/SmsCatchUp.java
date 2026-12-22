@@ -8,7 +8,7 @@ import android.database.Cursor;
 import android.provider.Telephony;
 import android.util.Log;
 import androidx.core.content.ContextCompat;
-
+import java.util.concurrent.atomic.AtomicBoolean;
 // Reads the SMS inbox for M-Pesa payments the live receiver missed.
 // Payments only: confirmations and commissions are time-sensitive and are never replayed.
 final class SmsCatchUp {
@@ -18,11 +18,28 @@ final class SmsCatchUp {
     private static final long MAX_BACK_MS = 2L * 60 * 60 * 1000; // never look back further than 2 hours
     private static final long OVERLAP_MS = 10L * 60 * 1000;      // re-check the last 10 minutes each time
     private static final Object LOCK = new Object();
+        private static final AtomicBoolean scanning = new AtomicBoolean(false);
+    private static volatile boolean again = false;
 
     private SmsCatchUp() {}
 
-    // Returns how many new payments were queued
+    // Returns how many new payments were queued.
+    // If a scan is already running, this does not wait: the running one scans once more.
     static int scan(Context ctx) {
+        again = true;
+        int total = 0;
+        while (again && scanning.compareAndSet(false, true)) {
+            try {
+                again = false;
+                total += scanOnce(ctx);
+            } finally {
+                scanning.set(false);
+            }
+        }
+        return total;
+    }
+
+    private static int scanOnce(Context ctx) {
         synchronized (LOCK) {
             if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_SMS)
                     != PackageManager.PERMISSION_GRANTED) return 0;

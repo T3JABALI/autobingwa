@@ -229,7 +229,15 @@ public void portalBeat(PluginCall call) {
     lastPortalBeat = System.currentTimeMillis();
     call.resolve();
 }
-
+    // Gives the web part its portal password back if it lost its copy
+    @PluginMethod
+    public void getPortalSecret(PluginCall call) {
+        android.content.SharedPreferences sp = getContext().getSharedPreferences("autobingwa_prefs", android.content.Context.MODE_PRIVATE);
+        boolean same = sp.getString("portal_id", "").equals(call.getString("id", ""));
+        JSObject out = new JSObject();
+        out.put("secret", same ? sp.getString("portal_secret", "") : "");
+        call.resolve(out);
+    }
     // JS hands over its newest snapshot, so the service can send it while the web view sleeps
     @PluginMethod
     public void savePortalSnapshot(PluginCall call) {

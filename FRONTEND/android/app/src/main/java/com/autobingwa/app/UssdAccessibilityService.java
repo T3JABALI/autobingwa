@@ -144,7 +144,7 @@ public class UssdAccessibilityService extends AccessibilityService {
         }
     }
 
-       public static void end() {
+    public static void end() {
         active = false;
         final UssdAccessibilityService s = instance;
         if (s != null) {

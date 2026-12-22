@@ -512,17 +512,7 @@ static void setRunning(Context c, boolean on) {
             diag(c, "duplicate payment code ignored: " + p.code);
             return;
         }
-        // A payment to the till may belong to a Sitelink order (the customer chose who gets the offer)
-        if (!sitelinkChecked && "till".equals(p.type)) {
-            int sl = SitelinkNative.check(c, p.amount);
-            if (sl > 0) {
-                SitelinkNative.claim(c, body, smsTime, p.amount,
-                    (p.phone == null || p.phone.isEmpty()) ? p.maskedPhone : p.phone,
-                    p.code, p.name, sl == 2,
-                    new Runnable() { @Override public void run() { ingest(c, body, smsTime, true); } });
-                return;
-            }
-        }
+
         JSONObject snap = EngineStore.snapshot(c);
         JSONArray offers = snap.optJSONArray("offers");
         JSONObject cfg = snap.optJSONObject("config");
@@ -589,6 +579,7 @@ static void setRunning(Context c, boolean on) {
             "smsAt", smsTime > 0 ? smsTime : now,
             "engine", "native");
         add(c, tx);
+                diag(c, "queued " + p.code + ", " + (smsTime > 0 ? (System.currentTimeMillis() - smsTime) / 1000 : -1) + "s after the SMS time");
         saveCustomerContact(c, cfg, p, blacklisted);
         Log.d(TAG, "native ingest " + p.code + " " + status);
         pump(c);
