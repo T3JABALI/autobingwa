@@ -24,7 +24,12 @@ final class ReminderCheck {
     private static double num(String s) {
         try { return Double.parseDouble(s == null || s.isEmpty() ? "0" : s); } catch (Exception e) { return 0; }
     }
-
+    private static String span(long ms) {
+        long m = ms / 60000, h = m / 60, d = h / 24;
+        if (d >= 1) return d + (d == 1 ? " day " : " days ") + (h % 24) + " hr";
+        if (h >= 1) return h + " hr " + (m % 60) + " min";
+        return Math.max(1, m) + " min";
+    }
     // Quiet for this alarm until `min` minutes from now
     static synchronized void snooze(Context ctx, String key, int min) {
         long repeat = cfg(ctx).optLong("repeatMin", 30) * 60000L;
@@ -49,19 +54,38 @@ final class ReminderCheck {
             }
         }
 
-        JSONObject t = r.optJSONObject("tokens");
-        if (t != null && t.optBoolean("on", true)) {
-            try {
-                JSONObject e = EngineStore.status(ctx);
+          JSONObject t = r.optJSONObject("tokens");
+        JSONObject u = r.optJSONObject("unlimited");
+        try {
+            JSONObject e = EngineStore.status(ctx);
+            if (e.optBoolean("synced", false)) {
                 long units = e.optLong("units", 0);
-                if (e.optBoolean("synced", false) && !(e.optLong("unlimitedUntil", 0) > now)
+                long until = e.optLong("unlimitedUntil", 0);
+                boolean unlimitedNow = until > now;
+                boolean planEnded = until > 0 && until <= now && units <= 0;
+                boolean uOn = u == null || u.optBoolean("on", true);
+
+                if (uOn && planEnded) {
+                    hits.add(new String[] { "unlimited", "Unlimited plan has ended",
+                        "Your subscription has expired. Renew it so payments keep being processed." });
+                } else if (uOn && unlimitedNow) {
+                    long amt = (long) num(u == null ? "1" : u.optString("amount", "1"));
+                    String unit = u == null ? "days" : u.optString("unit", "days");
+                    long unitMs = "minutes".equals(unit) ? 60000L : "hours".equals(unit) ? 3600000L : 86400000L;
+                    long left = until - now;
+                    if (amt > 0 && left <= amt * unitMs) {
+                        hits.add(new String[] { "unlimited", "Unlimited plan ending soon",
+                            "Your unlimited plan ends in " + span(left) + ". Renew it so payments keep being processed." });
+                    }
+                }
+
+                if (t != null && t.optBoolean("on", true) && !unlimitedNow && !(uOn && planEnded)
                         && units <= num(t.optString("threshold", "0"))) {
                     hits.add(new String[] { "tokens", units <= 0 ? "Tokens are finished" : "Tokens are running low",
                         "You have " + units + " tokens left. Buy more so payments keep being processed." });
                 }
-            } catch (Exception ignored) { }
-        }
-
+            }
+        } catch (Exception ignored) { }
         JSONObject x = r.optJSONObject("accessibility");
         if (x != null && x.optBoolean("on", true)) {
             if (UssdAccessibilityService.instance == null) offCount++; else offCount = 0;

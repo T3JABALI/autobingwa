@@ -6,6 +6,8 @@ export const REMINDERS_KEY = 'ab:reminders'
 const DEFAULTS = {
   airtime: { on: true, threshold: '50' },
   tokens: { on: true, threshold: '20' },
+   
+    unlimited: { on: true, amount: '1', unit: 'days' },
   accessibility: { on: true },
   mode: 'both',      // both | ring | vibrate
   repeatMin: 30,     // ask again this often while the problem remains
@@ -17,6 +19,7 @@ export function loadReminders() {
     ...DEFAULTS, ...s,
     airtime: { ...DEFAULTS.airtime, ...s.airtime },
     tokens: { ...DEFAULTS.tokens, ...s.tokens },
+    unlimited: { ...DEFAULTS.unlimited, ...s.unlimited },
     accessibility: { ...DEFAULTS.accessibility, ...s.accessibility },
   }
 }

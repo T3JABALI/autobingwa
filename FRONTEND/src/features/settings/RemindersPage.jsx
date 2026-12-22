@@ -57,7 +57,30 @@ export default function RemindersPage({ onBack }) {
       <p className="sx-label">Low tokens</p>
       {threshold('tokens', 'Token alert', 'Alarm when tokens are almost finished or finished',
         'Alert threshold (tokens)', 'Rings when tokens drop to this number or below. Not used while you have unlimited tokens.')}
-
+      <p className="sx-label">Unlimited plan</p>
+      <div className="as-card" style={card}>
+        <div className="sx-item" style={{ cursor: 'default', borderBottom: r.unlimited.on ? undefined : 0 }}>
+          <span><strong>Unlimited plan alert</strong><small>Alarm when your unlimited plan is about to end, and when it has ended</small></span>
+          <Switch on={r.unlimited.on} onChange={() => setItem('unlimited', { on: !r.unlimited.on })} label="Unlimited plan alert" />
+        </div>
+        {r.unlimited.on && (
+          <div className="sx-pad">
+            <label className="st-label" htmlFor="rm-unl">Ring when this much time is left</label>
+            <input id="rm-unl" className="st-field" inputMode="numeric" value={r.unlimited.amount}
+              onChange={(e) => setItem('unlimited', { amount: digits(e.target.value) })} />
+            <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+              {[['minutes', 'Minutes'], ['hours', 'Hours'], ['days', 'Days']].map(([id, label]) => (
+                <button key={id} className="st-chip" aria-pressed={r.unlimited.unit === id}
+                  style={r.unlimited.unit === id ? { borderColor: '#2e9e45', color: '#2e9e45' } : undefined}
+                  onClick={() => setItem('unlimited', { unit: id })}>{label}</button>
+              ))}
+            </div>
+            <p className="st-desc" style={{ marginTop: 8 }}>
+              Example: 2 Days rings when 2 days are left. It also rings once the plan has ended.
+            </p>
+          </div>
+        )}
+      </div>
       <p className="sx-label">Accessibility</p>
       <div className="as-card" style={card}>
         <div className="sx-item" style={{ cursor: 'default', borderBottom: 0 }}>

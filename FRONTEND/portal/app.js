@@ -368,7 +368,7 @@ const b=$('#txl');if(b&&S.page==='tx'&&!S.tx)b.innerHTML=txRows()}catch(e){}}
 async function loadSubs(){try{const r=await call('GET','/portal/plans');SUBS=(r.plans||[]).map((p,i,a)=>({id:p.id,n:p.name,p:p.price,f:p.features||[],pop:a.length>2&&i===1}))}catch(e){}}
 /* ===== Live data ===== */
 const plansOf=()=>{const d=DB.devices.find(x=>x.id===S.dev)||DB.devices[0];return d&&Array.isArray(d.offers)?d.offers:[]};
-async function refresh(){const o=await call('GET','/portal/overview');DB.locked=false;const keep=Date.now()<HOLD?DB.plans:null;Object.assign(DB,o);if(!DB.devices.find(d=>d.id===S.dev))S.dev=(DB.devices[0]||{}).id||'';DB.plans=keep||plansOf()}
+async function refresh(){const o=await call('GET','/portal/overview');DB.locked=false;if(o.locked&&!SUBS.length)loadSubs();const keep=Date.now()<HOLD?DB.plans:null;Object.assign(DB,o);if(!DB.devices.find(d=>d.id===S.dev))S.dev=(DB.devices[0]||{}).id||'';DB.plans=keep||plansOf()}
 let polling=false
 async function poll(){if(document.hidden||polling)return;polling=true;
 const b=JSON.stringify([DB.devices,DB.tx,DB.plans]);
@@ -398,6 +398,7 @@ document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.da
       await sleep(2000);
     }
   }
+  if(DB.locked){try{await loadSubs()}catch(e){}} // a locked account lands on the plans page, so load them first
   render();
   setInterval(poll,15000);
 })();

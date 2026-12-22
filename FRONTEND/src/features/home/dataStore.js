@@ -6,6 +6,7 @@ const AIRTIME_KEY = 'airtime:balance'
 const WALLET_KEY = 'tokens:wallet'
 const CONFIG_KEY = 'settings:config'
 const CUSTOMERS_KEY = 'customers:summary'
+const DELETED_KEY = 'transactions:deleted'
 const EVENT = 'autobingwa-data'
 
 // Tokens used by each transaction chain (not used while an unlimited plan is active).
@@ -282,7 +283,7 @@ export function updateTransaction(id, patch) {
   tell()
 }
 
-const DELETED_KEY = 'transactions:deleted'
+
 
 // IDs and M-Pesa codes of deleted transactions, so they are never created again
 export function loadDeletedKeys() {
@@ -318,7 +319,33 @@ export function deleteTransaction(id) {
   persist([], ids)
   tell()
 }
-
+// Deletes many transactions at once: one pass, one save. Fallback chains go with them.
+export function deleteTransactions(idList) {
+  const gone = new Set(idList.map(String))
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const t of cache) {
+      const from = t.fallbackFromId ? String(t.fallbackFromId) : ''
+      if (!from) continue
+      const id = String(t.id)
+      if (gone.has(from) && !gone.has(id)) { gone.add(id); grew = true }
+      if (gone.has(id) && !gone.has(from)) { gone.add(from); grew = true }
+    }
+  }
+  const marks = []
+  const ids = []
+  cache.forEach((t) => {
+    if (!gone.has(String(t.id))) return
+    ids.push(t.id)
+    marks.push(String(t.id))
+    if (t.mpesaId) marks.push(String(t.mpesaId))
+  })
+  write(DELETED_KEY, [...new Set([...loadDeletedKeys(), ...marks])].slice(-1000))
+  cache = cache.filter((t) => !gone.has(String(t.id)))
+  persist([], ids)
+  tell()
+}
 // One-time cleanup of the old sample transactions
 const DEMO_ROWS = [
   'Faith Simiyu|0704590730', 'Ruth Mogaka|0759461380', 'Purity Bowen|0769010855',

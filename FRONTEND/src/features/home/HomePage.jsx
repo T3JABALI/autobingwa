@@ -1,10 +1,11 @@
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BarcodeScanner, BarcodeFormat } from '@capacitor-mlkit/barcode-scanning'
 import UssdSetup from './UssdSetup.jsx'
 import {
-  subscribe, loadTransactions, loadAirtime, loadWallet,
+  subscribe, loadTransactions, loadAirtime, loadWallet, deleteTransactions,
+
   updateTransaction, deleteTransaction,
 } from './dataStore.js'
 import { CSS } from './homeStyles.js'
@@ -633,17 +634,20 @@ export default function HomePage({
   const todayStart = startOfDay(now)
   // An original that has a fallback is hidden: only the fallback shows.
   // If a success SMS cancelled the fallback, the original (now Completed) shows instead.
-  const hiddenIds = new Set()
+const visible = useMemo(() => {
+  const hidden = new Set()
+  const byId = new Map(txs.map((t) => [t.id, t]))
   txs.forEach((t) => {
     if (!t.isFallback || !t.fallbackFromId) return
     if (t.status === 'Skipped') {
-      const orig = txs.find((x) => x.id === t.fallbackFromId)
-      if (orig && orig.status === 'Completed') hiddenIds.add(t.id)
+      const orig = byId.get(t.fallbackFromId)
+      if (orig && orig.status === 'Completed') hidden.add(t.id)
     } else {
-      hiddenIds.add(t.fallbackFromId)
+      hidden.add(t.fallbackFromId)
     }
   })
-  const visible = txs.filter((t) => !hiddenIds.has(t.id))
+  return txs.filter((t) => !hidden.has(t.id))
+}, [txs])
    // The date buttons (All, Today, Yesterday, 7 Days, 30 Days)
   const inRange = (t) =>
     range === 'All' ? true
@@ -651,7 +655,7 @@ export default function HomePage({
         : range === 'Yesterday' ? t.createdAt >= todayStart - DAY && t.createdAt < todayStart
           : range === '7d' ? t.createdAt >= todayStart - 6 * DAY
             : t.createdAt >= todayStart - 29 * DAY
-  const inPeriod = visible.filter(inRange)
+  const inPeriod = useMemo(() => visible.filter(inRange), [visible, range, todayStart])
   const summary = {
     total: inPeriod.length,
     failed: inPeriod.filter((t) => t.status === 'Failed').length,
@@ -672,10 +676,9 @@ export default function HomePage({
   }
 
   // Airtime used today: every transaction that completed since midnight. It starts again at 0 each midnight.
-  const airtimeUsed = txs
-    .filter((t) => t.status === 'Completed' && t.verify !== 'unverified' && (t.completedAt || t.createdAt) >= todayStart)
-    .reduce((sum, t) => sum + (Number(t.cost) || 0), 0)
-
+ const airtimeUsed = useMemo(() => txs
+  .filter((t) => t.status === 'Completed' && t.verify !== 'unverified' && (t.completedAt || t.createdAt) >= todayStart)
+  .reduce((sum, t) => sum + (Number(t.cost) || 0), 0), [txs, todayStart])
   // Commission comes from the Safaricom messages: "Total commission this week is Ksh..."
   const commission = commissionByDay(now)
   const values = commission.values // keep null: days before the first day of use, and days not reached yet
@@ -705,23 +708,33 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
   const matches = (t) => inFilter(t, filter)
 
   const countFor = (f) => visible.filter((t) => inRange(t) && inFilter(t, f)).length
-  const sorted = [...visible].sort((a, b) => b.createdAt - a.createdAt)
-  // Home only shows today's transactions. Older ones live in the full list (the arrow).
-  const recent = sorted.filter((t) => t.createdAt >= todayStart).filter(matches).slice(0, 100)
-
+ const sorted = useMemo(() => [...visible].sort((a, b) => b.createdAt - a.createdAt), [visible])
+const recent = useMemo(
+  () => sorted.filter((t) => t.createdAt >= todayStart).filter(matches).slice(0, 100),
+  [sorted, filter, todayStart]
+)
   // Full list page: category + search (name, phone, M-Pesa message/ID, offer)
   const q = query.trim().toLowerCase()
-  const allList = sorted.filter((t) => {
-    if (!matches(t) || !inRange(t)) return false
-    if (!q) return true
-    return [t.name, t.phone, t.mpesaId, t.rawMessage, t.offerName].some((v) =>
-      String(v || '').toLowerCase().includes(q)
-    )
-  })
+ const allList = useMemo(() => sorted.filter((t) => {
+  if (!matches(t) || !inRange(t)) return false
+  if (!q) return true
+  return [t.name, t.phone, t.mpesaId, t.rawMessage, t.offerName].some((v) =>
+    String(v || '').toLowerCase().includes(q)
+  )
+}), [sorted, filter, range, q, todayStart])
 
   const tx = view.id ? txs.find((t) => t.id === view.id) : null
   const screen = tx ? view.name : view.name === 'all' ? 'all' : 'home'
-
+const chipCounts = useMemo(() => {
+  const c = {}
+  ALL_FILTERS.forEach((f) => { c[f] = 0 })
+  if (screen !== 'all') return c
+  visible.forEach((t) => {
+    if (!inRange(t)) return
+    ALL_FILTERS.forEach((f) => { if (inFilter(t, f)) c[f]++ })
+  })
+  return c
+}, [visible, range, todayStart, screen])
   // Show 4 to 6 transactions, depending on how much room the screen has
   useEffect(() => {
     if (screen !== 'home') return undefined
@@ -934,7 +947,11 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
     } catch (e) { /* ignore */ }
   }, [])
   // ---- Selecting several transactions ----
-  const selTxs = sel.map((id) => txs.find((t) => t.id === id)).filter(Boolean)
+const selTxs = useMemo(() => {
+  const m = new Map(txs.map((t) => [t.id, t]))
+  return sel.map((id) => m.get(id)).filter(Boolean)
+}, [sel, txs])
+const selSet = useMemo(() => new Set(sel), [sel])
   const shown = screen === 'all' ? allList : recent
   const clearSel = () => setSel([])
   const toggleSel = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
@@ -992,7 +1009,7 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
   async function bulkDelete() {
     const n = selTxs.length
     if (!(await confirmDialog(`${n} transaction${n === 1 ? '' : 's'} will be removed for good.`, { title: `Delete ${n}?`, confirmLabel: 'Delete', danger: true }))) return
-    selTxs.forEach((t) => deleteTransaction(t.id))
+    deleteTransactions(selTxs.map((t) => t.id))
     clearSel()
   }
 
@@ -1114,7 +1131,7 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
 
   // Card used on the Transactions page
     const txCard = (t, from = 'all') => {
-    const on = sel.includes(t.id)
+    const on = selSet.has(t.id)
     const st = stateOf(t)
     return (
       <button
@@ -1469,7 +1486,7 @@ const maskPhone = (p) => (hide ? '••• ••• •••' : p)
                 className={`tx-fchip ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>
                 <i className="tx-dot" />
                 <span>{FILTER_LABEL[f] || f}</span>
-                <em>{countFor(f)}</em>
+                <em>{chipCounts[f]}</em>
               </button>
             ))}
           </TxScroll>
