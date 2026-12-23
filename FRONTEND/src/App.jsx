@@ -90,8 +90,8 @@ const navIcons = [
   <Ico><path d="M21 12a9 9 0 0 1-15.5 6.2" /><path d="M3 12a9 9 0 0 1 15.5-6.2" /><path d="M18.5 2v4h-4" /><path d="M5.5 22v-4h4" /></Ico>,
   // Tokens (coin)
   <Ico><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5.5" /><path d="M12 9.5v5" /></Ico>,
-  // SMS Customers (megaphone)
-  <Ico><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></Ico>,
+  // Bulk SMS (solid megaphone)
+  <Ico><path fill="currentColor" stroke="none" d="M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z" /></Ico>,
   // Client Management (two people)
   <Ico><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><circle cx="17.5" cy="9" r="2.5" /><path d="M17 14.2c2.6.2 4.5 2 4.5 4.8" /></Ico>,
   // Contacts (address book)
@@ -108,7 +108,30 @@ const navIcons = [
   // Phone Setup (phone with tick)
   <Ico><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M10 18h4" /><path d="M9.5 10.5l2 2 3.5-4" /></Ico>,
 ]
+// Names shown in the menu (the page keys stay the same)
+const LABELS = { 'SMS Customers': 'Bulk SMS' }
 
+// One colour per menu icon. The actual shades are in sidebar.css
+const ICON_COLORS = {
+  'Home': 'blue',
+  'Offers': 'orange',
+  'Smart Data Plans': 'violet',
+  'QuickDial': 'green',
+  'Sitelink': 'teal',
+  'Autorenewal': 'blue',
+  'Tokens': 'amber',
+  'SMS Customers': 'pink',
+  'Client Management': 'violet',
+  'Contacts': 'blue',
+  'Auto Replies': 'green',
+  'Autobingwa Connect': 'teal',
+  'Fallback Plans': 'orange',
+  'Referrals': 'pink',
+  'Phone Setup': 'green',
+  'Settings': 'violet',
+  'Help & Support': 'blue',
+  'Updates': 'teal',
+}
 // These three stay locked at the bottom of the menu
 const PINNED = [
   {
@@ -1817,8 +1840,8 @@ if (!onboarded) return (
                 setMenuOpen(false)
               }}
             >
-              <span className="icon">{navIcons[index]}</span>
-              <span>{item}</span>
+              <span className={`icon ic-${ICON_COLORS[item]}`}>{navIcons[index]}</span>
+              <span>{LABELS[item] || item}</span>
             </button>
           ))}
         </nav>
@@ -1833,7 +1856,7 @@ if (!onboarded) return (
                 setMenuOpen(false)
               }}
             >
-              <span className="icon">{item.icon}</span>
+              <span className={`icon ic-${ICON_COLORS[item.name]}`}>{item.icon}</span>
               <span>{item.name}</span>
             </button>
           ))}
@@ -1892,6 +1915,7 @@ if (!onboarded) return (
               offers={offers}
               onOpenTokens={() => setActivePage('Tokens')}
               onOpenAnalytics={() => setActivePage('Analytics')}
+                            onOpenQuickDial={() => setActivePage('QuickDial')}
               onScreenChange={setHomeScreen}
             />
           </>

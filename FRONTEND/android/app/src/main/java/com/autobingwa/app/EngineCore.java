@@ -1685,6 +1685,18 @@ row.put("status", "Scheduled".equals(tx.optString("status")) && tx.optLong("sche
 
     // The app has saved these transactions (id and the revision it saved). Only the revision is marked,
     // so a later change on this side makes the row count as unsaved again.
+       // Marks saved rows as unsaved, so the app receives them again
+    static void resync(Context c) {
+        synchronized (LOCK) {
+            JSONArray a = load(c);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null || !saved(o)) continue;
+                try { o.put("recovered", true); o.remove("appRev"); } catch (Exception ignored) { }
+            }
+            save(c, a);
+        }
+    }
     static void ack(Context c, JSONArray items) {
         synchronized (LOCK) {
             JSONArray a = load(c);

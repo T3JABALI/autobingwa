@@ -286,6 +286,7 @@ const HOME_EXTRA = `
   }
   .app .hm-page.hm-s-home .hm-stats .hm-stat-n { font-size: 17px !important; line-height: 1.1 !important; }
   .app .hm-page.hm-s-home .hm-stats .hm-stat-l { font-size: 10.5px !important; line-height: 1.15 !important; white-space: nowrap !important; }
+
 `
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -543,6 +544,7 @@ export default function HomePage({
   automationRunning = false,
   onToggleAutomation,
   onOpenAnalytics,
+  onOpenQuickDial,
   onScreenChange,
 }) {
   const [txs, setTxs] = useState(loadTransactions)
@@ -1411,7 +1413,13 @@ const selSet = useMemo(() => new Set(sel), [sel])
               <div className="tx-list">{recent.map((t) => txCard(t, 'home'))}</div>
             )}
           </section>
-
+ {onOpenQuickDial && (
+  <button className="hm-callfab" onClick={onOpenQuickDial} aria-label="Open Quick Dial" title="Quick Dial">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z" />
+    </svg>
+  </button>
+)}
  {onToggleAutomation && (
   <button
     className={`hm-fab ${automationRunning ? 'stop' : 'start'} ${holding ? 'holding' : ''}`}

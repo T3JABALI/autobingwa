@@ -224,3 +224,43 @@
   .app .sidebar-foot .ussd-state.stopped { background: rgba(255, 107, 107, 0.14); border: 1px solid rgba(255, 107, 107, 0.45); }
   .app .sidebar .brand-mark { box-shadow: 0 6px 16px rgba(91, 140, 255, 0.35); }
 }
+/* Menu icon colours: dark mode */
+.app {
+  --ic-blue: #4da3ff;
+  --ic-orange: #ff8a3d;
+  --ic-violet: #a78bfa;
+  --ic-green: #34d27b;
+  --ic-teal: #22c7c7;
+  --ic-amber: #ffc233;
+  --ic-pink: #ff3d73;
+}
+
+/* Menu icon colours: light mode (deeper, so they read on a pale background) */
+.app.light {
+  --ic-blue: #1565d8;
+  --ic-orange: #d95a00;
+  --ic-violet: #6d3fd1;
+  --ic-green: #128a46;
+  --ic-teal: #007c85;
+  --ic-amber: #a86f00;
+  --ic-pink: #d81b5a;
+}
+
+.sidebar .nav-item .icon.ic-blue,   .sidebar .nav-item .icon.ic-blue svg   { color: var(--ic-blue) !important; }
+.sidebar .nav-item .icon.ic-orange, .sidebar .nav-item .icon.ic-orange svg { color: var(--ic-orange) !important; }
+.sidebar .nav-item .icon.ic-violet, .sidebar .nav-item .icon.ic-violet svg { color: var(--ic-violet) !important; }
+.sidebar .nav-item .icon.ic-green,  .sidebar .nav-item .icon.ic-green svg  { color: var(--ic-green) !important; }
+.sidebar .nav-item .icon.ic-teal,   .sidebar .nav-item .icon.ic-teal svg   { color: var(--ic-teal) !important; }
+.sidebar .nav-item .icon.ic-amber,  .sidebar .nav-item .icon.ic-amber svg  { color: var(--ic-amber) !important; }
+.sidebar .nav-item .icon.ic-pink,   .sidebar .nav-item .icon.ic-pink svg   { color: var(--ic-pink) !important; }
+/* Bottom three: chip background matches the icon colour */
+@supports (color: color-mix(in srgb, red, blue)) {
+  .app .sidebar-pinned .nav-item .icon.ic-violet { background: color-mix(in srgb, var(--ic-violet) 18%, transparent); }
+  .app .sidebar-pinned .nav-item .icon.ic-blue   { background: color-mix(in srgb, var(--ic-blue) 18%, transparent); }
+  .app .sidebar-pinned .nav-item .icon.ic-teal   { background: color-mix(in srgb, var(--ic-teal) 18%, transparent); }
+}
+
+/* Selected bottom item: icon matches its text so it stays readable */
+.app .sidebar-pinned .nav-item.active .icon,
+.app .sidebar-pinned .nav-item.active .icon svg { color: var(--on-primary) !important; }
+.app .sidebar-pinned .nav-item.active .icon { background: rgba(127, 127, 127, 0.25); }

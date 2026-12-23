@@ -1913,3 +1913,79 @@ body .app .cu-msg-btn {
 body .app .cu-msg-btn.ghost { background: var(--muted-bg); color: var(--text); border: 1px solid var(--border); box-shadow: none; }
 body .app .cu-msg-btn:disabled { opacity: .45; box-shadow: none; }
 /* ===== END AT-RISK MESSAGE ===== */
+/* ===== Home: Quick Dial button above Start / Stop ===== */
+body .app .hm-callfab {
+  position: fixed;
+  right: 22px; /* lines up with the centre of the 68px Start button */
+  bottom: calc(var(--nav-h) + 6px + 68px + 14px);
+  z-index: 41;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+ border: 4px solid #22c55e;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: var(--card);
+  color: var(--primary);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s, filter 0.15s;
+}
+body .app .hm-callfab svg { width: 26px; height: 26px; fill: currentColor; stroke: none; }
+body .app .hm-callfab:active { transform: scale(0.92); filter: brightness(1.15); }
+
+/* Let the last transaction scroll clear of both buttons */
+body .app .hm-s-home .tx-list { padding-bottom: 156px; }
+/* ===== Update windows: follow the app theme ===== */
+/* Dark colours (default) */
+body .upp, body .up-overlay {
+  --u-bg1: #0f1a15; --u-bg2: #070d0a; --u-line: #1d3a2c; --u-text: #eef6f2; --u-soft: #8da398;
+  --u-muted: #15221c; --u-green: #34e08a; --u-on: #03140c; --u-glow: rgba(52, 224, 138, 0.45);
+  --u-g1: #5df0a6; --u-g2: #1fbf6a;
+}
+/* Light colours */
+body .app.light .upp, body:has(.app.light) .up-overlay {
+  --u-bg1: #ffffff; --u-bg2: #f3f7f5; --u-line: #d5e0da; --u-text: #0a1410; --u-soft: #566a61;
+  --u-muted: #e6eeea; --u-green: #0f9d58; --u-on: #ffffff; --u-glow: rgba(15, 157, 88, 0.35);
+  --u-g1: #1fc46f; --u-g2: #0b8a4c;
+}
+
+/* Cards */
+body .app .upp, body .up-overlay .up-card {
+  background: linear-gradient(145deg, var(--u-bg1), var(--u-bg2));
+  border: 1px solid var(--u-line);
+  border-top: 4px solid var(--u-green);
+  border-radius: 24px;
+  color: var(--u-text);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 -2px 22px var(--u-glow);
+}
+
+/* Text */
+body .app .upp h3, body .up-overlay .up-card .up-title { color: var(--u-text); font-size: 20px; font-weight: 800; }
+body .app .upp p, body .up-overlay .up-card .up-notes { color: var(--u-soft); }
+body .app .upp p.upp-tag, body .up-overlay .up-card .up-ver { color: var(--u-green); font-weight: 800; }
+
+/* Progress bar */
+body .app .upp-bar { background: var(--u-muted); }
+body .app .upp-bar i { background: var(--u-green); box-shadow: 0 0 10px var(--u-glow); }
+
+/* Update now */
+body .app .upp .go, body .up-overlay .up-card .up-btn {
+  background: linear-gradient(135deg, var(--u-g1), var(--u-g2));
+  color: var(--u-on);
+  border: 3px solid var(--primary);
+  border-radius: 16px;
+  font-weight: 800;
+  box-shadow: 0 6px 18px var(--u-glow);
+}
+
+/* Not now / Later */
+body .app .upp .later, body .up-overlay .up-card .up-link {
+  background: var(--u-muted);
+  color: var(--u-soft);
+  border: 1px solid var(--u-line);
+  border-radius: 16px;
+  font-weight: 700;
+}

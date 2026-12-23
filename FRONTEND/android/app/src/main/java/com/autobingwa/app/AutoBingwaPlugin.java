@@ -839,6 +839,11 @@ public void stopKeepAlive(PluginCall call) {
         if (id != null && !id.isEmpty()) EngineCore.release(getContext(), id);
         call.resolve();
     }
+        @PluginMethod
+    public void nativeResync(PluginCall call) {
+        EngineCore.resync(getContext());
+        call.resolve();
+    }
         // The app tells the background engine which finished transactions it has saved
     @PluginMethod
     public void nativeAck(PluginCall call) {

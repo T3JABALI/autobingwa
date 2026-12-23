@@ -119,7 +119,10 @@ export async function initTransactions() {
         }
       }
     }
-    cache = rows
+    // Keep anything that arrived while the database was still loading
+    const early = new Set(cache.map((t) => t.id))
+    cache = [...cache, ...rows.filter((r) => !early.has(r.id))]
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
   } catch (e) {
     console.error('Could not open the transaction database, using the old storage', e)
     useDb = false

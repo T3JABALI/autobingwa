@@ -30,6 +30,7 @@ import {
   applyNativeCharges,
   wasDeleted,
   whenSaved,
+  txReady,
 } from '../features/home/dataStore.js'
 import { startNativeSync, ensureNativeOwner } from './nativeSync.js'
 import { refreshPhonebook } from './unmask.js'
@@ -284,7 +285,7 @@ function fireFinished(status, tx) {
 }
 
 let importing = false
-
+let resynced = false
 // Copies the background engine's transactions into the app, applies the tokens it used,
 // and fires the same follow-ups as for the app's own transactions. Safe to call any time.
 let lastNativeSig = ''
@@ -294,7 +295,9 @@ export async function importNative() {
   importing = true
   let changed = 0
   try {
-    const st = await Promise.race([
+        await txReady // don't import until the saved list has loaded
+       if (!resynced) { await AutoBingwa.nativeResync(); resynced = true }
+        const st = await Promise.race([
       AutoBingwa.nativeState(),
       new Promise((_, reject) => setTimeout(() => reject(new Error('native state timed out')), 20000)),
     ])
@@ -310,6 +313,7 @@ export async function importNative() {
       if (!local) {
         addTransaction({ ...nt })
         changed++
+                if (nt.recovered) continue
         const added = loadTransactions().find((t) => t.id === nt.id)
         onTxEvent('added', added)
         const cfg = loadConfig()
@@ -341,7 +345,10 @@ export async function importNative() {
     let acked = true
     if (items.length) {
       try {
-        await whenSaved() // only after the database has really stored them
+        await Promise.race([
+          whenSaved(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('save timed out')), 20000)),
+        ])
         await Promise.race([
           AutoBingwa.nativeAck({ items }),
           new Promise((_, reject) => setTimeout(() => reject(new Error('native ack timed out')), 20000)),

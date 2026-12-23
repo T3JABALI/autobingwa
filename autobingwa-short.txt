@@ -1,0 +1,94 @@
+12-23 19:44:15.216 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:44:15.235 D/AutoBingwa(14355): native confirmation success no transaction waiting
+12-23 19:44:15.236 D/AutoBingwa(14355): saved to queue 36ms after arrival
+12-23 19:44:25.216 D/AutoBingwa(14355): SMS from 'MPESA' keep=true payment=true commission=false
+12-23 19:44:25.269 W/AutoBingwa(14355): diag queued ULN3W7X2PN, 12s after the SMS time
+12-23 19:44:25.272 D/AutoBingwa(14355): native ingest ULN3W7X2PN Pending
+12-23 19:44:25.273 D/AutoBingwa(14355): saved to queue 78ms after arrival
+12-23 19:44:34.059 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:44:34.914 D/AutoBingwa(14355): native confirmation success used
+12-23 19:44:34.946 D/AutoBingwa(14355): saved to queue 929ms after arrival
+12-23 19:44:39.628 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:44:39.657 D/AutoBingwa(14355): native confirmation success no transaction waiting
+12-23 19:44:39.658 D/AutoBingwa(14355): saved to queue 47ms after arrival
+12-23 19:44:40.689 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:44:40.740 D/AutoBingwa(14355): native confirmation success no transaction waiting
+12-23 19:44:40.741 D/AutoBingwa(14355): saved to queue 136ms after arrival
+12-23 19:44:42.340 W/AutoBingwa(14355): diag attempt 1 status=complete msg=
+12-23 19:44:45.845 D/AutoBingwa(14355): SMS from 'MPESA' keep=true payment=true commission=false
+12-23 19:44:45.899 W/AutoBingwa(14355): diag queued ULNIF7DKMK, 11s after the SMS time
+12-23 19:44:45.904 D/AutoBingwa(14355): native ingest ULNIF7DKMK Pending
+12-23 19:44:45.905 D/AutoBingwa(14355): saved to queue 96ms after arrival
+12-23 19:45:10.197 W/AutoBingwa(14355): diag attempt 1 status=complete msg=
+12-23 19:45:17.441 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:45:17.493 D/AutoBingwa(14355): native confirmation success no transaction waiting
+12-23 19:45:17.494 D/AutoBingwa(14355): saved to queue 65ms after arrival
+12-23 19:45:45.208 D/AutoBingwa(14355): SMS from 'MPESA' keep=true payment=true commission=false
+12-23 19:45:45.303 W/AutoBingwa(14355): diag queued ULN8B7QXGC, 7s after the SMS time
+12-23 19:45:45.307 D/AutoBingwa(14355): native ingest ULN8B7QXGC Unmatched
+12-23 19:45:45.309 D/AutoBingwa(14355): saved to queue 120ms after arrival
+12-23 19:47:02.140 W/AutoBingwa(14355): native sync failed: timeout
+12-23 19:47:40.599 D/AutoBingwa(14355): SMS from 'MPESA' keep=true payment=true commission=false
+12-23 19:47:40.663 W/AutoBingwa(14355): diag queued ULNOI7YEW1, 7s after the SMS time
+12-23 19:47:40.667 D/AutoBingwa(14355): native ingest ULNOI7YEW1 Pending
+12-23 19:47:40.670 D/AutoBingwa(14355): saved to queue 105ms after arrival
+12-23 19:48:04.412 D/AutoBingwa(14355): SMS from 'MPESA' keep=true payment=true commission=false
+12-23 19:48:04.491 W/AutoBingwa(14355): diag queued ULNDF7GROC, 2s after the SMS time
+12-23 19:48:04.495 D/AutoBingwa(14355): native ingest ULNDF7GROC Pending
+12-23 19:48:04.496 D/AutoBingwa(14355): saved to queue 111ms after arrival
+12-23 19:48:16.602 W/AutoBingwa(14355): diag attempt 1 status=complete msg=
+12-23 19:48:17.554 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:48:17.609 D/AutoBingwa(14355): native confirmation success no transaction waiting
+12-23 19:48:17.610 D/AutoBingwa(14355): saved to queue 122ms after arrival
+12-23 19:48:32.763 W/AutoBingwa(14355): diag heartbeat failed: timeout
+12-23 19:48:42.671 W/AutoBingwa(14355): diag attempt 1 status=ended_early msg=The first screen was not the expected menu. Nothing was typed or bought. Tried 2 times. Nothing was bought.
+12-23 19:48:48.440 W/AutoBingwa(14355): native sync failed: timeout
+12-23 19:48:49.862 W/AutoBingwa(14355): diag heartbeat failed: Unable to resolve host "smoukalewmuorpowfiqr.supabase.co": No address associated with hostname
+12-23 19:48:57.059 D/AutoBingwa(14355): SMS from 'MPESA' keep=true payment=true commission=false
+12-23 19:48:57.189 W/AutoBingwa(14355): diag queued ULN6489TI5, 2s after the SMS time
+12-23 19:48:57.207 D/AutoBingwa(14355): native ingest ULN6489TI5 Pending
+12-23 19:48:57.213 D/AutoBingwa(14355): saved to queue 204ms after arrival
+12-23 19:49:04.164 W/AutoBingwa(14355): native sync failed: Unable to resolve host "autobingwa-payments-l22u.onrender.com": No address associated with hostname
+12-23 19:49:12.552 W/AutoBingwa(14355): diag attempt 2 status=complete msg=
+12-23 19:49:17.169 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:49:17.242 D/AutoBingwa(14355): native confirmation success no transaction waiting
+12-23 19:49:17.245 D/AutoBingwa(14355): saved to queue 114ms after arrival
+12-23 19:49:21.803 W/AutoBingwa(14355): native sync failed: Unable to resolve host "autobingwa-payments-l22u.onrender.com": No address associated with hostname
+12-23 19:49:24.517 W/AutoBingwa(14355): diag attempt 1 status=complete msg=Menu still open after the last step
+12-23 19:49:24.705 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:49:24.728 D/AutoBingwa(14355): native confirmation success no transaction waiting
+12-23 19:49:24.729 D/AutoBingwa(14355): saved to queue 102ms after arrival
+12-23 19:49:30.671 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:49:30.743 D/AutoBingwa(14355): native confirmation success no transaction waiting
+12-23 19:49:30.748 D/AutoBingwa(14355): saved to queue 109ms after arrival
+12-23 19:49:46.585 D/AutoBingwa(14355): SMS from 'MPESA' keep=true payment=true commission=false
+12-23 19:49:46.656 W/AutoBingwa(14355): diag queued ULNJ46TWVJ, 14s after the SMS time
+12-23 19:49:46.663 D/AutoBingwa(14355): native ingest ULNJ46TWVJ Pending
+12-23 19:49:46.666 D/AutoBingwa(14355): saved to queue 135ms after arrival
+12-23 19:50:14.985 W/AutoBingwa(14355): diag attempt 1 status=complete msg=
+12-23 19:50:21.137 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:50:21.166 D/AutoBingwa(14355): native confirmation success no transaction waiting
+12-23 19:50:21.169 D/AutoBingwa(14355): saved to queue 50ms after arrival
+12-23 19:51:06.020 W/AutoBingwa(14355): native sync failed: timeout
+12-23 19:52:04.109 D/AutoBingwa(14355): SMS from 'MPESA' keep=true payment=true commission=false
+12-23 19:52:04.178 W/AutoBingwa(14355): diag queued ULN3D7WE26, 8s after the SMS time
+12-23 19:52:04.181 D/AutoBingwa(14355): native ingest ULN3D7WE26 Pending
+12-23 19:52:04.187 D/AutoBingwa(14355): saved to queue 94ms after arrival
+12-23 19:52:12.616 W/AutoBingwa(14355): diag attempt 1 status=complete msg=
+12-23 19:52:19.522 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:52:19.534 D/AutoBingwa(14355): native confirmation success no transaction waiting
+12-23 19:52:19.538 D/AutoBingwa(14355): saved to queue 36ms after arrival
+12-23 19:52:33.523 D/AutoBingwa(14355): SMS from 'MPESA' keep=true payment=true commission=false
+12-23 19:52:33.561 W/AutoBingwa(14355): diag queued ULNQ06RL73, 7s after the SMS time
+12-23 19:52:33.563 D/AutoBingwa(14355): native ingest ULNQ06RL73 Pending
+12-23 19:52:33.563 D/AutoBingwa(14355): saved to queue 55ms after arrival
+12-23 19:52:39.941 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:52:39.974 D/AutoBingwa(14355): native confirmation success used
+12-23 19:52:39.975 D/AutoBingwa(14355): saved to queue 61ms after arrival
+12-23 19:52:45.421 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:52:45.468 D/AutoBingwa(14355): native confirmation success no transaction waiting
+12-23 19:52:45.471 D/AutoBingwa(14355): saved to queue 75ms after arrival
+12-23 19:52:47.456 W/AutoBingwa(14355): diag attempt 1 status=complete msg=
+12-23 19:52:50.287 D/AutoBingwa(14355): SMS from 'Safaricom' keep=true payment=false commission=true
+12-23 19:52:50.304 D/AutoBingwa(14355): native confirmation success no transaction waiting
+12-23 19:52:50.305 D/AutoBingwa(14355): saved to queue 31ms after arrival
