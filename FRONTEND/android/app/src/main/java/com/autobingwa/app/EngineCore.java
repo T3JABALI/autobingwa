@@ -1150,18 +1150,21 @@ if (!ussd.equals(startTx.optString("ussd"))) {
         }
         totalMs = "Express".equals(mode) ? Math.min(totalMs, hardMs) : hardMs;
         stepMs = Math.min(stepMs, hardMs);
-        int maxRetries = offer.optBoolean("autoRetry", false) ? Math.max(0, offer.optInt("retryCount", 0))
-            : (us != null && us.optBoolean("autoRetry", false) ? 1 : 0);
-        boolean retryFailed = offer.optBoolean("retryFailed", true);
-       boolean retryPending = offer.optBoolean("retryPending", false);
-boolean retryConn = offer.optBoolean("retryConn", false);
+        boolean ownRetry = offer.optBoolean("autoRetry", false);
+        boolean globalRetry = us != null && us.optBoolean("autoRetry", false);
+        int maxRetries = ownRetry ? Math.max(0, offer.optInt("retryCount", 0)) : globalRetry ? 1 : 0;
+        maxRetries = Math.max(0, maxRetries - startTx.optInt("failedRetries", 0));
+        boolean retryFailed = ownRetry ? offer.optBoolean("retryFailed", true) : globalRetry;
+        boolean retryPending = ownRetry && offer.optBoolean("retryPending", false);
+        boolean retryConn = ownRetry && offer.optBoolean("retryConn", false);
       long graceMs = positive(cfg.optLong("pendingWaitSec", 150), 150) * 1000;
 int pendingTries = 0;
 boolean afterPending = startTx.optInt("pendingRetries", 0) > 0; // this is a requeued retry
 long budgetMs = TX_BUDGET_MS + (retryPending ? graceMs * PENDING_MAX_TRIES : 0);
 int attempt = 0;
         boolean switchedAlt = false; // the offer may be swapped for its alternative only once per payment
-        JSONArray carry = startTx.optInt("pendingRetries", 0) > 0 ? copyOf(startTx.optJSONArray("responses")) : new JSONArray(); // screens and notes from a dial that was abandoned
+        JSONArray carry = startTx.optInt("pendingRetries", 0) + startTx.optInt("failedRetries", 0) > 0
+            ? copyOf(startTx.optJSONArray("responses")) : new JSONArray(); // screens and notes from a dial that was abandoned
         boolean ok = false;
         boolean alreadyRec = false;
         String kind = "failed"; // ok | failed (nothing bought) | pending (may have sold) | stop (retrying cannot help)
@@ -1327,7 +1330,10 @@ if (alreadyRec && afterPending) { // "already recommended" after an unknown resu
     }
 }
             update(c, id, obj("attempts", attempt, "responses", rs));
-boolean again = "failed".equals(kind) && retryFailed;
+            JSONObject lastScreen = src == null || src.length() == 0 ? null : src.optJSONObject(src.length() - 1);
+            boolean connBefore = !sentLast && !ok && lastScreen != null
+                && CONN_SCREEN.matcher(lastScreen.optString("text", "")).find();
+            boolean again = ("failed".equals(kind) && retryFailed) || (connBefore && retryConn);
             if ("ok".equals(kind) || !again || attempt > maxRetries) break;
             // One payment may not hold the queue for ever: no retry starts if it could not finish inside the time budget
             long spent = System.currentTimeMillis() - t0;
@@ -1386,6 +1392,22 @@ afterPending = true;
                         alreadyRec = "Already recommended".equals(conf.reason);
                         if (w.text != null && !w.text.isEmpty()) rs.put(resp("SMS", w.text));
                         kind = ok ? "ok" : conf.reason != null ? "stop" : "failed";
+                        if ("failed".equals(kind)) {
+                            JSONObject us = EngineStore.snapshot(c).optJSONObject("ussd");
+                            boolean own = offer.optBoolean("autoRetry", false);
+                            boolean global = us != null && us.optBoolean("autoRetry", false);
+                            int max = own ? (offer.optBoolean("retryFailed", true) ? offer.optInt("retryCount", 0) : 0)
+                                : global ? 1 : 0;
+                            JSONObject now = row(c, id);
+                            int used = startTx.optInt("failedRetries", 0)
+                                + Math.max(0, (now == null ? 1 : now.optInt("attempts", 1)) - 1);
+                            if (used < max) {
+                                rs.put(resp("-", "Safaricom says it failed. Trying again (retry " + (used + 1) + ")."));
+                                update(c, id, obj("status", "Pending", "failedRetries", used + 1,
+                                    "completedAt", JSONObject.NULL, "responses", rs));
+                                return;
+                            }
+                        }
                     } else {
                         int done = startTx.optInt("pendingRetries", 0);
                         boolean wantRetry = offer.optBoolean("autoRetry", false)
@@ -1819,7 +1841,7 @@ static String[] ingestCloud(Context c, String jobId, String code, double amount,
         if (r == null) return "missing";
         if ("Processing".equals(r.optString("status"))) return "ok";
         update(c, id, obj("status", "Pending", "scheduledFor", JSONObject.NULL, "fallbackPending", false,
-            "completedAt", JSONObject.NULL, "outcome", JSONObject.NULL,
+            "completedAt", JSONObject.NULL, "outcome", JSONObject.NULL, "failedRetries", 0,
             "verify", JSONObject.NULL, "verifySince", JSONObject.NULL, "sorryAt", JSONObject.NULL));
         pump(c);
         return "ok";
