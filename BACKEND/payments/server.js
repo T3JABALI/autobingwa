@@ -439,6 +439,7 @@ function cleanSnapshot(s = {}) {
     airUsed: num(s.airUsed), airBal: num(s.airBal),
     battery: Math.max(0, Math.min(100, Math.round(num(s.battery)))), charging: !!s.charging,
     commission: num(s.commission), running: !!s.running, unlimitedUntil: str(s.unlimitedUntil, 30), recent,
+       expressBusy: !!s.expressBusy,
     hidden: (Array.isArray(s.hidden) ? s.hidden : []).slice(0, 600).map((x) => str(x, 64)),
     offers: (Array.isArray(s.offers) ? s.offers : []).slice(0, 150).filter((o) => o && typeof o === 'object').map(cleanOffer).filter((o) => o.id && o.ussd),
   }
@@ -689,6 +690,7 @@ app.get('/portal/overview', async (req, res) => {
         ok: s.ok || 0, failed: s.failed || 0,
         seen: d.last_seen ? Math.round((now - new Date(d.last_seen).getTime()) / 1000) : null,
         offers: s.offers || [], // the Data plans page reads each phone's offers from here
+              expressBusy: !!s.expressBusy,
         ...(s.unlimitedUntil ? { until: s.unlimitedUntil } : {}),
       })
     }
@@ -1113,7 +1115,24 @@ for (const [path, type] of [['portal-on', 'portal_on'], ['portal-off', 'portal_o
     }
   })
 }
-
+// Turn "Express Bingwa offers" on or off on the phone
+app.post('/portal/devices/:id/express', async (req, res) => {
+  try {
+    const d = await ownedDevice(req, res)
+    if (!d) return
+    if (!planInfo(req.acct).active) return res.status(403).json({ error: 'Your subscription has expired. Renew it to control your phones.' })
+    if (!isOnline(d)) return res.status(409).json({ error: 'The phone is offline. Open AutoBingwa on it and check that AutoBingwa Portal is on.' })
+    const type = req.body && req.body.on ? 'express_on' : 'express_off'
+    // A newer tap replaces one the phone has not picked up yet
+    await sbAdmin.from('device_commands').update({ status: 'expired' })
+      .eq('device_id', d.id).in('type', ['express_on', 'express_off']).eq('status', 'pending')
+    await queueCmd(d.id, type, {})
+    res.json({ ok: true })
+  } catch (e) {
+    console.error('express', e)
+    res.status(500).json({ error: 'Could not send the command.' })
+  }
+})
 app.post('/portal/devices/:id/unlink', async (req, res) => {
   try {
     const d = await ownedDevice(req, res)

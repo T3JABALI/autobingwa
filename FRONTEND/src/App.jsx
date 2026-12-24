@@ -1661,11 +1661,12 @@ useEffect(() => {
   // While automation runs: keep the engine on, release anything Paused by mistake
   useEffect(() => {
     if (!automationRunning) return
+    let n = 0
     const t = setInterval(() => {
       if (!engine.isRunning()) engine.start()
       if (engine.pausedCount() > 0) engine.releasePaused('process')
-              if (isNative()) AutoBingwa.nativeResumePaused({ choice: 'process' }).catch(() => {})
-       }, 1000)
+      if (isNative() && n++ % 10 === 0) AutoBingwa.nativeResumePaused({ choice: 'process' }).catch(() => {})
+    }, 1000)
     return () => clearInterval(t)
   }, [automationRunning])
 

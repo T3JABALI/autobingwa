@@ -202,8 +202,17 @@ ${g.learned&&!sig.complete?'<p class="hint">Some steps could not be matched, so 
 ${g.learned&&g.learned.screens?`<details><summary>What the phone showed at each step</summary>${g.learned.screens.map((s,i)=>`<pre class="scr">${esc('Step '+(i+1)+'\n'+s)}</pre>`).join('')}</details>`:''}
 ${g.msg?`<p class="hint">${esc(g.msg)}</p>`:''}${g.err?`<p class="err">${esc(g.err)}</p>`:''}
 <div class="flex" style="margin-top:12px">${locked?'<button class="btn grow" data-a="close">Close</button>':`<button class="btn gh grow" data-a="close"${g.busy?' disabled':''}>Cancel</button><button class="btn grow" data-a="ssave"${canSave?'':' disabled'}>Save signature</button>`}</div>`}
-function more(){const m=S.more;if(m)return{quick,sub,tokens,settings}[m]();
-return `<h1 class="h2">More</h1>${[['quick','dial','Quick Dial'],['sub','card','Portal Subscription'],['tokens','coin','Tokens'],['settings','gear','Settings']].map(([k,i,l])=>`<button class="card mrow" data-a="go" data-p="more" data-m="${k}">${ic(i)}<b class="grow">${l}</b>${ic('chev')}</button>`).join('')}<button class="card mrow" data-a="out">${ic('out')}<b class="grow">Sign out</b></button>`}
+function more(){const m=S.more;if(m)return{quick,sub,tokens,appset,settings}[m]();
+return `<h1 class="h2">More</h1>${[['quick','dial','Quick Dial'],['sub','card','Portal Subscription'],['tokens','coin','Tokens'],['appset','sliders','App Settings'],['settings','gear','Settings']].map(([k,i,l])=>`<button class="card mrow" data-a="go" data-p="more" data-m="${k}">${ic(i)}<b class="grow">${l}</b>${ic('chev')}</button>`).join('')}<button class="card mrow" data-a="out">${ic('out')}<b class="grow">Sign out</b></button>`}
+/* ----- App settings (controls the phone) ----- */
+P.sliders='M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4';
+const PEND={};
+// Shows the new position while waiting up to 30s for the phone to confirm it
+const pv=(d,k)=>{const p=PEND[d.id+k];if(p&&Date.now()<p.until&&!!d[k]!==p.v)return p.v;delete PEND[d.id+k];return !!d[k]};
+function appset(){return `${bk('App Settings')}<p class="mu">Changes are sent to the phone.</p>${DB.devices.map(d=>{const run=pv(d,'running'),ex=pv(d,'expressBusy');return `<div class="card"><div class="flex"><i class="dot${d.online?' on':''}"></i><b class="grow">${esc(d.name)}</b><small>${d.online?'Online':'Offline'}</small></div>${srow('Automation',run?'Running':'Stopped',d.id,run,'arun')}${srow('Express Bingwa offers','With 3 or more waiting, *180* offers use Express',d.id,ex,'aexp')}</div>`}).join('')||'<p class="mu c">No phone connected.</p>'}`}
+async function sendSet(id,k,v,path,body,msg){const x=dv(id);if(!x.online)return toast(x.name+' is offline');
+await call('POST','/portal/devices/'+x.id+path,body);PEND[x.id+k]={v,until:Date.now()+30000};render();toast(msg);
+setTimeout(()=>{if(S.more==='appset'&&!$('#modal').innerHTML)render()},31000)}
 function quick(){return `${bk('Quick Dial')}<div class="card"><label>Phone number<input id="qp" class="in" type="tel" inputmode="tel" placeholder="0712345678"></label><label>Plan<select id="qo" class="in">${DB.plans.filter(p=>p.on).map(p=>`<option value="${p.id}">${esc(p.name)}, KES ${p.price}</option>`).join('')}</select></label><p id="qe" class="err" role="alert"></p><button class="btn full" data-a="qdial">${ic('dial',18)} Dial on ${esc(dev().name)}</button></div>`}
    function sub(){const n=DB.devices.length,m=DB.plan.max,act=DB.plan.active!==false;return `${bk('Portal Subscription')}${act?'':'<div class="card warn"><b>Subscribe to use the portal</b><p class="mu">Choose a plan below to connect your phones and see their live activity.</p></div>'}<div class="card"><div class="flex"><b class="grow">${act?n+(m>=1000?'':' of '+m)+' devices paired':'No active subscription'}</b><small>${DB.plan.exp?'Expires '+DB.plan.exp:''}</small></div>${act?`<div class="bar"><i style="width:${Math.min(100,n/m*100)}%"></i></div>`:''}</div>
    ${SUBS.map(s=>{const c=act&&s.id===DB.plan.id;return `<div class="card sp${s.pop?' pop':''}">${s.pop?'<span class="tag">Most popular</span>':''}<h3>${esc(s.n)}</h3><div class="price">KES ${s.p}<small> / 30 days</small></div><ul>${s.f.map(f=>`<li>${esc(f)}</li>`).join('')}</ul><button class="btn${c?' gh':''} full" data-a="subbuy" data-id="${esc(s.id)}">${c?'Extend access':'Choose '+esc(s.n)}</button></div>`}).join('')||'<p class="mu c">Loading plans…</p>'}`}
@@ -353,6 +362,8 @@ payView('ok','Purchase successful',`Your purchase of ${what} is successful. ${ad
 }catch(e){payView('bad','Purchase not completed',esc(e.message||'Something went wrong.'))}
 finally{PAY=0}},
 async pdone(){A.close();try{await refresh()}catch(e){}render()},
+arun(d){const v=!pv(dv(d.k),'running');return sendSet(d.k,'running',v,v?'/start':'/stop',undefined,v?'Starting automation…':'Stopping automation…')},
+aexp(d){const v=!pv(dv(d.k),'expressBusy');return sendSet(d.k,'expressBusy',v,'/express',{on:v},v?'Turning Express offers on…':'Turning Express offers off…')},
 theme(d){applyTheme(d.t);render()},
 async pw(){const a=$('#pw0').value,b=$('#pw1').value,c=$('#pw2').value,e=$('#pwe');if(!a)return e.textContent='Enter your current password';if(b.length<8)return e.textContent='The new password must be at least 8 characters';if(b!==c)return e.textContent='The new passwords do not match';
 await window.portalChangePin(a,b);render();toast('Password updated')},

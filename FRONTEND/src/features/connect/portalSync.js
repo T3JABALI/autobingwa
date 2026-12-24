@@ -2,7 +2,9 @@
 import { Device } from '@capacitor/device'
 import { App } from '@capacitor/app'
 import { engine } from '../../engine/index.js'
-import { isNative, refreshAirtime, learnSignature, ussdServiceEnabled, AutoBingwa } from '../../engine/native.js'
+import { isNative, refreshAirtime, learnSignature, ussdServiceEnabled, applyUssdSettings, AutoBingwa } from '../../engine/native.js'
+import { loadUssd, saveUssd } from '../../engine/ussdSettings.js'
+import { syncNow } from '../../engine/nativeSync.js'
 import { applyEdit, checkUssd, normalizeUssd } from '../../engine/offerRules.js'
 import { loadConfig, setPortal } from '../../engine/config.js'
 import { getAirtimeBalance, commissionThisWeek } from '../../engine/balances.js'
@@ -55,6 +57,8 @@ let paying = false
 let lastSaved = ''
 let lastSnapKey = ''
 let lastSnapAt = 0
+let lastNativeSnap = ''
+let lastNativeSnapAt = 0
 let lastTickAt = 0
 let registerAfter = 0 // no new register attempt before this time
 let lastBattery = { level: 0, charging: false }
@@ -303,6 +307,7 @@ async function buildSnapshot() {
     charging: lastBattery.charging,
     commission: commissionThisWeek(now),
     running: engine.isRunning(),
+       expressBusy: Boolean(loadUssd().expressBusy),
     offers: offersForPortal(),
     recent,
     hidden: hiddenOut,
@@ -341,6 +346,13 @@ async function handleCommand(c, auth) {
     // App.jsx listens for this and runs the same code as the Start / Stop button
     window.dispatchEvent(new CustomEvent('ab-remote', { detail: { type: c.type } }))
     setTimeout(soon, 3000)
+   } else if (c.type === 'express_on' || c.type === 'express_off') {
+    const next = { ...loadUssd(), expressBusy: c.type === 'express_on' }
+    if (!saveUssd(next)) return report(c, auth, false, 'Could not save on the phone.')
+    await applyUssdSettings(next)
+    try { await syncNow(true) } catch (e) { /* the app copy is saved either way */ }
+    await report(c, auth, true, next.expressBusy ? 'Express Bingwa offers on.' : 'Express Bingwa offers off.')
+    soon()
   } else if (c.type === 'portal_on' || c.type === 'portal_off') {
     setPortal(c.type === 'portal_on') // the portal flipped the switch; Settings follows
     soon()
@@ -562,7 +574,11 @@ async function tick(force) {
     const snapKey = snap ? JSON.stringify(snap) : ''
     if (!snap) lastSnapKey = ''
     if (isNative()) {
-      if (snap) AutoBingwa.savePortalSnapshot({ json: snapKey }).catch(() => {})
+      if (snap && snapKey !== lastNativeSnap && Date.now() - lastNativeSnapAt > 30000) {
+        lastNativeSnap = snapKey
+        lastNativeSnapAt = Date.now()
+        AutoBingwa.savePortalSnapshot({ json: snapKey }).catch(() => { lastNativeSnap = '' })
+      }
       AutoBingwa.portalBeat().catch(() => {})
     }
     // Send the full snapshot only when it changed, or at least once a minute
@@ -585,7 +601,8 @@ async function tick(force) {
 // Send again shortly after something changes, so the portal follows the phone within seconds
 function soon() {
   clearTimeout(soonTimer)
-  soonTimer = setTimeout(() => tick(true), 1500)
+  const wait = Math.max(1500, 8000 - (Date.now() - lastTickAt))
+  soonTimer = setTimeout(() => tick(true), wait)
 }
 
 const onVisible = () => { if (!document.hidden) soon() }

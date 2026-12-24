@@ -67,7 +67,7 @@ static void setHeld(Context c, boolean on) { held = on; if (!on) pump(c); }
     private static int stallStreak = 0;
     // After this many in a row, the queue waits STALL_PAUSE_MS before dialing the next payment
     private static final int STALL_LIMIT = 2;
-    private static final long STALL_PAUSE_MS = 5_000;
+private static final long STALL_PAUSE_MS = 2_000;
     private static final Pattern SUCCESS_SCREEN = Pattern.compile(
         "successfully\\s+(purchased|bought|subscribed|activated|recommended)", Pattern.CASE_INSENSITIVE);
     private static final Pattern FAIL_SCREEN = Pattern.compile(
@@ -716,8 +716,65 @@ private static void disarm(Waiter w) {
         }
         return true;
     }
-    return completeLate(ctx, cf, text) || cancelPendingFallback(ctx, cf, text);
+    return completeLate(ctx, cf, text) || cancelPendingFallback(ctx, cf, text)
+        || ("success".equals(cf.status) && onLateScreen(ctx, text, false));
 }
+    // Safaricom sometimes reports the sale as a popup after the app has stopped waiting
+    private static final Pattern LATE_SOLD = Pattern.compile(
+        "successfully\\s+(?:purchased|bought|recommended)\\b.{0,90}?\\b(?:for|to)\\s+((?:\\+?254|0)[17]\\d{8})",
+        Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
+    // tellWaiting = false for a window left over from earlier, so it cannot confirm the payment about to be dialed
+    static boolean onLateScreen(Context ctx, String screen, boolean tellWaiting) {
+        if (screen == null) return false;
+        java.util.regex.Matcher m = LATE_SOLD.matcher(screen);
+        if (!m.find()) return false;
+        EngineRules.Phone n = EngineRules.normalizePhone(m.group(1));
+        if (n == null) return false;
+
+        if (tellWaiting) {
+            Waiter hit = null;
+            synchronized (WAIT) {
+                for (Waiter w : waiters) {
+                    if (w.got == null && n.phone.equals(w.phone)) { hit = w; break; }
+                }
+            }
+            if (hit != null) {
+                synchronized (hit) {
+                    hit.got = new EngineRules.Conf("success", null, null);
+                    hit.text = screen;
+                    hit.numbered = true;
+                    hit.notifyAll();
+                }
+                return true;
+            }
+        }
+
+        long cutoff = System.currentTimeMillis() - 30 * 60_000;
+        String id = null;
+        JSONArray prev = new JSONArray();
+        synchronized (LOCK) {
+            JSONArray a = load(ctx);
+            for (int i = a.length() - 1; i >= 0; i--) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null || !n.phone.equals(o.optString("phone"))) continue;
+                boolean failed = "Failed".equals(o.optString("status")) && "pending".equals(o.optString("outcome"))
+                    && o.optLong("completedAt", 0) > cutoff;
+                boolean requeued = "Pending".equals(o.optString("status")) && o.optInt("pendingRetries", 0) > 0;
+                if (failed || requeued) {
+                    id = o.optString("id");
+                    prev = copyOf(o.optJSONArray("responses"));
+                    break;
+                }
+            }
+        }
+        if (id == null) return false;
+        prev.put(resp("Popup", screen));
+        update(ctx, id, obj("status", "Completed", "outcome", "ok",
+            "completedAt", System.currentTimeMillis(), "responses", prev));
+        diag(ctx, "late popup confirmed the sale for " + n.phone);
+        return true;
+    }
     // A success SMS that arrives after the timeout: the purchase did go through
     private static boolean completeLate(Context ctx, EngineRules.Conf cf, String text) {
         if (!"success".equals(cf.status) || cf.phone == null) return false;
@@ -965,23 +1022,28 @@ private static void disarm(Waiter w) {
         }
 
         if ("Express".equals(mode)) {
-            JSONObject r = UssdFlow.run(c, slot, first, steps, stepMs, keyMs, totalMs, true, null);
+            JSONArray backup = null;
+            if (sigObj != null && sigObj.optBoolean("complete", false)
+                    && (offer.optBoolean("smart", false) || offer.optBoolean("sigEnabled", false))) {
+                backup = sigObj.optJSONArray("steps");
+            }
+            JSONObject r = UssdFlow.run(c, slot, first, steps, stepMs, keyMs, totalMs, true, backup);
             String msg = r.optString("message", "");
             if (UssdFlow.allowRetry && "error".equals(r.optString("status")) && EXPRESS_REFUSED.matcher(msg).find()) {
-                // the phone refused the silent request: try once more, then use the dialer window
+                // refused: try once more, then use the dialer window
                 try { Thread.sleep(1500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-                r = UssdFlow.run(c, slot, first, steps, stepMs, keyMs, totalMs, true, null);
+                r = UssdFlow.run(c, slot, first, steps, stepMs, keyMs, totalMs, true, backup);
                 msg = r.optString("message", "");
                 if ("error".equals(r.optString("status")) && EXPRESS_REFUSED.matcher(msg).find()
                         && UssdAccessibilityService.instance != null) {
-                    r = UssdFlow.run(c, slot, first, steps, stepMs, keyMs, totalMs, false, null);
+                    r = UssdFlow.run(c, slot, first, steps, stepMs, keyMs, totalMs, false, backup);
                 }
             }
             return r;
         }
+
         return UssdFlow.run(c, slot, first, steps, stepMs, keyMs, totalMs, false, null);
     }
-
     // Presses Back on whatever USSD dialog is still open, so the next payment starts from a clean screen
      private static void closeUssdDialog() {
         try {
@@ -1008,6 +1070,7 @@ private static void disarm(Waiter w) {
         if (!UssdFlow.awaitIdle(100_000)) {
             diag(c, "USSD still busy after 100s");
         }
+                closeUssdDialog(); // clear any window left from earlier before dialing
         final JSONObject[] out = new JSONObject[1];
         final Throwable[] err = new Throwable[1];
         Thread t = new Thread(new Runnable() {
@@ -1034,6 +1097,9 @@ private static void disarm(Waiter w) {
                 "message", "The USSD session stopped responding after " + (limit / 1000) + " seconds and was closed.",
                 "responses", new JSONArray());
         }
+                // The steps are over and the screens are saved: never leave the window open
+        closeUssdDialog();
+        Thread.sleep(300);
         if (err[0] != null) {
             if (err[0] instanceof Exception) throw (Exception) err[0];
             throw new Exception(err[0]);
@@ -1041,7 +1107,17 @@ private static void disarm(Waiter w) {
         return out[0] != null ? out[0] : obj("status", "error", "message", "The USSD attempt returned nothing.",
             "responses", new JSONArray());
     }
-
+private static int pendingCount(Context c) {
+    synchronized (LOCK) {
+        JSONArray a = load(c);
+        int n = 0;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o != null && "Pending".equals(o.optString("status"))) n++;
+        }
+        return n;
+    }
+}
     // Runs ONE transaction to its final state (port of process() in engine.js, without fallbacks yet)
     private static void process(Context c, JSONObject startTx) throws Exception {
         final String id = startTx.optString("id");
@@ -1127,6 +1203,28 @@ if (!ussd.equals(startTx.optString("ussd"))) {
         String simName = ("SIM 1".equals(simPref) || "SIM 2".equals(simPref))
             ? simPref
             : cfg.optString("bingwaSim", "SIM 2");
+if (us != null && us.optBoolean("expressBusy", false)
+        && ussd.startsWith("*180") && pendingCount(c) >= 2) {
+    mode = "Express";
+}
+        if (startTx.optBoolean("forceAdvanced", false)) mode = "Advanced";
+        JSONObject savedSig = offer.optJSONObject("sig");
+        boolean hasSig = savedSig != null && savedSig.optBoolean("complete", false)
+            && (offer.optBoolean("smart", false) || offer.optBoolean("sigEnabled", false));
+        UssdFlow.checkDial = false;
+        UssdFlow.menuMoved = false;
+        if (hasSig && "Express".equals(mode)) {
+            String oid = offer.optString("id");
+            String version = offer.optString("ussd") + savedSig.toString();
+            int sent = sp(c).getInt("exp_" + oid, 0);
+            if (version.equals(sp(c).getString("changed_" + oid, "")) || sent >= 5) {
+                mode = "Advanced";
+                UssdFlow.checkDial = true;
+                sp(c).edit().putInt("exp_" + oid, 0).apply();
+            } else {
+                sp(c).edit().putInt("exp_" + oid, sent + 1).apply();
+            }
+        }
         int slot = "SIM 1".equals(simName) ? 0 : 1;
         long stepMs = positive(cfg.optLong("stepTimeoutSec", 20), 20) * 1000;
         long keyMs = positive(cfg.optLong("keyDelayMs", 80), 80);
@@ -1196,6 +1294,12 @@ boolean deferConn = false;
             JSONObject result = runUssdGuarded(c, ussd, mode, offer, slot, stepMs, keyMs, totalMs);
             UssdFlow.soldCheck = null;
             String status = result.optString("status", "error");
+            JSONObject usedSig = offer.optJSONObject("sig");
+            if (usedSig != null && (UssdFlow.menuMoved || "sig_mismatch".equals(status))) {
+                sp(c).edit().putString("changed_" + offer.optString("id"),
+                    offer.optString("ussd") + usedSig.toString()).apply();
+                diag(c, "menu changed for " + offer.optString("name") + ", using Advanced");
+            }
             if ("no_reply".equals(status)) stallStreak++; else stallStreak = 0;
             String message = result.optString("message", "");
 
@@ -1291,7 +1395,7 @@ if (conf == null && (resultOk || "no_reply".equals(status) || result.optBoolean(
     deferred = w; // keep the waiter armed; the SMS is awaited in the background
     deferConn = connAfterSend;
     deferWaitMs = connAfterSend ? Math.min(confirmMs, 10_000)
-        : "no_reply".equals(status) ? Math.min(confirmMs, 15_000) : confirmMs;
+        : "no_reply".equals(status) ? 20_000L : confirmMs;
 } else {
     disarm(w);
 }
@@ -1410,14 +1514,18 @@ afterPending = true;
                         }
                     } else {
                         int done = startTx.optInt("pendingRetries", 0);
-                        boolean wantRetry = offer.optBoolean("autoRetry", false)
-                            && (conn ? offer.optBoolean("retryConn", false) : offer.optBoolean("retryPending", false))
-                            && done < Math.min(Math.max(0, offer.optInt("retryCount", 0)), PENDING_MAX_TRIES);
+                        JSONObject us = EngineStore.snapshot(c).optJSONObject("ussd");
+                        boolean autoOn = offer.optBoolean("autoRetry", false)
+                            || (us != null && us.optBoolean("autoRetry", false));
+                        String log = rs.toString();
+                        boolean fromExpress = log.contains("Express gave no clear result")
+                            || log.contains("Express request was");
+                        boolean wantRetry = autoOn && fromExpress && done == 0;
                         if (wantRetry) {
                             rs.put(resp("-", "No confirmation SMS came. Sending it again (retry " + (done + 1)
-                                + "). Other customers go first. The first attempt may already have sold."));
-                            update(c, id, obj("status", "Pending", "pendingRetries", done + 1,
-                                "smsAt", System.currentTimeMillis(), "completedAt", JSONObject.NULL, "responses", rs));
+                                + "). It goes next. The first attempt may already have sold."));
+                            update(c, id, obj("status", "Pending", "forceAdvanced", true, "pendingRetries", done + 1,
+                                "completedAt", JSONObject.NULL, "responses", rs));
                             return; // the finally block below clears the wait and starts the queue
                         }
                         kind = "pending";

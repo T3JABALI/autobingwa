@@ -21,8 +21,7 @@ export const USSD_PROFILES = {
     cleanupDelayMs: 0, inputRetries: 2, checkIntervalMs: 30, inputSearchMs: 100, rootNodeMs: 0,
   },
 }
-
-export const USSD_DEFAULTS = { autoRetry: false, fasten: false, ussdTimeoutSec: 40, ...USSD_PROFILES.quick }
+export const USSD_DEFAULTS = { autoRetry: false, fasten: false, expressBusy: false, ussdTimeoutSec: 40, ...USSD_PROFILES.quick }
 
 export function loadUssd() {
   let saved = {}

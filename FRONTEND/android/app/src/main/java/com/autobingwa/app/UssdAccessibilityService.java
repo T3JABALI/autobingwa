@@ -106,6 +106,39 @@ public class UssdAccessibilityService extends AccessibilityService {
     private final Runnable scan = new Runnable() {
         @Override public void run() { safeScan(); }
     };
+        // Reads popups that arrive after a run has ended. It only reads, it never taps anything.
+    private volatile String lastLate = "";
+    private final Runnable lateScan = new Runnable() {
+        @Override public void run() {
+            try {
+                for (AccessibilityWindowInfo w : getWindows()) {
+                    AccessibilityNodeInfo r = w.getRoot();
+                    if (r == null || r.getPackageName() == null) continue;
+                    CharSequence pkg = r.getPackageName();
+                    if (!isPhonePkg(pkg) && !isSimPkg(pkg)) continue;
+                    StringBuilder sb = new StringBuilder();
+                    walk(r, sb, new boolean[] { false });
+                    String text = sb.toString().trim();
+                    if (text.isEmpty() || text.equals(lastLate)) continue;
+                    lastLate = text;
+                    Log.d(TAG, "popup from " + pkg + ": " + text.replace('\n', ' '));
+                    EngineCore.onLateScreen(getApplicationContext(), text, true);
+                                        // Close it only if it follows one of our own dials, not one you dialed by hand
+                    if (!active && (UssdFlow.busy || System.currentTimeMillis() - UssdFlow.lastRunEnd < 30_000)
+                            && dialogShowing(r)) {
+                        closeAll();
+                    }
+                }
+            } catch (Throwable t) {
+                Log.d(TAG, "late scan error: " + t);
+            }
+        }
+    };
+
+    // SIM Toolkit popups ("Safaricom Message") can come from their own app
+    private boolean isSimPkg(CharSequence p) {
+        return p != null && p.toString().toLowerCase(Locale.ROOT).contains("stk");
+    }
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (!active) return;
@@ -256,8 +289,14 @@ public class UssdAccessibilityService extends AccessibilityService {
         return null;
     }
 
-    @Override
+       @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
+        CharSequence from = e.getPackageName();
+        // While a run is active, the phone's windows belong to that run, so only SIM popups are read here
+        if (isSimPkg(from) || (!active && isPhonePkg(from))) {
+            handler.removeCallbacks(lateScan);
+            handler.postDelayed(lateScan, 400); // give the popup time to finish drawing
+        }
         if (!active) return;
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             Log.d(TAG, "window changed to " + e.getPackageName() + " / " + e.getClassName());

@@ -58,6 +58,7 @@ public class UssdFlow {
     }
     // True while a USSD run is in progress. The app never comes forward or goes back during this time.
     public static volatile boolean busy = false;
+       public static volatile long lastRunEnd = 0;
     public static boolean awaitIdle(long ms) {
         try {
             if (GATE.tryAcquire(ms, TimeUnit.MILLISECONDS)) { GATE.release(); return true; }
@@ -77,6 +78,8 @@ public class UssdFlow {
     public static volatile int redials = 1;
     // False = never dial or send again on our own. The native engine sets this per payment.
     public static volatile boolean allowRetry = true;
+    public static volatile boolean checkDial = false;
+    public static volatile boolean menuMoved = false;
     // Express: how many extra tries when the network refuses the request
     public static volatile int expressRetries = 1;
     // If Express keeps being refused, finish the purchase through the dialer window instead
@@ -94,6 +97,11 @@ public class UssdFlow {
 
     // Express replies: only the phone's own "network refused it" messages count, nothing else
     private static final Pattern NET_DROP = Pattern.compile("connection problem|invalid mmi", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern SOLD_SCREEN = Pattern.compile(
+        "successfully\\s+(?:recommended|purchased|bought)", Pattern.CASE_INSENSITIVE);
+
+
 
     private static final class Step {
         String status = "error";
@@ -209,12 +217,23 @@ public class UssdFlow {
             status = "no_reply";
             message = "Express request was interrupted after sending. Check the confirmation SMS.";
         }
-                SoldCheck check = soldCheck;
-        if ("error".equals(status) && (failure[0] == -1 || failure[0] == -2)
-                && check != null && check.soldWithin(4000)) {
-            status = "no_reply"; // not treated as a refusal, so it is never sent again
-            message = "Express reported a failure, but Safaricom's SMS confirmed the sale.";
-            failure[0] = 0;
+        if ("error".equals(status) && (failure[0] == -1 || failure[0] == -2)) {
+            SoldCheck check = soldCheck;
+            boolean smsSold = check != null && check.soldWithin(4000);
+            String phone = steps.length == 0 ? "" : steps[phoneStepIndex(steps)].trim();
+            UssdAccessibilityService s = UssdAccessibilityService.instance;
+            String shown = s != null && s.ussdDialogShowing() ? String.valueOf(s.currentText()) : "";
+            if (PHONE_STEP.matcher(phone).matches() && shown.contains(phone)
+                    && SOLD_SCREEN.matcher(shown).find()) {
+                status = "complete"; // the window itself says it sold
+                message = "";
+                add(responses, ussd, shown);
+                failure[0] = 0;
+            } else {
+                status = "no_reply"; // may have sold, so never send again
+                message = "Express gave no clear result. Check the confirmation SMS before retrying.";
+                failure[0] = 0;
+            }
         }
         Log.d(TAG, "express done: " + status + " in " + (System.currentTimeMillis() - sentAt) + "ms " + message);
         JSObject out = new JSObject();
@@ -338,13 +357,16 @@ private static final long FINAL_EXTRA_MS = 10_000;
             && menuLineCount(d.text) == 0 && PROGRESS.matcher(d.text).find();
     }
     // Closes any USSD window still open from an earlier run, and waits until it is really gone
-    private static void clearStaleWindow(boolean afterFailure) {
+    private static void clearStaleWindow(Context ctx, boolean afterFailure) {
         UssdAccessibilityService s = UssdAccessibilityService.instance;
         if (s == null) return;
         boolean open = s.ussdDialogShowing();
-        if (open) s.closeAll();
+        if (open) {
+            EngineCore.onLateScreen(ctx.getApplicationContext(), s.currentText(), false);
+            s.closeAll();
+        }
         // Wait only when a window really was open, or when the last try just failed (the network session needs a moment).
-        if (open || afterFailure) nap(800);
+      if (open || afterFailure) nap(afterFailure ? 500 : 250);
     }
 
     // Is this the screen the code expects first? Works for signatures and for any code (*188, *180, ...)
@@ -465,6 +487,18 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
                 }
                 return r;
             }
+            // A "sold" message before our last step belongs to an earlier payment
+            if (!afterLast && SOLD_SCREEN.matcher(d.text).find()) {
+                EngineCore.onLateScreen(ctx.getApplicationContext(), d.text, false);
+                UssdAccessibilityService old = UssdAccessibilityService.instance;
+                if (old != null) old.closeAll();
+                nap(500);
+                r.status = "ended_early";
+                r.safeRedial = true; // the last step was not sent, so nothing was bought
+                r.retryNote = "Closed an old USSD window. Dialing again";
+                r.message = "An old USSD window was in the way. Nothing was bought.";
+                return r;
+            }
             Log.d(TAG, "TIMING screen " + i + " came back " + (System.currentTimeMillis() - sentAt) + "ms after sending '" + sent + "'");
             add(responses, sent, d.text);
                       lastLive = d.hasInput && i < steps.length; // a menu is open before the last step: cancelling it leaves a live session
@@ -542,7 +576,8 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
                         r.retryNote = "The menu did not match the saved signature. Nothing was bought. Dialing again";
                         return r; // nothing was sent for this step
                     }
-                    if (!pick.equals(st.optString("hint"))) {
+                    if (!pick.equals(steps[i].trim())) {
+                        menuMoved = true;
                         Log.d(TAG, "menu moved at step " + (i + 1) + ": now option " + pick);
                     }
                     value = pick;
@@ -653,7 +688,7 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
             String message = "";
             long started = System.currentTimeMillis();
             // A weak network gets more time than the normal limit
-            final long budget = Math.max(totalMs, 10_000);
+long budget = Math.max(totalMs, 10_000);
             PowerManager pm = ctx.getSystemService(PowerManager.class);
             PowerManager.WakeLock cpu = null;
             PowerManager.WakeLock screen = null;
@@ -665,8 +700,21 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
                 cpu = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoBingwa:ussd");
                 cpu.acquire(budget + 15000);
                 nap(executionDelayMs);
+                clearStaleWindow(ctx, false);
+                UssdAccessibilityService w = UssdAccessibilityService.instance;
+                for (int n = 0; n < 3 && w != null && w.ussdDialogShowing(); n++) {
+                    w.closeAll();
+                    nap(700);
+                }
+                if (w != null && w.ussdDialogShowing()) {
+                    JSObject blocked = new JSObject();
+                    blocked.put("status", "error");
+                    blocked.put("message", "An old USSD window is still open. Nothing was dialed.");
+                    blocked.put("responses", new JSArray());
+                    return blocked;
+                }
                 // A signature has to be checked against each menu, so it always uses the dialog route.
-                if (useExpress && sig == null && Build.VERSION.SDK_INT >= 26) {
+                if (useExpress && !learn && Build.VERSION.SDK_INT >= 26) {
                     boolean canDialog = dialogAfterExpress && UssdAccessibilityService.instance != null;
                     if (canDialog && skipExpress(ctx, slot)) {
                         add(responses, "-", "Express was refused on this SIM recently, so the dialer window is used.");
@@ -677,8 +725,9 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
                           
                             noteExpress(ctx, slot, refused);
                                                        if (!refused) fast.put("lastSent", true);
-                            if (!refused || !canDialog || !allowRetry) return fast;
+                            if (!refused || !canDialog) return fast;
                             add(responses, "-", "The network kept refusing the Express request. Nothing was bought. Using the dialer window.");
+                            budget = System.currentTimeMillis() - started + 30_000;
                         }
                     }
                 }
@@ -697,7 +746,7 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
                 JSONArray dialSig = sig;
                 int k = 0;
                 // Quick Bingwa: every *180 offer chains up to the phone number, with or without a signature.
-                if (chainToPhone && !learn && first.trim().startsWith("*180")) {
+                if (chainToPhone && !checkDial && !learn && first.trim().startsWith("*180")) {
                     int idx = phoneStepIndex(steps);
                     if (idx > 0 && (sig == null || sig.length() == steps.length)) k = idx;
                 }
@@ -713,7 +762,7 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
                     Log.d(TAG, "chain " + k + " step(s) into the first dial: " + dialFirst);
                 }
 
-                clearStaleWindow(false); // a window from the previous transaction must not be read as screen 1
+                clearStaleWindow(ctx, false); // a window from the previous transaction must not be read as screen 1
                 UssdAccessibilityService.begin();
                 String note = "";
                 long pause = 1000;
@@ -723,7 +772,7 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
 final int maxRedials = learn ? 0 : (allowRetry ? redials : 1); // learning is one pass, never dialed again
                 for (int attempt = 0; attempt <= maxRedials; attempt++) {
                     if (attempt > 0) {
-                        clearStaleWindow(true);
+                        clearStaleWindow(ctx, true);
                         Thread.sleep(pause);
                         add(responses, "-", note + " (attempt " + (attempt + 1) + " of " + (redials + 1) + ")");
                         UssdAccessibilityService.begin();
@@ -753,7 +802,7 @@ final int maxRedials = learn ? 0 : (allowRetry ? redials : 1); // learning is on
                     if ("sig_mismatch".equals(r.status) && attempt >= 1) break;
                     if (left < 15000) break;
                     // weak network: wait 2s, then 4s, then 8s. Other failures: 1s.
-                    pause = r.slowNet ? Math.min(8000L, 3000L << Math.min(attempt, 2)) : 300;
+pause = r.slowNet ? Math.min(4000L, 1500L << Math.min(attempt, 2)) : 300;
                 }
                 if (gaveUp && !learn && !"complete".equals(status)) {
                     String base = message.isEmpty() ? "The network dropped the request" : message.replaceAll("[.\\s]+$", "");
@@ -770,10 +819,18 @@ final int maxRedials = learn ? 0 : (allowRetry ? redials : 1); // learning is on
                     if (s != null) {
                         boolean closed = s.closeAll();
                         Log.d(TAG, "USSD window closed=" + closed);
-                        nap(lastLive ? 1500 : (closed ? 50 : 800)); // closeAll() already confirmed the window is gone
+                        nap(lastLive ? 1000 : (closed ? 50 : 400)); // closeAll() already confirmed the window is gone
                     }
                     UssdAccessibilityService.end(); // stops reading and gives the keyboard back, only after the window is closed
                 }
+                                if (!usedDialog) {
+                    UssdAccessibilityService s = UssdAccessibilityService.instance;
+                    if (s != null && s.ussdDialogShowing()) {
+                        EngineCore.onLateScreen(ctx.getApplicationContext(), s.currentText(), true);
+                        s.closeAll();
+                    }
+                }
+                lastRunEnd = System.currentTimeMillis();
                 if (screen != null && screen.isHeld()) screen.release();
                 if (cpu != null && cpu.isHeld()) cpu.release();
                 busy = false;

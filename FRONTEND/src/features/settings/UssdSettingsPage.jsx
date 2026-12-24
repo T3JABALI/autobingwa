@@ -186,7 +186,10 @@ export default function UssdSettingsPage({ onBack }) {
             <div className="us-info"><strong>Quick Bingwa Offers</strong><small>Advanced mode: dial *180*5*2# first, then the number and the rest</small></div>
             <Switch on={draft.fasten} label="Quick Bingwa Offers" onChange={() => set({ fasten: !draft.fasten })} />
           </div>
-
+<div className="us-tile">
+  <div className="us-info"><strong>Express Bingwa Offers</strong><small>With 3 or more waiting, *180* offers use Express</small></div>
+  <Switch on={draft.expressBusy} label="Express Bingwa Offers" onChange={() => set({ expressBusy: !draft.expressBusy })} />
+</div>
           <button className="us-more" onClick={() => setView('more')}>
             <span><strong>More Settings</strong><small>Delays, reliability and accessibility</small></span>
             <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>

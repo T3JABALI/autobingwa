@@ -4,17 +4,32 @@ import { engineStatus } from './nativeSync.js'
 import { getAirtimeBalance } from './balances.js'
 export const REMINDERS_KEY = 'ab:reminders'
 const DEFAULTS = {
-  airtime: { on: true, threshold: '50' },
-  tokens: { on: true, threshold: '20' },
-   
-    unlimited: { on: true, amount: '1', unit: 'days' },
-  accessibility: { on: true },
+  airtime: { on: false, threshold: '50' },
+  tokens: { on: false, threshold: '20' },
+  unlimited: { on: false, amount: '1', unit: 'days' },
+  accessibility: { on: false },
   mode: 'both',      // both | ring | vibrate
   repeatMin: 30,     // ask again this often while the problem remains
 }
 
-export function loadReminders() {
+// Runs once per phone: switches off alerts saved while they were on by default
+function readSaved() {
   const s = readJson(REMINDERS_KEY, {}) || {}
+  if (s.optIn) return s
+  const n = {
+    ...s,
+    optIn: true,
+    airtime: { ...s.airtime, on: false },
+    tokens: { ...s.tokens, on: false },
+    unlimited: { ...s.unlimited, on: false },
+    accessibility: { ...s.accessibility, on: false },
+  }
+  writeJson(REMINDERS_KEY, n)
+  return n
+}
+
+export function loadReminders() {
+  const s = readSaved()
   return {
     ...DEFAULTS, ...s,
     airtime: { ...DEFAULTS.airtime, ...s.airtime },
@@ -42,8 +57,8 @@ export async function readAirtime() {
 }
 
 export function startReminderWatcher({ busy, onFire }) {
-   if (isNative()) return { stop() {}, snooze() {} } // the Android service does the checking on the phone
-    const last = {}
+  if (isNative()) return { stop() {}, snooze() {} } // the Android service does the checking on the phone
+  const last = {}
   let offCount = 0
   let dead = false
 

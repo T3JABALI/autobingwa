@@ -1063,4 +1063,28 @@ public void nativeResumePaused(PluginCall call) {
                 out.put("role", CloudSync.role(getContext()));
         call.resolve(out);
     }
+    
+    // One buzz that still works on silent, because it uses the alarm channel
+    @PluginMethod
+    public void buzz(PluginCall call) {
+        Integer msArg = call.getInt("ms", 400);
+        long ms = msArg == null ? 400 : msArg;
+        android.os.Vibrator v = (android.os.Vibrator) getContext().getSystemService(android.content.Context.VIBRATOR_SERVICE);
+        if (v == null || !v.hasVibrator()) {
+            call.resolve();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            v.vibrate(
+                android.os.VibrationEffect.createOneShot(ms, android.os.VibrationEffect.DEFAULT_AMPLITUDE),
+                android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_ALARM));
+        } else if (Build.VERSION.SDK_INT >= 26) {
+            v.vibrate(
+                android.os.VibrationEffect.createOneShot(ms, android.os.VibrationEffect.DEFAULT_AMPLITUDE),
+                new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).build());
+        } else {
+            v.vibrate(ms);
+        }
+        call.resolve();
+    }
 }

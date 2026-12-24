@@ -72,7 +72,13 @@ const HOME_EXTRA = `
   .hm-s-all .hm-head h2 { margin: 0; }
   .hm-s-all .hm-list { display: flex; flex-direction: column; gap: 10px; }
   .hm-s-home .hm-bigbtn.holding { filter: brightness(1.3); }
-    .hm-sec-acts { display: flex; align-items: center; gap: 6px; }
+   .hm-fab { overflow: visible !important; }
+.hm-fab svg.hm-fab-ring { position: absolute !important; top: -8px !important; left: -8px !important; width: calc(100% + 16px) !important; height: calc(100% + 16px) !important; margin: 0 !important; transform: rotate(-90deg); pointer-events: none; }
+.hm-fab svg.hm-fab-ring circle { fill: none !important; stroke-width: 6 !important; }
+.hm-fab svg.hm-fab-ring .track { stroke: rgba(34, 197, 94, 0.25) !important; }
+.hm-fab svg.hm-fab-ring .bar { stroke: #22c55e !important; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation-name: hm-fab-fill; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes hm-fab-fill { to { stroke-dashoffset: 0; } }
+  .hm-sec-acts { display: flex; align-items: center; gap: 6px; }
   .hm-fb { margin-left: 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; color: var(--primary); white-space: nowrap; }
   .hm-fbnote { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px; border: 1px solid var(--border); }
   .hm-fbnote b { color: var(--primary); }
@@ -589,26 +595,43 @@ export default function HomePage({
   const pressed = useRef(false)
   useEffect(() => () => clearTimeout(pressTimer.current), [])
 
-  // Start / Stop only works on a long press (about one second), never on a tap
+  // Start / Stop only works after holding for 3 seconds, never on a tap
+  const HOLD_MS = 3000
   const holdTimer = useRef(null)
   const fired = useRef(false)
   const [holding, setHolding] = useState(false)
 
+  const buzz = (pattern) => {
+    try { if (navigator.vibrate) navigator.vibrate(pattern) } catch (e) { /* no vibration */ }
+  }
+  const buzzWhenOn = useRef(false)
+
   const startHold = () => {
+    clearTimeout(holdTimer.current)
     fired.current = false
+    buzzWhenOn.current = false
     setHolding(true)
     holdTimer.current = setTimeout(() => {
       fired.current = true
       setHolding(false)
-      try { if (navigator.vibrate) navigator.vibrate(60) } catch (e) { /* no vibration */ }
+      if (automationRunning) buzz(60)          // stopping: one short buzz
+      else buzzWhenOn.current = true           // starting: buzz once it is really on
       if (onToggleAutomation) onToggleAutomation()
-    }, 1000)
+    }, HOLD_MS)
   }
-  // A quick release shows a hint instead of doing anything
+
+  // Double buzz after automation has turned on
+  useEffect(() => {
+    if (automationRunning && buzzWhenOn.current) {
+      buzzWhenOn.current = false
+      buzz([150, 100, 250])
+    }
+  }, [automationRunning])
+  // Letting go early cancels, and the ring disappears
   const endHold = (showHint) => {
     clearTimeout(holdTimer.current)
     setHolding(false)
-    if (showHint && !fired.current) setNotice('Press and hold the button for 1 second')
+    if (showHint && !fired.current) setNotice('Press and hold the button for 3 seconds')
   }
   useEffect(() => () => clearTimeout(holdTimer.current), [])
 
@@ -1420,7 +1443,7 @@ const selSet = useMemo(() => new Set(sel), [sel])
     </svg>
   </button>
 )}
- {onToggleAutomation && (
+{onToggleAutomation && (
   <button
     className={`hm-fab ${automationRunning ? 'stop' : 'start'} ${holding ? 'holding' : ''}`}
     onPointerDown={startHold}
@@ -1429,8 +1452,14 @@ const selSet = useMemo(() => new Set(sel), [sel])
     onPointerCancel={() => endHold(false)}
     onContextMenu={(e) => e.preventDefault()}
     aria-label={automationRunning ? 'Hold to stop automation' : 'Hold to start automation'}
-    style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'manipulation' }}
+    style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'none' }}
   >
+    {holding && (
+      <svg className="hm-fab-ring" viewBox="0 0 100 100" aria-hidden="true">
+        <circle className="track" cx="50" cy="50" r="46" />
+        <circle className="bar" cx="50" cy="50" r="46" pathLength="100" style={{ animationDuration: `${HOLD_MS}ms` }} />
+      </svg>
+    )}
     {automationRunning && link.paired && link.live && <i className="hm-fab-dot" />}
     <svg viewBox="0 0 24 24" aria-hidden="true">
       {automationRunning ? <rect x="6" y="6" width="12" height="12" rx="2" /> : <path d="M8 5v14l11-7z" />}
