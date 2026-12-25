@@ -21,6 +21,7 @@ import { commissionByDay, commissionThisWeek, getAirtimeBalance } from '../../en
 import { useBackHandler } from '../ui/useBack.js'
 import { tokenStatus } from '../../engine/tokens.js'
 import { pairWithConnect, useLink } from '../connect/pairing.js'
+import { todayTotals } from './totals.js'
 // The card reads the balance the *144# check saved; the old store is only a fallback
 const readAirtime = () => {
   const b = getAirtimeBalance()
@@ -692,18 +693,9 @@ const visible = useMemo(() => {
   const dayStart = range === 'Yesterday' ? todayStart - DAY : todayStart
   const failedInDay = visible.filter((t) => t.status === 'Failed' && t.createdAt >= dayStart && t.createdAt < dayStart + DAY).length
   const starSad = visible.length === 0 || failedInDay > 20
-  const todays = visible.filter((t) => t.createdAt >= todayStart)
-  const counts = {
-    Completed: todays.filter((t) => t.status === 'Completed' && t.verify !== 'unverified').length,
-    Pending: todays.filter((t) => t.status === 'Pending' || t.status === 'Processing').length,
-    Scheduled: visible.filter((t) => t.status === 'Scheduled').length,
-    Failed: todays.filter((t) => t.status === 'Failed').length,
-  }
-
-  // Airtime used today: every transaction that completed since midnight. It starts again at 0 each midnight.
- const airtimeUsed = useMemo(() => txs
-  .filter((t) => t.status === 'Completed' && t.verify !== 'unverified' && (t.completedAt || t.createdAt) >= todayStart)
-  .reduce((sum, t) => sum + (Number(t.cost) || 0), 0), [txs, todayStart])
+  const totals = useMemo(() => todayTotals(txs, now), [txs, todayStart])
+  const counts = { Completed: totals.completed, Pending: totals.pending, Scheduled: totals.scheduled, Failed: totals.failed }
+  const airtimeUsed = totals.airtimeUsed
   // Commission comes from the Safaricom messages: "Total commission this week is Ksh..."
   const commission = commissionByDay(now)
   const values = commission.values // keep null: days before the first day of use, and days not reached yet

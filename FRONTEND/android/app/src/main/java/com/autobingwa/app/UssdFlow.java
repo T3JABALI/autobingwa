@@ -131,6 +131,7 @@ public class UssdFlow {
     }
 
     private static void dial(Context ctx, int slot, String code) {
+                Log.d(TAG, "TIMING dialing " + code);
         TelecomManager tc = ctx.getSystemService(TelecomManager.class);
         Bundle extras = new Bundle();
         PhoneAccountHandle h = handleForSlot(ctx, slot);
@@ -770,14 +771,14 @@ long budget = Math.max(totalMs, 10_000);
                 boolean gaveUp = false;
                 boolean chainMissed = false; // the chained dial landed on the wrong menu in this run
 final int maxRedials = learn ? 0 : (allowRetry ? redials : 1); // learning is one pass, never dialed again
-                for (int attempt = 0; attempt <= maxRedials; attempt++) {
+                for (int attempt = 0; attempt <= maxRedials + (chainMissed && !learn ? 1 : 0); attempt++) {
                     if (attempt > 0) {
                         clearStaleWindow(ctx, true);
                         Thread.sleep(pause);
                         add(responses, "-", note + " (attempt " + (attempt + 1) + " of " + (redials + 1) + ")");
                         UssdAccessibilityService.begin();
                         // the chained dial missed the phone number screen: the LAST redial goes step by step, full signature
-                        if (chainMissed && chained && attempt == maxRedials) {
+                        if (chainMissed && chained) {
                             dialFirst = first;
                             dialSteps = steps;
                             dialSig = sig;

@@ -273,13 +273,10 @@ public class KeepAliveService extends Service {
             JSONArray nat = EngineCore.recent(ctx);
 
             java.util.HashMap<String, JSONObject> byId = new java.util.HashMap<>();
-            java.util.HashSet<String> jsIds = new java.util.HashSet<>();
             JSONArray old = s.optJSONArray("recent");
             for (int i = 0; old != null && i < old.length(); i++) {
                 JSONObject o = old.optJSONObject(i);
-                if (o == null) continue;
-                byId.put(o.optString("id"), o);
-                jsIds.add(o.optString("id"));
+                if (o != null) byId.put(o.optString("id"), o);
             }
 
             // an original that has a fallback is hidden, same rule as the Home screen
@@ -297,7 +294,12 @@ public class KeepAliveService extends Service {
             cal.set(java.util.Calendar.SECOND, 0);
             cal.set(java.util.Calendar.MILLISECOND, 0);
             long todayStart = cal.getTimeInMillis();
-            int ok = s.optInt("ok", 0), failed = s.optInt("failed", 0);
+
+            long at = s.optLong("at", 0); // when the app counted these figures
+            boolean stale = at > 0 && at < todayStart; // counted before midnight
+            int ok = stale ? 0 : s.optInt("ok", 0);
+            int failed = stale ? 0 : s.optInt("failed", 0);
+            double airUsed = stale ? 0 : s.optDouble("airUsed", 0);
 
             java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US);
             iso.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
@@ -308,10 +310,23 @@ public class KeepAliveService extends Service {
                 String id = t.optString("id");
                 if (hide.contains(id)) { byId.remove(id); continue; }
 
-                if (!jsIds.contains(id) && t.optLong("createdAt", 0) >= todayStart) {
-                    String st = t.optString("status");
-                    if ("Completed".equals(st)) ok++;
-                    else if ("Failed".equals(st)) failed++;
+                String status = t.optString("status");
+                long created = t.optLong("createdAt", 0);
+                long done = t.optLong("completedAt", 0);
+                if (done <= 0) done = created;
+
+                // add only what changed after the app did its counting
+                JSONObject before = byId.get(id);
+                boolean changed = before == null
+                    ? at > 0 && done > at
+                    : !status.equals(before.optString("st"));
+                if (changed && done >= todayStart) {
+                    if ("Completed".equals(status) && !"unverified".equals(t.optString("verify"))) {
+                        if (created >= todayStart) ok++;
+                        airUsed += t.optDouble("cost", 0);
+                    } else if ("Failed".equals(status) && created >= todayStart) {
+                        failed++;
+                    }
                 }
 
                 StringBuilder resp = new StringBuilder();
@@ -323,16 +338,17 @@ public class KeepAliveService extends Service {
                     resp.append("--- Screen ").append(k + 1).append(" (input: ").append(r.optString("input")).append(") ---\n")
                         .append(r.optString("text"));
                 }
-                JSONObject e = new JSONObject();
+
                 String phone = t.optString("phone", "");
                 String name = t.optString("name", "");
+                JSONObject e = new JSONObject();
                 e.put("id", id);
                 e.put("name", name.isEmpty() ? phone : name);
                 e.put("phone", phone);
                 e.put("amt", t.optDouble("amount", 0));
                 e.put("offer", t.optString("offerName", ""));
-                e.put("st", t.optString("status"));
-                e.put("ts", iso.format(new java.util.Date(t.optLong("createdAt", 0))));
+                e.put("st", status);
+                e.put("ts", iso.format(new java.util.Date(created)));
                 e.put("msg", t.optString("rawMessage", ""));
                 e.put("ussd", t.optString("ussd", ""));
                 e.put("resp", resp.length() == 0 ? "No response recorded yet." : resp.toString());
@@ -356,6 +372,7 @@ public class KeepAliveService extends Service {
             s.put("hidden", hidden);
             s.put("ok", ok);
             s.put("failed", failed);
+            s.put("airUsed", airUsed);
             s.put("tokens", EngineCore.unitsLeft(ctx));
             s.put("running", EngineCore.running(ctx));
         } catch (Exception e) {

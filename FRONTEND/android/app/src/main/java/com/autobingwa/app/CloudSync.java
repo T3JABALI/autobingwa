@@ -29,8 +29,10 @@ final class CloudSync {
     private static final long BUSY_WINDOW_MS = 120_000;
     private static volatile long lastBeatAt = 0;
     private static volatile long fastUntil = 0;
-    private static long idleGap(Context c) {
-        return "reader".equals(role(c)) ? 30_000 : 5_000;
+        private static long idleGap(Context c) {
+        if ("reader".equals(role(c))) return 30_000;
+        // Connect automation off: check in slowly, but often enough to still count as online
+        return sp(c).getBoolean("connect_stopped", false) ? 45_000 : 5_000;
     }
     private static String lastNote = "";
     private static volatile String lastErr = "";
@@ -418,6 +420,8 @@ final class CloudSync {
                         if (!v.isEmpty()) a.put("p_version", v);
                         JSONObject hb = new JSONObject(rpc("heartbeat", a));
                         subAlert(c, hb.optBoolean("subscription_active", true));
+                                                                  sp(c).edit().putBoolean("connect_stopped", !hb.optBoolean("automation_on", true)).apply();
+
                         JSONArray jobs = hb.optJSONArray("jobs");
                         if (jobs != null && jobs.length() > 0) {
                             fastUntil = System.currentTimeMillis() + BUSY_WINDOW_MS;

@@ -12,7 +12,7 @@ import { payWithAirtime, fetchTokenPlans, cachedTokenPlans } from '../../engine/
 import { grantTokens, tokensActive } from '../../engine/tokens.js'
 import { parsePhone } from '../quickdial/ussd.js'
 import { subscribe, loadTransactions, loadAirtime, loadWallet, loadDeletedKeys } from '../home/dataStore.js'
-
+import { visibleTxs, todayTotals } from '../home/totals.js'
 const SERVER = 'https://autobingwa-payments-l22u.onrender.com'
 const ID_KEY = 'connect:id'
 const SECRET_KEY = 'connect:portal-key:'
@@ -126,19 +126,7 @@ async function report(c, auth, ok, msg, data) {
 }
 
 // Same rule as the Home screen: an original that has a fallback is hidden, only the fallback shows
-function visibleTxs(txs) {
-  const hidden = new Set()
-  txs.forEach((t) => {
-    if (!t.isFallback || !t.fallbackFromId) return
-    if (t.status === 'Skipped') {
-      const orig = txs.find((x) => x.id === t.fallbackFromId)
-      if (orig && orig.status === 'Completed') hidden.add(t.id)
-    } else {
-      hidden.add(t.fallbackFromId)
-    }
-  })
-  return txs.filter((t) => !hidden.has(t.id))
-}
+
 
 const responseText = (t) =>
   t.responses && t.responses.length
@@ -247,17 +235,11 @@ async function buildSnapshot() {
   const now = Date.now()
   const txs = loadTransactions()
   const visible = visibleTxs(txs)
-  const d0 = new Date(now)
-  d0.setHours(0, 0, 0, 0)
-  const todayStart = d0.getTime()
-  const todays = visible.filter((t) => t.createdAt >= todayStart)
+  const totals = todayTotals(txs, now)
 
   const wallet = loadWallet()
   const bal = getAirtimeBalance()
   const airBal = bal && Number.isFinite(Number(bal.value)) ? Number(bal.value) : loadAirtime()
-  const airUsed = txs
-    .filter((t) => t.status === 'Completed' && (t.completedAt || t.createdAt) >= todayStart)
-    .reduce((sum, t) => sum + (Number(t.cost) || 0), 0)
 
   try {
     const b = await Device.getBatteryInfo()
@@ -266,20 +248,18 @@ async function buildSnapshot() {
 
   // Transactions the app hides (an original that has a fallback). The portal must not keep them.
   const visibleIds = new Set(visible.map((t) => t.id))
-
   const hidden = txs
     .filter((t) => !visibleIds.has(t.id))
     .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, 300)
     .map((t) => String(t.id))
-  // Newest deletions first. Only ids the portal has not been told about are sent,
-  // plus the 60 newest again, in case a row came back.
   const everHidden = [...new Set([...loadDeletedKeys().map(String).reverse(), ...hidden])]
   const sent = new Set(loadSent())
   const hiddenOut = [...new Set([
     ...everHidden.filter((id) => !sent.has(id)).slice(0, 400),
     ...everHidden.slice(0, 60),
   ])]
+
   const recent = [...visible]
     .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, 60)
@@ -297,17 +277,17 @@ async function buildSnapshot() {
     }))
 
   return {
-    ok: todays.filter((t) => t.status === 'Completed').length,
-    failed: todays.filter((t) => t.status === 'Failed').length,
+    ok: totals.completed,
+    failed: totals.failed,
     tokens: Number(wallet.units) || 0,
     unlimitedUntil: wallet.unlimitedUntil > now ? new Date(wallet.unlimitedUntil).toISOString() : '',
-    airUsed,
+    airUsed: totals.airtimeUsed,
     airBal,
     battery: lastBattery.level,
     charging: lastBattery.charging,
     commission: commissionThisWeek(now),
     running: engine.isRunning(),
-       expressBusy: Boolean(loadUssd().expressBusy),
+    expressBusy: Boolean(loadUssd().expressBusy),
     offers: offersForPortal(),
     recent,
     hidden: hiddenOut,
@@ -577,7 +557,7 @@ async function tick(force) {
       if (snap && snapKey !== lastNativeSnap && Date.now() - lastNativeSnapAt > 30000) {
         lastNativeSnap = snapKey
         lastNativeSnapAt = Date.now()
-        AutoBingwa.savePortalSnapshot({ json: snapKey }).catch(() => { lastNativeSnap = '' })
+        AutoBingwa.savePortalSnapshot({ json: JSON.stringify({ ...snap, at: Date.now() }) }).catch(() => { lastNativeSnap = '' })
       }
       AutoBingwa.portalBeat().catch(() => {})
     }
