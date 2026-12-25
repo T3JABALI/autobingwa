@@ -130,6 +130,9 @@ final class EngineRules {
 
     static Conf classifyConfirmation(String text) {
         String t = text == null ? "" : text;
+        // "Your gift of Sh20=20 Mins,Midnight to 7XXXXXXXX is a beautiful act of friendship"
+        Matcher gift = Pattern.compile("your\\s+gift\\s+of\\s+.+?\\s+to\\s+(\\d{9,12})", CI | Pattern.DOTALL).matcher(t);
+        if (gift.find()) return new Conf("success", gift.group(1), null);
         // "You have successfully recommended Sh20=250MB,24hr to 0700194989 ... already been recommended today."
         // The offer was given, so it is a success. This must come before the already-recommended check.
         Matcher given = P_GIVEN.matcher(t);

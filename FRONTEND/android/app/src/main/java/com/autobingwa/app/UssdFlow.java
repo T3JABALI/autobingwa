@@ -747,7 +747,7 @@ long budget = Math.max(totalMs, 10_000);
                 JSONArray dialSig = sig;
                 int k = 0;
                 // Quick Bingwa: every *180 offer chains up to the phone number, with or without a signature.
-                if (chainToPhone && !checkDial && !learn && first.trim().startsWith("*180")) {
+                if (chainToPhone && !learn && first.trim().startsWith("*180")) {
                     int idx = phoneStepIndex(steps);
                     if (idx > 0 && (sig == null || sig.length() == steps.length)) k = idx;
                 }

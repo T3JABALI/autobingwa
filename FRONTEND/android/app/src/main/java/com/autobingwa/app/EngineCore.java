@@ -721,7 +721,7 @@ private static void disarm(Waiter w) {
 }
     // Safaricom sometimes reports the sale as a popup after the app has stopped waiting
     private static final Pattern LATE_SOLD = Pattern.compile(
-        "successfully\\s+(?:purchased|bought|recommended)\\b.{0,90}?\\b(?:for|to)\\s+((?:\\+?254|0)[17]\\d{8})",
+        "(?:successfully\\s+(?:purchased|bought|recommended)\\b.{0,90}?\\b(?:for|to)|your\\s+gift\\s+of\\b.{0,90}?\\bto)\\s+((?:\\+?254|0)?[17]\\d{8})",
         Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
     // tellWaiting = false for a window left over from earlier, so it cannot confirm the payment about to be dialed
@@ -1478,7 +1478,36 @@ afterPending = true;
     // Payments that are Processing only because they wait for their SMS. recoverOrphans must leave them alone.
     private static final java.util.Set<String> awaiting =
         java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
-
+    // Waits for the SMS and also watches the screen for Safaricom's sale pop-up
+    private static EngineRules.Conf awaitSaleOrPopup(Waiter w, long ms) {
+        long end = System.currentTimeMillis() + ms;
+        while (w.got == null && System.currentTimeMillis() < end) {
+            try {
+                UssdAccessibilityService s = UssdAccessibilityService.instance;
+                if (s != null && s.ussdDialogShowing()) {
+                    String screen = String.valueOf(s.currentText());
+                    java.util.regex.Matcher m = LATE_SOLD.matcher(screen);
+                    EngineRules.Phone n = m.find() ? EngineRules.normalizePhone(m.group(1)) : null;
+                    if (n != null && n.phone.equals(w.phone)) { // only this customer's pop-up counts
+                        synchronized (w) {
+                            w.got = new EngineRules.Conf("success", n.phone, null);
+                            w.text = screen;
+                            w.numbered = true;
+                        }
+                        break;
+                    }
+                }
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            } catch (Exception e) {
+                Log.w(TAG, "popup check: " + e.getMessage());
+                break;
+            }
+        }
+        return awaitConfirm(w, Math.max(0, end - System.currentTimeMillis()));
+    }
     // Waits for the SMS on its own thread, then finishes the payment. The queue is already on the next one.
     private static void finishLater(final Context c, final JSONObject startTx, final JSONObject offer,
                                     final String id, final String label, final Waiter w, final long waitMs,
@@ -1488,7 +1517,7 @@ afterPending = true;
         Thread t = new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    EngineRules.Conf conf = awaitConfirm(w, waitMs);
+                    EngineRules.Conf conf = awaitSaleOrPopup(w, waitMs);
                     boolean ok = false, alreadyRec = false;
                     String kind;
                     if (conf != null) {
@@ -1529,9 +1558,13 @@ afterPending = true;
                             return; // the finally block below clears the wait and starts the queue
                         }
                         kind = "pending";
+                        boolean noReply = fromExpress || log.contains("No reply from the network")
+                            || log.contains("no final message") || log.contains("stopped responding");
                         rs.put(resp("-", conn
                             ? "Connection problem after the purchase was sent. No SMS came. Check the customer before retrying."
-                            : "No confirmation SMS came back. Check the customer before retrying."));
+                            : noReply
+                            ? "No confirmation SMS came back. Check the customer before retrying."
+                            : "AutoBingwa did not recognise the last step. Kindly share this with admin. Check the customer before retrying."));
                     }
                     finish(c, startTx, offer, id, label, ok, alreadyRec, kind, rs);
                 } catch (Throwable e) {

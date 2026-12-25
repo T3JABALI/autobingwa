@@ -122,7 +122,7 @@ public class UssdAccessibilityService extends AccessibilityService {
                     if (text.isEmpty() || text.equals(lastLate)) continue;
                     lastLate = text;
                     Log.d(TAG, "popup from " + pkg + ": " + text.replace('\n', ' '));
-                    EngineCore.onLateScreen(getApplicationContext(), text, true);
+                    checkSale(text);
                                         // Close it only if it follows one of our own dials, not one you dialed by hand
                     if (!active && (UssdFlow.busy || System.currentTimeMillis() - UssdFlow.lastRunEnd < 30_000)
                             && dialogShowing(r)) {
@@ -146,7 +146,39 @@ public class UssdAccessibilityService extends AccessibilityService {
             handler.postDelayed(this, Math.max(pollMs, 100));
         }
     };
+    private String lastSale = "";
+    private long lastSaleAt = 0;
 
+    // Hands a pop-up to the engine, which checks whether it confirms a sale
+    private void checkSale(String text) {
+        if (text == null || text.isEmpty()) return;
+        synchronized (events) {
+            long now = System.currentTimeMillis();
+            if (text.equals(lastSale) && now - lastSaleAt < 60_000) return; // already handled
+            lastSale = text;
+            lastSaleAt = now;
+        }
+        EngineCore.onLateScreen(getApplicationContext(), text, true);
+    }
+
+    // Reads phone and SIM pop-ups, even while another payment is dialing. It never taps anything.
+    private final Runnable saleScan = new Runnable() {
+        @Override public void run() {
+            try {
+                for (AccessibilityWindowInfo w : getWindows()) {
+                    AccessibilityNodeInfo r = w.getRoot();
+                    if (r == null) continue;
+                    CharSequence pkg = r.getPackageName();
+                    if (!isPhonePkg(pkg) && !isSimPkg(pkg)) continue;
+                    StringBuilder sb = new StringBuilder();
+                    walk(r, sb, new boolean[] { false });
+                    checkSale(sb.toString().trim());
+                }
+            } catch (Throwable t) {
+                Log.d(TAG, "sale scan error: " + t);
+            }
+        }
+    };
     public static class Dialog {
         public final String text;
         public final boolean hasInput;
@@ -292,6 +324,10 @@ public class UssdAccessibilityService extends AccessibilityService {
        @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
         CharSequence from = e.getPackageName();
+             if (isSimPkg(from) || isPhonePkg(from)) {
+            handler.removeCallbacks(saleScan);
+            handler.postDelayed(saleScan, 150);
+        }
         // While a run is active, the phone's windows belong to that run, so only SIM popups are read here
         if (isSimPkg(from) || (!active && isPhonePkg(from))) {
             handler.removeCallbacks(lateScan);
@@ -571,6 +607,9 @@ boolean complete = send != null && input[0] && box != null;
         for (int i = 0; i < 6; i++) {
             AccessibilityNodeInfo root = phoneRoot();
             if (!dialogShowing(root)) { lastRoot = null; return true; }
+                      StringBuilder seen = new StringBuilder();
+            walk(root, seen, new boolean[] { false });
+            checkSale(seen.toString().trim());
             AccessibilityNodeInfo b = byId(root, "android:id/button2"); // Cancel
             if (b == null) b = byId(root, "android:id/button1");        // OK
             if (b == null) b = byText(root, "cancel", "ok", "dismiss", "close");
