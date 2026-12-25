@@ -1263,7 +1263,8 @@ int attempt = 0;
         boolean switchedAlt = false; // the offer may be swapped for its alternative only once per payment
         JSONArray carry = startTx.optInt("pendingRetries", 0) + startTx.optInt("failedRetries", 0) > 0
             ? copyOf(startTx.optJSONArray("responses")) : new JSONArray(); // screens and notes from a dial that was abandoned
-        boolean ok = false;
+      carry.put(resp("-", "Started " + (t0 - startTx.optLong("createdAt", t0)) + " ms after the payment was queued"));
+            boolean ok = false;
         boolean alreadyRec = false;
         String kind = "failed"; // ok | failed (nothing bought) | pending (may have sold) | stop (retrying cannot help)
         JSONArray rs = new JSONArray();
@@ -1394,7 +1395,7 @@ boolean deferConn = false;
 if (conf == null && (resultOk || "no_reply".equals(status) || result.optBoolean("lastSent", false))) {
     deferred = w; // keep the waiter armed; the SMS is awaited in the background
     deferConn = connAfterSend;
-    deferWaitMs = connAfterSend ? Math.min(confirmMs, 10_000)
+    deferWaitMs = connAfterSend ? confirmMs
         : "no_reply".equals(status) ? 20_000L : confirmMs;
 } else {
     disarm(w);
@@ -1411,17 +1412,17 @@ if (deferred != null) {
                 ok = "success".equals(conf.status);
                 if (!smsText.isEmpty()) rs.put(resp("SMS", smsText));
                 kind = ok ? "ok" : conf.reason != null ? "stop" : "failed";
-} else if (connAfterSend) {
-    kind = "conn";
-    rs.put(resp("-", "Connection problem after the purchase was sent. Check the customer before retrying."));
+            } else if (connAfterSend) {
+                kind = "conn";
+                rs.put(resp("-", "Connection problem after the purchase was sent. Check the customer before retrying."));
             } else if ("sig_mismatch".equals(status) || "wrong_path".equals(status) || message.toLowerCase().contains("accessibility")) {
                 kind = "stop";
- } else if ("no_reply".equals(status) || resultOk) {
-    kind = "pending";
-    rs.put(resp("-", "No final reply or success message came back. Check the customer before retrying."));
-} else {
-    kind = "failed";
-}
+            } else if ("no_reply".equals(status) || resultOk) {
+                kind = "pending";
+                rs.put(resp("-", "No final reply or success message came back. Check the customer before retrying."));
+            } else {
+                kind = "failed";
+            }
 if (alreadyRec && afterPending) { // "already recommended" after an unknown result: the first try sold
     StringBuilder all = new StringBuilder();
     for (int q = 0; q < rs.length(); q++) {
@@ -1525,6 +1526,11 @@ afterPending = true;
                         alreadyRec = "Already recommended".equals(conf.reason);
                         if (w.text != null && !w.text.isEmpty()) rs.put(resp("SMS", w.text));
                         kind = ok ? "ok" : conf.reason != null ? "stop" : "failed";
+                        if (alreadyRec && startTx.optInt("pendingRetries", 0) > 0 && w.text != null
+                                && w.text.toLowerCase(Locale.ROOT).contains("already been recommended")) {
+                            ok = true; alreadyRec = false; kind = "ok";
+                            rs.put(resp("-", "The customer already has this offer, so the first attempt sold."));
+                        }
                         if ("failed".equals(kind)) {
                             JSONObject us = EngineStore.snapshot(c).optJSONObject("ussd");
                             boolean own = offer.optBoolean("autoRetry", false);
@@ -1586,6 +1592,24 @@ afterPending = true;
     private static void finish(Context c, JSONObject startTx, JSONObject offer, String id, String label,
                                boolean ok, boolean alreadyRec, String kind, JSONArray rs) throws Exception {
         if ("conn".equals(kind)) kind = "pending";
+      if (!ok && !alreadyRec && !"stop".equals(kind)) {
+    JSONObject us = EngineStore.snapshot(c).optJSONObject("ussd");
+    boolean own = offer.optBoolean("autoRetry", false);
+    boolean global = us != null && us.optBoolean("autoRetry", false);
+    int max = own ? (offer.optBoolean("retryFailed", true) ? offer.optInt("retryCount", 0) : 0)
+        : global ? 1 : 0;
+    JSONObject now = row(c, id);
+    int used = Math.max(startTx.optInt("failedRetries", 0), startTx.optInt("pendingRetries", 0))
+        + Math.max(0, (now == null ? 1 : now.optInt("attempts", 1)) - 1);
+    if (used < max) {
+        rs.put(resp("-", "Failed. Auto retry is on, so trying again (retry " + (used + 1) + ")."));
+        JSONObject again = obj("status", "Pending", "failedRetries", used + 1,
+            "completedAt", JSONObject.NULL, "responses", rs);
+        if ("pending".equals(kind)) again.put("pendingRetries", startTx.optInt("pendingRetries", 0) + 1);
+        update(c, id, again);
+        return;
+    }
+}
         if (!ok) {
             String trigger = alreadyRec ? "recommended" : "failed".equals(kind) ? "failed" : "";
             if (!trigger.isEmpty()) {

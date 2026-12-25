@@ -501,8 +501,9 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
                 return r;
             }
             Log.d(TAG, "TIMING screen " + i + " came back " + (System.currentTimeMillis() - sentAt) + "ms after sending '" + sent + "'");
-            add(responses, sent, d.text);
-                      lastLive = d.hasInput && i < steps.length; // a menu is open before the last step: cancelling it leaves a live session
+           if (i == 0) add(responses, "-", "First screen took " + (System.currentTimeMillis() - sentAt) + " ms after dialing");
+add(responses, sent, d.text);
+            lastLive = d.hasInput && i < steps.length; // a menu is open before the last step: cancelling it leaves a live session
             if (!d.hasInput) {
                 if (beforeLast && (i == 0 || TRANSIENT.matcher(d.text).find())) {
                     // The network refused or dropped the session before the last step. Nothing was bought.
