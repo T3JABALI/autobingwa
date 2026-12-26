@@ -72,7 +72,9 @@ public class UssdAccessibilityService extends AccessibilityService {
         "^((initiated ussd session|ussd code running|running ussd code|ussd running|running|please wait|loading|sending request|sending|connecting)[\\s.\\u2026]*)+$");
     // While a transaction runs, also look at the USSD window this often
     private static final long POLL_MS = 30;
-
+    // Phone popups that are not USSD replies
+    private static final Pattern PHONE_NOTICE = Pattern.compile(
+        "mobile data (is |was |has been )?(turned |switched )?off", Pattern.CASE_INSENSITIVE);
     // The USSD window is read on its OWN thread, never the main thread. Reading it walks the window tree
     // many times a second; on the main thread that starved the app's screen ("isn't responding").
     private volatile android.os.HandlerThread scanThread;
@@ -241,7 +243,8 @@ if (text.isEmpty()) continue;
     }
 
     @Override protected void onServiceConnected() {
-        android.os.HandlerThread t = new android.os.HandlerThread("ab-ussd-scan");
+        android.os.HandlerThread t = new android.os.HandlerThread("ab-ussd-scan",
+            android.os.Process.THREAD_PRIORITY_FOREGROUND);
         t.start();
         scanThread = t;
         handler = new Handler(t.getLooper());
@@ -272,10 +275,14 @@ if (text.isEmpty()) continue;
 
     // A window from an unknown package still counts if it looks like a USSD dialog:
     // an input box and Android's own positive (Send) button.
-    private boolean looksLikeUssd(AccessibilityNodeInfo r) {
-        if (r == null || isOwnPkg(r.getPackageName())) return false;
-        return findEditable(r) != null && byId(r, "android:id/button1") != null;
-    }
+private boolean looksLikeUssd(AccessibilityNodeInfo r) {
+    if (r == null || isOwnPkg(r.getPackageName())) return false;
+    String p = String.valueOf(r.getPackageName()).toLowerCase(Locale.ROOT);
+    // Never the USSD dialog, and slow to search
+    if (p.contains("systemui") || p.contains("launcher")
+            || p.contains("googlequicksearchbox")) return false;
+    return findEditable(r) != null && byId(r, "android:id/button1") != null;
+}
     // Like phoneRoot(), but may keep looking for a while. Worker thread only, never the main thread.
     private AccessibilityNodeInfo phoneRootWait(long waitMs) {
         AccessibilityNodeInfo r = phoneRoot();
@@ -286,6 +293,12 @@ if (text.isEmpty()) continue;
         }
         return r;
     }
+        private boolean isPhoneNotice(AccessibilityNodeInfo r) {
+        StringBuilder sb = new StringBuilder();
+        boolean[] input = { false };
+        walk(r, sb, input);
+        return !input[0] && PHONE_NOTICE.matcher(sb.toString().replace('\n', ' ')).find();
+    }
     private AccessibilityNodeInfo phoneRoot() {
         StringBuilder seen = new StringBuilder();
         try {
@@ -293,7 +306,7 @@ if (text.isEmpty()) continue;
                 AccessibilityNodeInfo r = w.getRoot();
                 if (r == null) continue;
                 seen.append(r.getPackageName()).append(' ');
-                if (isPhonePkg(r.getPackageName()) || looksLikeUssd(r)) { lastRoot = r; return r; }
+                if ((isPhonePkg(r.getPackageName()) || looksLikeUssd(r)) && !isPhoneNotice(r)) { lastRoot = r; return r; }
             }
         } catch (Exception e) {
             // fall through to the active window
@@ -301,7 +314,7 @@ if (text.isEmpty()) continue;
         AccessibilityNodeInfo r = getRootInActiveWindow();
         if (r != null) {
             seen.append("active=").append(r.getPackageName());
-            if (isPhonePkg(r.getPackageName()) || looksLikeUssd(r)) { lastRoot = r; return r; }
+            if ((isPhonePkg(r.getPackageName()) || looksLikeUssd(r)) && !isPhoneNotice(r)) { lastRoot = r; return r; }
         }
         // Android did not list the window, but it may still be there
         AccessibilityNodeInfo last = lastRoot;
@@ -324,7 +337,7 @@ if (text.isEmpty()) continue;
        @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
         CharSequence from = e.getPackageName();
-             if (isSimPkg(from) || isPhonePkg(from)) {
+if (isSimPkg(from) || (!active && isPhonePkg(from))) {
             handler.removeCallbacks(saleScan);
             handler.postDelayed(saleScan, 150);
         }
@@ -338,7 +351,26 @@ if (text.isEmpty()) continue;
             Log.d(TAG, "window changed to " + e.getPackageName() + " / " + e.getClassName());
         }
         if (!isPhonePkg(e.getPackageName())) return;
-        // Look right away. A burst of events collapses into one look.
+final AccessibilityNodeInfo source = e.getSource();
+if (source != null) {
+    handler.post(new Runnable() {
+        @Override public void run() {
+            try {
+                if (!active) return;
+                AccessibilityNodeInfo top = source;
+                while (top.getParent() != null) top = top.getParent();
+                if (top.refresh() && isPhonePkg(top.getPackageName())
+                        && dialogShowing(top) && !isPhoneNotice(top)) {
+                    lastRoot = top;
+                    readRoot(top);
+                }
+            } catch (Throwable t) {
+                Log.d(TAG, "event scan error: " + t);
+            }
+        }
+    });
+}
+   // Look right away. A burst of events collapses into one look.
         handler.removeCallbacks(scan);
         handler.post(scan);
     }
@@ -350,9 +382,16 @@ if (text.isEmpty()) continue;
 
     private void scanNow() {
         if (!active) return;
-        AccessibilityNodeInfo root = phoneRoot();
-        if (root == null) return;
-      ensureKeyboardHidden();
+        long t0 = System.currentTimeMillis();
+AccessibilityNodeInfo root = phoneRoot();
+long took = System.currentTimeMillis() - t0;
+if (took > 200) Log.d(TAG, "SLOW window lookup " + took + "ms");
+if (root == null) return;
+       readRoot(root);
+}
+
+private void readRoot(AccessibilityNodeInfo root) {
+ensureKeyboardHidden();
         StringBuilder sb = new StringBuilder();
         boolean[] input = { false };
         walk(root, sb, input);

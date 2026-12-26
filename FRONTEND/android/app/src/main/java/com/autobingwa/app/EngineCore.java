@@ -408,7 +408,7 @@ static void setRunning(Context c, boolean on) {
                     if (opened >= MAX_OPEN) continue;
                     opened++;
                 } else {
-                    if (finished >= MAX_SYNC) continue;
+                    if (finished >= (UssdFlow.busy ? 20 : MAX_SYNC)) continue;
                     finished++;
                 }
                 try { out.put(new JSONObject(o.toString())); } catch (Exception ignored) { }
@@ -672,6 +672,8 @@ static void setRunning(Context c, boolean on) {
         final Context c = ctx.getApplicationContext();
         new Thread(new Runnable() {
             @Override public void run() {
+                try { Thread.sleep(1000); } catch (InterruptedException ignored) { }
+                UssdFlow.waitForDial(120_000);
                 String r = ContactSaver.save(c, name, phone);
                 if (!"exists".equals(r)) diag(c, "contacts: " + name + " -> " + r);
             }

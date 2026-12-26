@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { parsePhone } from '../quickdial/ussd'
-
+import { Select, TimeField } from '../ui/Pickers.jsx'
+import DateField from './DateField.jsx'
 // Temporary sample offers, used only if the app does not pass real ones.
 const FALLBACK_OFFERS = [
   { id: 1, name: 'Sample offer 1' },
@@ -172,38 +173,15 @@ background: var(--ar-accent); color: var(--on-primary, #fff); border: 0; border-
           aria-label="Customer phone"
         />
 
-        <div className="ar-select-wrap">
-          <select
-            className="ar-select"
-            value={offerId}
-            onChange={(e) => setOfferId(e.target.value)}
-            aria-label="Select offer"
-          >
-            <option value="">Select Offer</option>
-            {offers.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-          <span className="ar-caret" />
+           <div className="ar-select-wrap">
+          <Select title="Select offer" placeholder="Select Offer" value={offerId}
+            onChange={(v) => setOfferId(v)}
+            options={offers.map((o) => ({ value: o.id, label: o.name }))} />
         </div>
-
-        <div className="ar-when">
-          <input
-            type="date"
-            value={date}
-            min={toDateValue(new Date())}
-            onChange={(e) => setDate(e.target.value)}
-            aria-label="Start date"
-          />
+           <div className="ar-when">
+          <DateField value={date} min={toDateValue(new Date())} onChange={setDate} />
           <span>at</span>
-          <input
-            type="time"
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-            aria-label="Start time"
-          />
+          <TimeField title="Start time" value={time} onChange={setTime} />
         </div>
 
         <div

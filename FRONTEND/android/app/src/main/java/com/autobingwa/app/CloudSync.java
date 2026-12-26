@@ -441,7 +441,7 @@ final class CloudSync {
                     }
                     failStreak = 0;
                     nextBeatAt = 0;
-                    syncAmountsNow(c);
+                    if (!UssdFlow.busy) syncAmountsNow(c);
                     syncLanKey(c);
                     flush(c);
                 } finally {

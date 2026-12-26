@@ -37,6 +37,8 @@ public class MainActivity extends BridgeActivity {
         try {
             getBridge().getWebView().getSettings().setUseWideViewPort(true);
             getBridge().getWebView().getSettings().setTextZoom(100);
+            getBridge().getWebView().setImportantForAccessibility(
+    android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         } catch (Throwable ignored) { }
         // Lets the app come up over the lock screen and light the screen when the service wakes it
         if (Build.VERSION.SDK_INT >= 27) {

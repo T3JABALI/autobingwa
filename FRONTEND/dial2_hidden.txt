@@ -1,0 +1,140 @@
+--------- beginning of main
+12-26 22:09:39.427 D/AutoBingwa(26376): no USSD window; Android listed: com.android.systemui com.android.systemui com.sec.android.app.launcher active=com.sec.android.app.launcher
+12-26 22:09:40.696 D/AutoBingwa(26376): dialog taken from event
+12-26 22:09:40.711 D/AutoBingwa(26376): USSD window input=false progress=false text=You have successfully purchased Talkmore Offer 45MINS valid 3hrs
+12-26 22:09:40.718 D/AutoBingwa(26376): dialog taken from event
+12-26 22:09:40.784 D/AutoBingwa(26376): window changed to com.android.phone / android.app.AlertDialog
+12-26 22:09:40.794 D/AutoBingwa(26376): TIMING screen 14 came back 2155ms after sending '1'
+12-26 22:09:40.794 D/AutoBingwa(26376): TIMING whole run 38120ms, status complete, tries 1
+12-26 22:09:40.798 D/AutoBingwa(26376): dialog taken from event
+12-26 22:09:40.802 D/AutoBingwa(26376): dialog taken from event
+12-26 22:09:40.878 D/AutoBingwa(26376): USSD window closed=true
+12-26 22:09:41.248 W/AutoBingwa(26376): diag attempt 1 status=complete msg=
+12-26 22:09:53.266 D/AutoBingwa(26376): SMS from 'Safaricom' keep=true payment=false commission=true
+12-26 22:09:53.292 D/AutoBingwa(26376): native confirmation success no transaction waiting
+12-26 22:09:53.295 D/AutoBingwa(26376): saved to queue 65ms after arrival
+12-26 22:13:26.645 D/AutoBingwa(26376): SMS from 'MPESA' keep=true payment=true commission=false
+12-26 22:13:26.663 I/AutoBingwa(26376): waiting pop-up posted
+12-26 22:13:26.674 W/AutoBingwa(26376): diag queued ULQP2799ZS, 1s after the SMS time
+12-26 22:13:26.677 D/AutoBingwa(26376): native ingest ULQP2799ZS Pending
+12-26 22:13:26.678 D/AutoBingwa(26376): saved to queue 48ms after arrival
+12-26 22:13:26.687 D/AutoBingwa(26376): USSD settings applied: chainToPhone=true execDelay=0 dialDelay=0
+12-26 22:13:26.725 W/AutoBingwa(26376): diag DIAL ULQP2799ZS-1798312406671 attempt 1 Advanced *180*5*2*0115XXX057*1*1#
+12-26 22:13:26.831 D/AutoBingwa(26376): chain 2 step(s) into the first dial: *180*5*2#
+12-26 22:13:26.864 D/AutoBingwa(26376): no USSD window; Android listed: com.android.systemui com.android.systemui com.sec.android.app.launcher active=com.sec.android.app.launcher
+12-26 22:13:26.877 D/AutoBingwa(26376): TIMING dialing *180*5*2#
+12-26 22:13:28.458 D/AutoBingwa(26376): window changed to com.android.phone / android.app.ProgressDialog
+12-26 22:13:28.646 D/AutoBingwa(26376): SLOW window lookup 807ms
+12-26 22:13:28.649 D/AutoBingwa(26376): USSD window input=false progress=true text=USSD code runningGǪ
+12-26 22:13:28.698 D/AutoBingwa(26376): window changed to com.android.phone / android.app.ProgressDialog
+12-26 22:13:28.953 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:28.976 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:28.990 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:29.055 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:29.163 D/AutoBingwa(26376): no USSD window; Android listed: com.android.systemui com.android.systemui com.android.systemui active=com.sec.android.app.launcher
+12-26 22:13:29.298 D/AutoBingwa(26376): window changed to com.sec.android.app.launcher / com.sec.android.app.launcher.Launcher
+12-26 22:13:29.648 D/AutoBingwa(26376): SLOW window lookup 383ms
+12-26 22:13:29.700 D/AutoBingwa(26376): window changed to com.android.phone / android.app.AlertDialog
+12-26 22:13:29.813 D/AutoBingwa(26376): USSD window input=true progress=false text=Enter customer number (0XXXXXXXXX)
+12-26 22:13:29.918 D/AutoBingwa(26376): TIMING screen 0 came back 2902ms after sending '*180*5*2#'
+12-26 22:13:30.127 D/AutoBingwa(26376): typeAndSend fast '0115XXX057' took 205ms
+12-26 22:13:30.127 D/AutoBingwa(26376): TIMING step 0 typed and sent in 205ms
+12-26 22:13:30.142 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:30.333 D/AutoBingwa(26376): window changed to com.sec.android.app.launcher / com.sec.android.app.launcher.Launcher
+12-26 22:13:30.970 D/AutoBingwa(26376): window changed to com.android.phone / android.app.AlertDialog
+12-26 22:13:32.222 D/AutoBingwa(26376): USSD window input=true progress=false text=0:Monthly 1:Sh20=400MB,1hr 2:Sh20=250MB,24hr 3:Sh50=750MB+50SMS,24hr 4:Sh50=400MB,7days 5:Sh99=1.5GB,24hr 6:Sh55=1GB till midnight 7:Daily Viusasa Bundle @10bob
+12-26 22:13:32.228 D/AutoBingwa(26376): TIMING screen 1 came back 2101ms after sending '0115XXX057'
+12-26 22:13:32.231 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:32.245 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:32.265 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:32.274 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:32.276 D/AutoBingwa(26376): typeAndSend fast '1' took 40ms
+12-26 22:13:32.277 D/AutoBingwa(26376): TIMING step 1 typed and sent in 41ms
+12-26 22:13:32.415 D/AutoBingwa(26376): window changed to com.sec.android.app.launcher / com.sec.android.app.launcher.Launcher
+12-26 22:13:32.702 D/AutoBingwa(26376): window changed to com.android.phone / android.app.AlertDialog
+12-26 22:13:34.323 D/AutoBingwa(26376): USSD window input=true progress=false text=Select payment mode 1:Airtime 2:M-Pesa
+12-26 22:13:34.328 D/AutoBingwa(26376): TIMING screen 2 came back 2051ms after sending '1'
+12-26 22:13:34.336 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:34.347 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:34.351 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:34.353 D/AutoBingwa(26376): typeAndSend fast '1' took 24ms
+12-26 22:13:34.353 D/AutoBingwa(26376): TIMING step 2 typed and sent in 24ms
+12-26 22:13:34.354 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:34.364 D/AutoBingwa(26376): no USSD window; Android listed: com.android.systemui com.android.systemui
+12-26 22:13:34.479 D/AutoBingwa(26376): window changed to com.sec.android.app.launcher / com.sec.android.app.launcher.Launcher
+12-26 22:13:35.219 D/AutoBingwa(26376): USSD window input=true progress=false text=You have successfully recommended Sh20=400MB,1hr to 0115XXX057. You will not earn commission for this recommendation as the number has already been  98:MORE
+12-26 22:13:35.223 D/AutoBingwa(26376): TIMING screen 3 came back 870ms after sending '1'
+12-26 22:13:35.223 D/AutoBingwa(26376): TIMING whole run 8466ms, status complete, tries 1
+12-26 22:13:35.227 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:35.231 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:35.297 D/AutoBingwa(26376): window changed to com.android.phone / android.app.AlertDialog
+12-26 22:13:35.437 D/AutoBingwa(26376): window changed to com.android.phone / android.app.AlertDialog
+12-26 22:13:35.538 D/AutoBingwa(26376): dialog taken from event
+12-26 22:13:35.660 D/AutoBingwa(26376): USSD window closed=true
+12-26 22:13:35.676 D/AutoBingwa(26376): SMS from 'Safaricom' keep=true payment=false commission=true
+12-26 22:13:35.719 D/AutoBingwa(26376): native confirmation success no transaction waiting
+12-26 22:13:35.720 D/AutoBingwa(26376): saved to queue 62ms after arrival
+12-26 22:13:36.047 W/AutoBingwa(26376): diag attempt 1 status=complete msg=Menu still open after the last step
+12-26 22:13:39.778 D/AutoBingwa(26376): SMS from 'Safaricom' keep=true payment=false commission=true
+12-26 22:13:39.806 D/AutoBingwa(26376): native confirmation success no transaction waiting
+12-26 22:13:39.807 D/AutoBingwa(26376): saved to queue 42ms after arrival
+12-26 22:14:57.191 D/AutoBingwa(26376): SMS from 'MPESA' keep=true payment=true commission=false
+12-26 22:14:57.218 I/AutoBingwa(26376): waiting pop-up posted
+12-26 22:14:57.229 W/AutoBingwa(26376): diag queued ULQ9O85ZDJ, 2s after the SMS time
+12-26 22:14:57.233 D/AutoBingwa(26376): native ingest ULQ9O85ZDJ Pending
+12-26 22:14:57.234 D/AutoBingwa(26376): saved to queue 62ms after arrival
+12-26 22:14:57.238 D/AutoBingwa(26376): USSD settings applied: chainToPhone=true execDelay=0 dialDelay=0
+12-26 22:14:57.271 W/AutoBingwa(26376): diag DIAL ULQ9O85ZDJ-1798312497226 attempt 1 Advanced *180*5*2*0723XXX623*2*1#
+12-26 22:14:57.406 D/AutoBingwa(26376): chain 2 step(s) into the first dial: *180*5*2#
+12-26 22:14:57.470 D/AutoBingwa(26376): no USSD window; Android listed: com.android.systemui com.android.systemui com.sec.android.app.launcher active=com.sec.android.app.launcher
+12-26 22:14:57.498 D/AutoBingwa(26376): TIMING dialing *180*5*2#
+12-26 22:14:58.235 D/AutoBingwa(26376): USSD window input=false progress=true text=USSD code runningGǪ
+12-26 22:14:58.252 D/AutoBingwa(26376): dialog taken from event
+12-26 22:14:58.266 D/AutoBingwa(26376): window changed to com.android.phone / android.app.ProgressDialog
+12-26 22:14:58.274 D/AutoBingwa(26376): dialog taken from event
+12-26 22:14:58.415 D/AutoBingwa(26376): dialog taken from event
+12-26 22:15:06.363 D/AutoBingwa(26376): no USSD window; Android listed: com.android.systemui com.android.systemui com.android.systemui active=com.sec.android.app.launcher
+12-26 22:15:06.451 D/AutoBingwa(26376): window changed to com.sec.android.app.launcher / com.sec.android.app.launcher.Launcher
+12-26 22:15:06.478 D/AutoBingwa(26376): dialog taken from event
+12-26 22:15:06.499 D/AutoBingwa(26376): USSD window input=true progress=false text=Enter customer number (0XXXXXXXXX)
+12-26 22:15:06.505 D/AutoBingwa(26376): TIMING screen 0 came back 8925ms after sending '*180*5*2#'
+12-26 22:15:06.527 D/AutoBingwa(26376): dialog taken from event
+12-26 22:15:06.557 D/AutoBingwa(26376): typeAndSend fast '0723XXX623' took 51ms
+12-26 22:15:06.558 D/AutoBingwa(26376): TIMING step 0 typed and sent in 52ms
+12-26 22:15:06.580 D/AutoBingwa(26376): window changed to com.android.phone / android.app.AlertDialog
+12-26 22:15:06.678 D/AutoBingwa(26376): window changed to com.sec.android.app.launcher / com.sec.android.app.launcher.Launcher
+12-26 22:15:07.875 D/AutoBingwa(26376): no USSD window; Android listed: com.android.systemui com.android.systemui com.android.systemui com.sec.android.app.launcher active=com.sec.android.app.launcher
+12-26 22:15:09.385 D/AutoBingwa(26376): SLOW window lookup 227ms
+12-26 22:15:09.390 D/AutoBingwa(26376): USSD window input=true progress=false text=0:Monthly 1:Sh20=400MB,1hr 2:Sh20=250MB,24hr 3:Sh50=750MB+50SMS,24hr 4:Sh50=400MB,7days 5:Sh99=1.5GB,24hr 6:Sh55=1GB till midnight 7:Daily Viusasa Bundle @10bob
+12-26 22:15:09.396 D/AutoBingwa(26376): TIMING screen 1 came back 2838ms after sending '0723XXX623'
+12-26 22:15:09.404 D/AutoBingwa(26376): dialog taken from event
+12-26 22:15:09.421 D/AutoBingwa(26376): dialog taken from event
+12-26 22:15:09.426 D/AutoBingwa(26376): typeAndSend fast '2' took 28ms
+12-26 22:15:09.427 D/AutoBingwa(26376): TIMING step 1 typed and sent in 28ms
+12-26 22:15:09.427 D/AutoBingwa(26376): window changed to com.android.phone / android.app.AlertDialog
+12-26 22:15:09.470 D/AutoBingwa(26376): no USSD window; Android listed: com.android.systemui com.android.systemui active=com.sec.android.app.launcher
+12-26 22:15:09.550 D/AutoBingwa(26376): window changed to com.sec.android.app.launcher / com.sec.android.app.launcher.Launcher
+12-26 22:15:10.882 D/AutoBingwa(26376): USSD window input=true progress=false text=Select payment mode 1:Airtime 2:M-Pesa
+12-26 22:15:10.886 D/AutoBingwa(26376): TIMING screen 2 came back 1460ms after sending '2'
+12-26 22:15:10.892 D/AutoBingwa(26376): dialog taken from event
+12-26 22:15:10.914 D/AutoBingwa(26376): typeAndSend fast '1' took 27ms
+12-26 22:15:10.914 D/AutoBingwa(26376): TIMING step 2 typed and sent in 27ms
+12-26 22:15:10.976 D/AutoBingwa(26376): no USSD window; Android listed: com.android.systemui com.android.systemui com.sec.android.app.launcher active=com.sec.android.app.launcher
+12-26 22:15:11.040 D/AutoBingwa(26376): window changed to com.sec.android.app.launcher / com.sec.android.app.launcher.Launcher
+12-26 22:15:11.400 D/AutoBingwa(26376): window changed to com.android.phone / android.app.AlertDialog
+12-26 22:15:12.582 D/AutoBingwa(26376): no USSD window; Android listed: com.android.systemui com.android.systemui com.sec.android.app.launcher active=com.sec.android.app.launcher
+12-26 22:15:13.727 D/AutoBingwa(26376): USSD window input=true progress=false text=You have successfully recommended Sh20=250MB,24hr to 0723XXX623. You will not earn commission for this recommendation as the number has already been  98:MORE
+12-26 22:15:13.734 D/AutoBingwa(26376): TIMING screen 3 came back 2820ms after sending '1'
+12-26 22:15:13.734 D/AutoBingwa(26376): TIMING whole run 16435ms, status complete, tries 1
+12-26 22:15:13.754 D/AutoBingwa(26376): dialog taken from event
+12-26 22:15:13.760 D/AutoBingwa(26376): dialog taken from event
+12-26 22:15:13.816 D/AutoBingwa(26376): window changed to com.android.phone / android.app.AlertDialog
+12-26 22:15:13.855 D/AutoBingwa(26376): USSD window closed=true
+12-26 22:15:13.890 D/AutoBingwa(26376): window changed to com.sec.android.app.launcher / com.sec.android.app.launcher.Launcher
+12-26 22:15:14.227 W/AutoBingwa(26376): diag attempt 1 status=complete msg=Menu still open after the last step
+12-26 22:15:19.446 D/AutoBingwa(26376): SMS from 'Safaricom' keep=true payment=false commission=true
+12-26 22:15:19.454 D/AutoBingwa(26376): native confirmation success no transaction waiting
+12-26 22:15:19.455 D/AutoBingwa(26376): saved to queue 19ms after arrival
+12-26 22:15:21.209 D/AutoBingwa(26376): SMS from 'Safaricom' keep=true payment=false commission=true
+12-26 22:15:21.239 D/AutoBingwa(26376): native confirmation success no transaction waiting
+12-26 22:15:21.241 D/AutoBingwa(26376): saved to queue 51ms after arrival

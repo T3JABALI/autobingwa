@@ -67,23 +67,23 @@ export default function SmartPlans({ owned = [], onDownload = () => {} }) {
   const groups = cat ? cat.groups : loaded ? BUNDLED_GROUPS : []
   const active = groups.includes(group) ? group : groups[0]
 
-  const mine = new Map(owned.filter((o) => o.smart).map((o) => [o.sid, o]))
-  // True when the admin re-learned the signature, changed the USSD, or bumped the revision
-  const stale = (o) => {
-    const m = mine.get(o.sid)
-    if (!m) return false
+  // One plan can be saved several times at different prices
+  const copiesOf = (o) => owned.filter((x) => x.smart && x.sid === o.sid)
+  const isOld = (o, m) => {
     if (Number(o.rev || 0) > Number(m.catRev || 0)) return true
     if (o.ussd !== m.ussd) return true
     const a = o.sig && o.sig.learnedAt, b = m.sig && m.sig.learnedAt
     return Boolean(a) && a !== b
   }
+  const stale = (o) => copiesOf(o).some((m) => isOld(o, m))
   const list = plans.filter(
     (o) => o.group === active && o.name.toLowerCase().includes(q.toLowerCase())
   )
 
   const open = (o) => {
+    const used = owned.some((x) => Number(x.price) === Number(o.safPrice))
     setPick(o)
-    setPrice(String(o.safPrice))
+    setPrice(used ? '' : String(o.safPrice))
     setErr('')
   }
 
@@ -125,26 +125,26 @@ export default function SmartPlans({ owned = [], onDownload = () => {} }) {
   }
   // Replaces the old path with the new one. Keeps the user's price, SIMs and retry settings.
   const update = (o) => {
-    const m = mine.get(o.sid)
-    if (!m) return
-    onDownload({
-      ...m,
-      sig: o.sig || null,
-      sigLearned: Boolean(o.sig),
-      sigEnabled: true,
-      sigAuto: false, // the admin's signature replaces any the app learned itself
-      catRev: o.rev || 0,
-      catTw: o.tw ? { on: Boolean(o.tw.on), from: o.tw.from, until: o.tw.until } : null,
-      category: o.group.toUpperCase(),
-      name: m.custom && m.custom.name ? m.name : o.name,
-      ussd: o.ussd,
-      steps: o.steps,
-      safPrice: m.custom && m.custom.safPrice ? m.safPrice : o.safPrice,
-      tw: { ...(m.tw || noWindow()), on: Boolean(o.tw && o.tw.on), ...(o.tw ? { from: o.tw.from, until: o.tw.until } : {}) },
-      updated: new Date().toLocaleString(),
+    copiesOf(o).forEach((m) => {
+      const safPrice = m.custom && m.custom.safPrice ? m.safPrice : o.safPrice
+      onDownload({
+        ...m,
+        sig: o.sig || null,
+        sigLearned: Boolean(o.sig),
+        sigEnabled: true,
+        sigAuto: false,
+        catRev: o.rev || 0,
+        catTw: o.tw ? { on: Boolean(o.tw.on), from: o.tw.from, until: o.tw.until } : null,
+        category: o.group.toUpperCase(),
+        name: m.custom && m.custom.name ? m.name : o.name,
+        ussd: o.ussd,
+        steps: o.steps,
+        safPrice,
+        tw: { ...(m.tw || noWindow()), on: Boolean(o.tw && o.tw.on), ...(o.tw ? { from: o.tw.from, until: o.tw.until } : {}) },
+        updated: new Date().toLocaleString(),
+      })
+      engine.refreshUssd(m.id, o.ussd, safPrice)
     })
-    // Failed payments of this plan now carry the new USSD. Nothing is retried.
-    engine.refreshUssd(m.id, o.ussd, m.custom && m.custom.safPrice ? m.safPrice : o.safPrice)
   }
   return (
     <div className="sig sp">
@@ -182,27 +182,26 @@ export default function SmartPlans({ owned = [], onDownload = () => {} }) {
             
           </div>
           <div className="sp-price">KES {o.safPrice}</div>
-          <div className="sp-meta">
-  <code className="sp-ussd">{o.ussd}</code>
-  {o.tw && o.tw.on && (
-    <span className="sp-time">
-      <span className="sp-hg" aria-hidden="true">⏳</span>
-      {t12s(o.tw.from)}–{t12s(o.tw.until)}
-    </span>
-  )}
-</div>
+            <div className="sp-meta">
+            <code className="sp-ussd">{o.ussd}</code>
+            {o.tw && o.tw.on && (
+              <span className="sp-time">
+                <span className="sp-hg" aria-hidden="true">⏳</span>
+                {t12s(o.tw.from)}–{t12s(o.tw.until)}
+              </span>
+            )}
+          </div>
           {stale(o) ? (
             <button className="icon-btn sp-dl sp-dl-ico sp-dl-upd" onClick={() => update(o)} aria-label={`Update ${o.name}`}>
               <TrayArrow up size={18} />
               <span>Update</span>
             </button>
-          ) : mine.has(o.sid) ? (
-            <span className="pill ok sp-added">Added</span>
           ) : (
             <button className="icon-btn sp-dl sp-dl-ico" onClick={() => open(o)} aria-label={`Download ${o.name}`}>
               <TrayArrow />
             </button>
           )}
+        
         </div>
       ))}
 
@@ -232,7 +231,7 @@ export default function SmartPlans({ owned = [], onDownload = () => {} }) {
                   KES {price} is already used by {owned.find((o) => Number(o.price) === Number(price)).name}. Choose a different price.
                 </p>
               )}
-              {err && <p className="err">{err}</p>}
+              {err && !owned.some((o) => Number(o.price) === Number(price)) && <p className="err">{err}</p>}
             </div>
             <div className="sheet-bar">
               <button className="btn ghost" onClick={() => setPick(null)}>Cancel</button>

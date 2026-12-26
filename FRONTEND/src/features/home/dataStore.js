@@ -31,7 +31,7 @@ const tell = () => {
   tellTimer = setTimeout(() => {
     tellTimer = null
     window.dispatchEvent(new Event(EVENT))
-  }, 150)
+    }, 1000)
 }
 
 function write(key, value) {

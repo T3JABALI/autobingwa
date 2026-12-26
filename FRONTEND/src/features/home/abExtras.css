@@ -1989,3 +1989,20 @@ body .app .upp .later, body .up-overlay .up-card .up-link {
   border-radius: 16px;
   font-weight: 700;
 }
+body .app .ar-page .pk-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 48px; padding: 12px 14px; border-radius: 14px;
+  background: var(--card); border: 1.5px solid var(--border);
+  color: var(--text); font: inherit; font-size: 15px; font-weight: 700;
+}
+body .app .ar-page .ar-select-wrap .pk-trigger { width: 100%; }
+body .app .ar-page .pk-trigger svg { color: var(--of-gtxt); }
+body .app .dp-head { display: flex; align-items: center; justify-content: space-between; }
+body .app .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+body .app .dp-grid small { color: var(--soft); font-weight: 800; }
+body .app :is(.dp-head, .dp-grid) button {
+  height: 40px; min-width: 40px; border: 0; border-radius: 12px;
+  background: var(--card); color: var(--text); font: inherit; font-weight: 700;
+}
+body .app .dp-grid button.on { background: var(--primary); color: var(--on-primary); }
+body .app .dp-grid button:disabled { opacity: .3; }

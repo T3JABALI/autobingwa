@@ -59,7 +59,14 @@ public class UssdFlow {
     // True while a USSD run is in progress. The app never comes forward or goes back during this time.
     public static volatile boolean busy = false;
        public static volatile long lastRunEnd = 0;
-    public static boolean awaitIdle(long ms) {
+        public static void waitForDial(long maxMs) {
+        long end = System.currentTimeMillis() + maxMs;
+        while (busy && System.currentTimeMillis() < end) {
+            try { Thread.sleep(500); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+        }
+    }
+       public static boolean awaitIdle(long ms) {
         try {
             if (GATE.tryAcquire(ms, TimeUnit.MILLISECONDS)) { GATE.release(); return true; }
         } catch (InterruptedException e) {
@@ -707,7 +714,9 @@ long budget = Math.max(totalMs, 10_000);
             PowerManager.WakeLock screen = null;
             boolean usedDialog = false;
             busy = true;
-                        lastStepSent = false;
+                                  final int oldPriority = android.os.Process.getThreadPriority(android.os.Process.myTid());
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_FOREGROUND);
+            lastStepSent = false;
                         lastLive = false;
             try {
                 cpu = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoBingwa:ussd");
@@ -846,6 +855,7 @@ pause = r.slowNet ? Math.min(4000L, 1500L << Math.min(attempt, 2)) : 300;
                 lastRunEnd = System.currentTimeMillis();
                 if (screen != null && screen.isHeld()) screen.release();
                 if (cpu != null && cpu.isHeld()) cpu.release();
+                android.os.Process.setThreadPriority(oldPriority);
                 busy = false;
             }
             JSObject out = new JSObject();
