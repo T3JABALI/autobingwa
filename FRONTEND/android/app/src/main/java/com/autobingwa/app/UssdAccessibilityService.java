@@ -119,7 +119,7 @@ public class UssdAccessibilityService extends AccessibilityService {
                     StringBuilder sb = new StringBuilder();
                     walk(r, sb, new boolean[] { false });
                     String text = sb.toString().trim();
-                    if (text.isEmpty() || text.equals(lastLate)) continue;
+if (text.isEmpty()) continue;
                     lastLate = text;
                     Log.d(TAG, "popup from " + pkg + ": " + text.replace('\n', ' '));
                     checkSale(text);

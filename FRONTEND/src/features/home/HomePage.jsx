@@ -458,6 +458,7 @@ function SuccessRing({ pct, hidden, sad }) {
   const STAR = 'M60 14 L71.17 44.63 L103.75 45.79 L78.07 65.87 L87.04 97.21 L60 79 L32.96 97.21 L41.93 65.87 L16.25 45.79 L48.83 44.63 Z'
   const sleepy = pct == null && !sad
   const big = !sad && !sleepy && p >= 70
+
   const depth = sleepy ? 3 : p >= 70 ? 12 : p >= 40 ? 8 : 5
   const smile = sad ? 'M51 70 Q60 61 69 70' : `M51 63 Q60 ${63 + depth} 69 63`
   const open = `M51 63 Q60 ${63 + depth * 2} 69 63 Z`
@@ -495,7 +496,7 @@ function SuccessRing({ pct, hidden, sad }) {
             <circle className="tx-cheek" cx="42" cy="62" r="4.2" />
             <circle className="tx-cheek" cx="78" cy="62" r="4.2" />
 
-            {sleepy ? (
+                {sleepy ? (
               <>
                 <path className="tx-eye-closed" d="M44 53 Q50 57 56 53" />
                 <path className="tx-eye-closed" d="M64 53 Q70 57 76 53" />

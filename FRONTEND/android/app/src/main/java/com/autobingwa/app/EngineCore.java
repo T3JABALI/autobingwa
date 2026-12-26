@@ -69,7 +69,8 @@ static void setHeld(Context c, boolean on) { held = on; if (!on) pump(c); }
     private static final int STALL_LIMIT = 2;
 private static final long STALL_PAUSE_MS = 2_000;
     private static final Pattern SUCCESS_SCREEN = Pattern.compile(
-        "successfully\\s+(purchased|bought|subscribed|activated|recommended)", Pattern.CASE_INSENSITIVE);
+        "successfully\\s+(purchased|bought|subscribed|activated|recommended)|recommendation\\s+for\\s+\\S+\\s+submitted\\s+successfully",
+        Pattern.CASE_INSENSITIVE);
     private static final Pattern FAIL_SCREEN = Pattern.compile(
         "not\\s+successful|unsuccessful|not\\s+been\\s+successful|failed", Pattern.CASE_INSENSITIVE);
     private static final Pattern EXPRESS_REFUSED = Pattern.compile("code -[12]\\)");
@@ -115,7 +116,27 @@ private static final long STALL_PAUSE_MS = 2_000;
             return new JSONArray();
         }
     }
+    // ---------- payments already dialed (saved at once, survives a restart) ----------
+    private static boolean wasDialed(Context c, String id) {
+        return sp(c).getString("dialed", "|").contains("|" + id + "|");
+    }
 
+    private static void markDialed(Context c, String id) {
+        synchronized (DIAG) {
+            String s = sp(c).getString("dialed", "|");
+            if (s.contains("|" + id + "|")) return;
+            s = s + id + "|";
+            if (s.length() > 40000) s = s.substring(s.indexOf('|', s.length() - 30000));
+            sp(c).edit().putString("dialed", s).commit();
+        }
+    }
+
+    private static void clearDialed(Context c, String id) {
+        synchronized (DIAG) {
+            String s = sp(c).getString("dialed", "|").replace("|" + id + "|", "|");
+            sp(c).edit().putString("dialed", s).commit();
+        }
+    }
     // ---------- diagnostics (kept on the phone, newest 60 lines) ----------
     // Short one-line version of a message for the diagnostics log
     private static String brief(String s) {
@@ -681,6 +702,9 @@ private static void disarm(Waiter w) {
 }
 
   private static boolean confirm(Context ctx, EngineRules.Conf cf, String text) {
+      if (text != null && SUCCESS_SCREEN.matcher(text).find() && !FAIL_SCREEN.matcher(text).find()) {
+        cf = new EngineRules.Conf("success", cf.phone, null);
+    }
     Waiter hit = null;
     boolean hitNumbered = false;
     synchronized (WAIT) {
@@ -721,7 +745,7 @@ private static void disarm(Waiter w) {
 }
     // Safaricom sometimes reports the sale as a popup after the app has stopped waiting
     private static final Pattern LATE_SOLD = Pattern.compile(
-        "(?:successfully\\s+(?:purchased|bought|recommended)\\b.{0,90}?\\b(?:for|to)|your\\s+gift\\s+of\\b.{0,90}?\\bto)\\s+((?:\\+?254|0)?[17]\\d{8})",
+        "(?:successfully\\s+(?:purchased|bought|recommended)\\b.{0,90}?\\b(?:for|to)|your\\s+gift\\s+of\\b.{0,90}?\\bto|recommendation\\s+for(?=\\s+\\+?\\d{9,12}\\s+submitted\\s+successfully))\\s+((?:\\+?254|0)?[17]\\d{8})",
         Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
     // tellWaiting = false for a window left over from earlier, so it cannot confirm the payment about to be dialed
@@ -1132,6 +1156,14 @@ private static int pendingCount(Context c) {
         if (cfg == null) cfg = new JSONObject();
         JSONObject us = snap.optJSONObject("ussd"); // the USSD Settings page
         UssdFlow.apply(us);
+                if (wasDialed(c, id)) {
+            JSONArray keep = copyOf(startTx.optJSONArray("responses"));
+            keep.put(resp("-", "Blocked: this payment was already dialed. Check the SMS before retrying."));
+            update(c, id, obj("status", "Failed", "outcome", "pending",
+                "completedAt", System.currentTimeMillis(), "responses", keep));
+            diag(c, "BLOCKED second dial " + id + " " + phone);
+            return;
+        }
         update(c, id, obj("status", "Processing", "startedAt", System.currentTimeMillis()));
         Notifier.alert(c, "processing", "Processing", label);
 
@@ -1292,6 +1324,8 @@ boolean deferConn = false;
                     }
                 }
             };
+                        markDialed(c, id);
+            diag(c, "DIAL " + id + " attempt " + attempt + " " + mode + " " + ussd);
             JSONObject result = runUssdGuarded(c, ussd, mode, offer, slot, stepMs, keyMs, totalMs);
             UssdFlow.soldCheck = null;
             String status = result.optString("status", "error");
@@ -1301,7 +1335,8 @@ boolean deferConn = false;
                     offer.optString("ussd") + usedSig.toString()).apply();
                 diag(c, "menu changed for " + offer.optString("name") + ", using Advanced");
             }
-            if ("no_reply".equals(status)) stallStreak++; else stallStreak = 0;
+            boolean confirmed = w.got != null && "success".equals(w.got.status);
+            if ("no_reply".equals(status) && !confirmed) stallStreak++; else stallStreak = 0;
             String message = result.optString("message", "");
 
             // The window closed while this was dialing (e.g. 6:59:50 -> 7:00): the offer is no longer in the menu.
@@ -1385,7 +1420,9 @@ boolean deferConn = false;
                 conf = w.got;
                 smsText = w.text;
             } else {
-                conf = connAfterSend ? null : EngineRules.classifyScreen(lastText);
+                boolean soldText = SUCCESS_SCREEN.matcher(lastText).find() && !FAIL_SCREEN.matcher(lastText).find();
+                conf = connAfterSend ? null : soldText ? new EngineRules.Conf("success", null, null)
+                    : EngineRules.classifyScreen(lastText);
             }
             if (conf == null && SUCCESS_SCREEN.matcher(lastText).find() && !FAIL_SCREEN.matcher(lastText).find()) {
                 conf = new EngineRules.Conf("success", null, null);
@@ -1468,6 +1505,7 @@ afterPending = true;
                 rs.put(resp("-", "The first attempt was confirmed by SMS, so no retry was made."));
                 break;
             }
+                        carry = rs;
         }
          charge(c); // the engine dialed: one token, whatever the outcome
         if (deferred != null) {
@@ -1542,6 +1580,7 @@ afterPending = true;
                                 + Math.max(0, (now == null ? 1 : now.optInt("attempts", 1)) - 1);
                             if (used < max) {
                                 rs.put(resp("-", "Safaricom says it failed. Trying again (retry " + (used + 1) + ")."));
+                              clearDialed(c, id);
                                 update(c, id, obj("status", "Pending", "failedRetries", used + 1,
                                     "completedAt", JSONObject.NULL, "responses", rs));
                                 return;
@@ -1555,22 +1594,27 @@ afterPending = true;
                         String log = rs.toString();
                         boolean fromExpress = log.contains("Express gave no clear result")
                             || log.contains("Express request was");
-                        boolean wantRetry = autoOn && fromExpress && done == 0;
+boolean wantRetry = autoOn && done < 1 && fromExpress; // one retry; may sell twice
                         if (wantRetry) {
                             rs.put(resp("-", "No confirmation SMS came. Sending it again (retry " + (done + 1)
                                 + "). It goes next. The first attempt may already have sold."));
-                            update(c, id, obj("status", "Pending", "forceAdvanced", true, "pendingRetries", done + 1,
+                        clearDialed(c, id);
+                                update(c, id, obj("status", "Pending", "forceAdvanced", true, "pendingRetries", done + 1,
                                 "completedAt", JSONObject.NULL, "responses", rs));
                             return; // the finally block below clears the wait and starts the queue
                         }
-                        kind = "pending";
-                        boolean noReply = fromExpress || log.contains("No reply from the network")
-                            || log.contains("no final message") || log.contains("stopped responding");
-                        rs.put(resp("-", conn
-                            ? "Connection problem after the purchase was sent. No SMS came. Check the customer before retrying."
-                            : noReply
-                            ? "No confirmation SMS came back. Check the customer before retrying."
-                            : "AutoBingwa did not recognise the last step. Kindly share this with admin. Check the customer before retrying."));
+             String lastScreen = "";
+for (int i = rs.length() - 1; i >= 0; i--) {
+    JSONObject x = rs.optJSONObject(i);
+    if (x != null && !"-".equals(x.optString("input"))) { lastScreen = x.optString("text", ""); break; }
+}
+if (lastScreen.replaceAll("\\s+", " ").toLowerCase(Locale.ROOT).contains("wait while we process your request")) {
+    ok = true; kind = "ok";
+    rs.put(resp("-", "Safaricom accepted the request. Marked Completed."));
+} else {
+    kind = "pending";
+                            rs.put(resp("-", "Response not recognised. Check the SMS before retrying. Not retried automatically."));
+                        }
                     }
                     finish(c, startTx, offer, id, label, ok, alreadyRec, kind, rs);
                 } catch (Throwable e) {
@@ -1592,7 +1636,7 @@ afterPending = true;
     private static void finish(Context c, JSONObject startTx, JSONObject offer, String id, String label,
                                boolean ok, boolean alreadyRec, String kind, JSONArray rs) throws Exception {
         if ("conn".equals(kind)) kind = "pending";
-      if (!ok && !alreadyRec && !"stop".equals(kind)) {
+if (!ok && !alreadyRec && !"stop".equals(kind) && !"pending".equals(kind)) {
     JSONObject us = EngineStore.snapshot(c).optJSONObject("ussd");
     boolean own = offer.optBoolean("autoRetry", false);
     boolean global = us != null && us.optBoolean("autoRetry", false);
@@ -1606,6 +1650,7 @@ afterPending = true;
         JSONObject again = obj("status", "Pending", "failedRetries", used + 1,
             "completedAt", JSONObject.NULL, "responses", rs);
         if ("pending".equals(kind)) again.put("pendingRetries", startTx.optInt("pendingRetries", 0) + 1);
+       clearDialed(c, id);
         update(c, id, again);
         return;
     }
@@ -1629,6 +1674,7 @@ afterPending = true;
         long end = System.currentTimeMillis();
         boolean already = startTx.optBoolean("autoRescheduled", false);
         if (!ok && "failed".equals(kind) && !alreadyRec && offer.optBoolean("autoReschedule", false) && !already) {
+          clearDialed(c, id);
             update(c, id, obj("status", "Scheduled",
                 "scheduledFor", nextDayAt(offer.optString("rescheduleTime", "06:00"), end),
                 "autoRescheduled", true, "completedAt", JSONObject.NULL));
@@ -1825,6 +1871,12 @@ row.put("status", "Scheduled".equals(tx.optString("status")) && tx.optLong("sche
             }
         }
         if (exists) { // a Retry of a row native already has
+                      JSONObject old = row(c, id);
+            if (old != null && "Completed".equals(old.optString("status"))) {
+                diag(c, "adopt: " + id + " already completed, not dialed again");
+                return "ok";
+            }
+            clearDialed(c, id);
             update(c, id, obj("status", "Pending", "engine", "native", "scheduledFor", JSONObject.NULL,
                 "fallbackPending", false, "completedAt", JSONObject.NULL));
         }
@@ -2017,6 +2069,7 @@ static String[] ingestCloud(Context c, String jobId, String code, double amount,
         JSONObject r = row(c, id);
         if (r == null) return "missing";
         if ("Processing".equals(r.optString("status"))) return "ok";
+      clearDialed(c, id);
         update(c, id, obj("status", "Pending", "scheduledFor", JSONObject.NULL, "fallbackPending", false,
             "completedAt", JSONObject.NULL, "outcome", JSONObject.NULL, "failedRetries", 0,
             "verify", JSONObject.NULL, "verifySince", JSONObject.NULL, "sorryAt", JSONObject.NULL));
@@ -2028,7 +2081,8 @@ static String[] ingestCloud(Context c, String jobId, String code, double amount,
         JSONObject rr = row(c, id);
 if (rr == null) return "missing";
 if ("Processing".equals(rr.optString("status"))) return "ok";
-        update(c, id, obj("status", "Scheduled", "scheduledFor", at, "engine", "native", "fallbackPending", false));
+    clearDialed(c, id);
+update(c, id, obj("status", "Scheduled", "scheduledFor", at, "engine", "native", "fallbackPending", false));
         return "ok";
     }
 

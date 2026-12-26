@@ -99,7 +99,8 @@ public class UssdFlow {
     private static final Pattern NET_DROP = Pattern.compile("connection problem|invalid mmi", Pattern.CASE_INSENSITIVE);
 
     private static final Pattern SOLD_SCREEN = Pattern.compile(
-        "successfully\\s+(?:recommended|purchased|bought)", Pattern.CASE_INSENSITIVE);
+        "successfully\\s+(?:recommended|purchased|bought)|recommendation\\s+for\\s+\\S+\\s+submitted\\s+successfully",
+        Pattern.CASE_INSENSITIVE);
 
 
 
@@ -220,12 +221,22 @@ public class UssdFlow {
         }
         if ("error".equals(status) && (failure[0] == -1 || failure[0] == -2)) {
             SoldCheck check = soldCheck;
-            boolean smsSold = check != null && check.soldWithin(4000);
             String phone = steps.length == 0 ? "" : steps[phoneStepIndex(steps)].trim();
-            UssdAccessibilityService s = UssdAccessibilityService.instance;
-            String shown = s != null && s.ussdDialogShowing() ? String.valueOf(s.currentText()) : "";
-            if (PHONE_STEP.matcher(phone).matches() && shown.contains(phone)
-                    && SOLD_SCREEN.matcher(shown).find()) {
+            boolean validPhone = PHONE_STEP.matcher(phone).matches();
+            String shown = "";
+            boolean popupSold = false;
+            long until = System.currentTimeMillis() + 2000;
+            while (System.currentTimeMillis() < until) {
+                UssdAccessibilityService s = UssdAccessibilityService.instance;
+                if (s != null && s.ussdDialogShowing()) {
+                    shown = String.valueOf(s.currentText());
+                    popupSold = validPhone && shown.contains(phone) && SOLD_SCREEN.matcher(shown).find();
+                    if (popupSold) break;
+                }
+                if (check != null && check.soldWithin(0)) break; // the SMS got here first
+                nap(300);
+            }
+            if (popupSold) {
                 status = "complete"; // the window itself says it sold
                 message = "";
                 add(responses, ussd, shown);
@@ -501,7 +512,7 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
                 return r;
             }
             Log.d(TAG, "TIMING screen " + i + " came back " + (System.currentTimeMillis() - sentAt) + "ms after sending '" + sent + "'");
-           if (i == 0) add(responses, "-", "First screen took " + (System.currentTimeMillis() - sentAt) + " ms after dialing");
+          
 add(responses, sent, d.text);
             lastLive = d.hasInput && i < steps.length; // a menu is open before the last step: cancelling it leaves a live session
             if (!d.hasInput) {
