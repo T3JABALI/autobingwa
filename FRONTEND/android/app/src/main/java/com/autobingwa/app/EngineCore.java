@@ -607,16 +607,32 @@ static void setRunning(Context c, boolean on) {
     }
         // A Sitelink order whose payment was just confirmed: dial it like any other transaction.
     // Returns null when it was queued, otherwise the reason it could not be.
-    static String ingestSitelink(Context c, JSONObject job, String code, String payerName, long smsTime) {
+      static String ingestSitelink(Context c, JSONObject job, String code, String payerName, long smsTime) {
         String orderId = job.optString("id", "");
         if (orderId.isEmpty()) return "The order had no id.";
         String txId = "sl-" + orderId;
+        JSONObject existing = null;
         synchronized (LOCK) {
             JSONArray a = load(c);
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.optJSONObject(i);
-                if (o != null && txId.equals(o.optString("id"))) return null; // already here
+                if (o != null && txId.equals(o.optString("id"))) {
+                    existing = obj("status", o.optString("status"), "hasFallback", o.optBoolean("hasFallback", false));
+                    break;
+                }
             }
+        }
+        if (existing != null) {
+            String was = existing.optString("status");
+            if ("Completed".equals(was)) { SitelinkNative.report(c, orderId, true, ""); return null; }
+            if (!"Failed".equals(was)) return null; // already waiting or being dialed
+            if (existing.optBoolean("hasFallback")) return "A fallback plan was already started for this one.";
+            if (!hasToken(c)) return "No active token. Buy a token, then tap Retry.";
+            // The seller tapped Retry: dial the same row again and report the new result
+            clearDialed(c, txId);
+            update(c, txId, obj("slReported", false, "status", "Pending"));
+            retry(c, txId);
+            return null;
         }
         if (!hasToken(c)) return "No active token. Buy a token, then tap Retry.";
         JSONObject snap = EngineStore.snapshot(c);
@@ -638,7 +654,7 @@ static void setRunning(Context c, boolean on) {
             "ussd", EngineRules.fillPhone(offer.optString("ussd", ""), phone),
             "verified", verified, "cost", offer.optDouble("safPrice", 0),
             "attempts", 0,
-            "responses", new JSONArray().put(resp("-", "Sitelink order paid to your till" + (code == null || code.isEmpty() ? "" : " (" + code + ")") + ".")),
+            "responses", new JSONArray().put(resp("-", "Sitelink order, payment received" + (code == null || code.isEmpty() ? "" : " (" + code + ")") + ".")),
             "createdAt", now, "smsAt", smsTime > 0 ? smsTime : now,
             "engine", "native", "source", "sitelink", "label", "Sitelink", "sitelinkOrderId", orderId);
         add(c, tx);

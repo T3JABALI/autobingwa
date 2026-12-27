@@ -4,13 +4,13 @@ import { createPortal } from 'react-dom'
 import { BarcodeScanner, BarcodeFormat } from '@capacitor-mlkit/barcode-scanning'
 import UssdSetup from './UssdSetup.jsx'
 import {
-  subscribe, loadTransactions, loadAirtime, loadWallet, deleteTransactions,
+  subscribe, loadTransactions, loadAirtime, loadWallet, deleteTransactions, loadRemovedRows,
 
   updateTransaction, deleteTransaction,
 } from './dataStore.js'
 import { CSS } from './homeStyles.js'
 import { confirmDialog } from '../ui/dialog.js'
-import CommissionChart from './CommissionChart.jsx'
+import CommissionChart, { GlowChart, WEEKDAYS } from './CommissionChart.jsx'
 import { Icon } from './HomeParts.jsx'
 import VerifiedBadge from './VerifiedBadge.jsx'
 import { engine } from '../../engine/index.js'
@@ -572,6 +572,28 @@ export default function HomePage({
   const [fit, setFit] = useState(5) // how many recent transactions fit above the automation button
     const link = useLink()
   const [simPick, setSimPick] = useState(null)
+   // Home chart: 0 = commission, 1 = money received vs airtime used
+  const [chart, setChart] = useState(() => {
+    try { return localStorage.getItem('ab-home-chart') === '1' ? 1 : 0 } catch (e) { return 0 }
+  })
+  const swipeRef = useRef(null)
+  const pickChart = (i) => {
+    setChart(i)
+    try { localStorage.setItem('ab-home-chart', String(i)) } catch (e) { /* ignore */ }
+  }
+  const showChart = (i) => {
+    const el = swipeRef.current
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' })
+    pickChart(i)
+  }
+  const onSwipe = () => {
+    const el = swipeRef.current
+    if (!el || !el.clientWidth) return
+    // change only when a chart has fully settled, so the button does not flicker
+    const pos = el.scrollLeft / el.clientWidth
+    const i = Math.round(pos)
+    if (Math.abs(pos - i) < 0.05 && i !== chart) pickChart(i)
+  }
   const [notice, setNoticeRaw] = useState('')
   const noticeTimer = useRef(null)
   // Only real problems show, and only for a few seconds. "Copied", "Retrying" and balances stay silent.
@@ -682,7 +704,10 @@ const visible = useMemo(() => {
         : range === 'Yesterday' ? t.createdAt >= todayStart - DAY && t.createdAt < todayStart
           : range === '7d' ? t.createdAt >= todayStart - 6 * DAY
             : t.createdAt >= todayStart - 29 * DAY
-  const inPeriod = useMemo(() => visible.filter(inRange), [visible, range, todayStart])
+  const inPeriod = useMemo(
+    () => [...visible, ...loadRemovedRows().filter((t) => !(t.hasFallback && t.status === 'Failed'))].filter(inRange),
+    [visible, range, todayStart]
+  )
   const summary = {
     total: inPeriod.length,
     failed: inPeriod.filter((t) => t.status === 'Failed').length,
@@ -694,7 +719,8 @@ const visible = useMemo(() => {
   const dayStart = range === 'Yesterday' ? todayStart - DAY : todayStart
   const failedInDay = visible.filter((t) => t.status === 'Failed' && t.createdAt >= dayStart && t.createdAt < dayStart + DAY).length
   const starSad = visible.length === 0 || failedInDay > 20
-  const totals = useMemo(() => todayTotals(txs, now), [txs, todayStart])
+  const statRows = useMemo(() => [...txs, ...loadRemovedRows()], [txs])
+  const totals = useMemo(() => todayTotals(statRows, now), [statRows, todayStart])
   const counts = { Completed: totals.completed, Pending: totals.pending, Scheduled: totals.scheduled, Failed: totals.failed }
   const airtimeUsed = totals.airtimeUsed
   // Commission comes from the Safaricom messages: "Total commission this week is Ksh..."
@@ -702,7 +728,24 @@ const visible = useMemo(() => {
   const values = commission.values // keep null: days before the first day of use, and days not reached yet
   const todayIndex = commission.today
   const weekTotal = commissionThisWeek(now)
-
+  // Money received and airtime used, Sunday to Saturday (same rules as Analytics)
+  const week = useMemo(() => {
+    const start = new Date(todayStart)
+    start.setDate(start.getDate() - start.getDay())
+    const end = new Date(start)
+    end.setDate(end.getDate() + 7)
+    const moneyIn = Array(7).fill(0)
+    const airOut = Array(7).fill(0)
+    statRows.forEach((t) => {
+      const at = t.completedAt || t.createdAt
+      if (t.status !== 'Completed' || !at || at < start.getTime() || at >= end.getTime()) return
+      const i = new Date(at).getDay()
+      moneyIn[i] += Number(t.amount) || 0
+      airOut[i] += Number(t.cost) || 0
+    })
+    const total = (a) => a.reduce((s, v) => s + v, 0)
+    return { moneyIn, airOut, money: total(moneyIn), air: total(airOut) }
+  }, [statRows, todayStart])
   const tokens = tokenStatus(now)
   const unlimitedActive = tokens.kind === 'unlimited'
   const tokensOut = tokens.kind === 'none'
@@ -753,7 +796,12 @@ const chipCounts = useMemo(() => {
   })
   return c
 }, [visible, range, todayStart, screen])
-  // Show 4 to 6 transactions, depending on how much room the screen has
+   // Coming back to Home: show the chart chosen last
+  useEffect(() => {
+    const el = swipeRef.current
+    if (screen === 'home' && el) el.scrollLeft = chart * el.clientWidth
+  }, [screen])
+// Show 4 to 6 transactions, depending on how much room the screen has
   useEffect(() => {
     if (screen !== 'home') return undefined
     const measure = () => {
@@ -1397,12 +1445,49 @@ const selSet = useMemo(() => new Set(sel), [sel])
           </section>
 
           <section>
-            <div className="hm-sec-head">
-              <h2>Daily commissions</h2>
-              <span className="hm-total">This week: <b>{mask(`KES ${money(weekTotal)}`)}</b></span>
+            <div className="hm-sec-head hm-chead">
+              <div className="hm-chead-l">
+                <h2>{chart === 0 ? 'Daily commissions' : 'Money vs Airtime'}</h2>
+                <button
+                  type="button"
+                  className="hm-cswitch"
+                  onClick={() => showChart(chart === 0 ? 1 : 0)}
+                  aria-label={chart === 0 ? 'Show the airtime chart' : 'Show the commission chart'}
+                >
+                  {chart === 0 ? 'Commission' : 'Airtime'} <span aria-hidden="true">⇄</span>
+                </button>
+              </div>
+              <span className="hm-total">
+                This week: <b>{mask(`KES ${money(chart === 0 ? weekTotal : week.air)}`)}</b>
+              </span>
             </div>
             <div className="hm-card hm-chart">
-              <CommissionChart values={values} todayIndex={todayIndex} total={weekTotal} hidden={hide} />
+              <div className="hm-swipe" ref={swipeRef} onScroll={onSwipe}>
+                <div className="hm-slide">
+                  <CommissionChart values={values} todayIndex={todayIndex} total={weekTotal} hidden={hide} />
+                </div>
+                <div className="hm-slide">
+                  <div className="hm-mva">
+                    <div className="hm-mva-legend">
+                      <span><i className="in" />Money received <b>{mask(`KES ${money(week.money)}`)}</b></span>
+                      <span><i className="out" />Airtime used <b>{mask(`KES ${money(week.air)}`)}</b></span>
+                    </div>
+                    <div className={`hm-mva-chart ${hide ? 'blur' : ''}`}>
+                      <GlowChart
+                        uid="home-mva"
+                                              height={141}
+                        labels={WEEKDAYS}
+                        upto={new Date(now).getDay()}
+                        highlight={new Date(now).getDay()}
+                        series={[
+                          { values: week.moneyIn, color: 'var(--primary)', fill: true },
+                          { values: week.airOut, color: 'var(--warning)' },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
 

@@ -135,6 +135,8 @@ export async function initSitelinkTables(pool) {
   await pool.query("ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS payout_msg TEXT NOT NULL DEFAULT ''")
   await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS payout_tries INT NOT NULL DEFAULT 0')
   await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS payout_at TIMESTAMPTZ')
+    await pool.query('ALTER TABLE sitelinks ADD COLUMN IF NOT EXISTS connect_id TEXT')
+  await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS bridge_cmd TEXT')
 }
 
 export function mountSitelinkRoutes(ctx) {
@@ -355,25 +357,26 @@ export function mountSitelinkRoutes(ctx) {
                        AND d.status='delivering' AND d.claimed_at > now() - interval '12 minutes')`)
   /* ---------- delivery: the app picks up paid orders and dials them ---------- */
 
-  // The app calls this while it is running. Each paid order is handed out once.
+  // Hands the oldest paid order to the phone. Each order is handed out once.
+  async function nextJobs(s) {
+    await expireOffline() // first, so an old order is never dialed after the buyer was told it failed
+    await seen(s.id)
+    const r = await pool.query(
+      `UPDATE sitelink_orders SET status='delivering', claimed_at=now()
+       WHERE id IN (SELECT id FROM sitelink_orders WHERE sitelink_id=$1 AND status='paid'
+                    ORDER BY paid_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+       RETURNING id, offer_id, offer_name, ussd, price, recipient_phone, customer_name, paid_at`, [s.id])
+    return r.rows.map((o) => ({
+      id: o.id, offerId: o.offer_id, offer: o.offer_name, price: o.price, name: o.customer_name,
+      phone: local(o.recipient_phone), ussd: o.ussd.replace(/AB/g, local(o.recipient_phone)) }))
+  }
+
   app.get('/sitelink/queue', agentLimit, requireAgent, async (req, res) => {
     try {
       const s = await getStore(req.agent.id)
-      if (!s) return res.json({ jobs: [] })
-      await expireOffline() // first, so an old order is never dialed after the buyer was told it failed
-      await seen(s.id)
-      const r = await pool.query(
-        `UPDATE sitelink_orders SET status='delivering', claimed_at=now()
-         WHERE id IN (SELECT id FROM sitelink_orders WHERE sitelink_id=$1 AND status='paid'
-                      ORDER BY paid_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-         RETURNING id, offer_id, offer_name, ussd, price, recipient_phone, customer_name, paid_at`, [s.id])
-      const jobs = r.rows.map((o) => ({
-        id: o.id, offerId: o.offer_id, offer: o.offer_name, price: o.price, name: o.customer_name,
-        phone: local(o.recipient_phone), ussd: o.ussd.replace(/AB/g, local(o.recipient_phone)) }))
-      res.json({ jobs })
+      res.json({ jobs: s ? await nextJobs(s) : [] })
     } catch (e) { console.error('sitelink queue', e); res.status(500).json(FAIL) }
   })
-
   // The app reports how the dial went. ok:true can also be used to mark an order delivered by hand.
   app.post('/sitelink/orders/:id/result', agentLimit, requireAgent, async (req, res) => {
     try {
@@ -395,7 +398,7 @@ export function mountSitelinkRoutes(ctx) {
     try {
       const s = await getStore(req.agent.id)
       if (!s) return res.status(404).json({ error: 'Create your store first.' })
-      const r = await pool.query("UPDATE sitelink_orders SET status='paid', message='', queued_at=now() WHERE id=$1 AND sitelink_id=$2 AND status='failed' RETURNING id", [req.params.id, s.id])
+      const r = await pool.query("UPDATE sitelink_orders SET status='paid', message='', queued_at=now(), bridge_cmd=NULL WHERE id=$1 AND sitelink_id=$2 AND status='failed' RETURNING id", [req.params.id, s.id])
       if (!r.rowCount) return res.status(404).json({ error: 'Only a failed order can be retried.' })
       res.json({ ok: true })
     } catch (e) { console.error('sitelink retry', e); res.status(500).json(FAIL) }
@@ -503,6 +506,61 @@ export function mountSitelinkRoutes(ctx) {
       res.json({ ok: true })
     } catch (e) { console.error('native result', e); res.status(500).json(FAIL) }
   })
+    app.get('/sitelink/native/queue', keyLimit, requireStoreKey, async (req, res) => {
+    try { res.json({ jobs: await nextJobs(req.store) }) } catch (e) { console.error('native queue', e); res.status(500).json(FAIL) }
+  })
+    /* ---------- bridge: dial through the phone's AutoBingwa Portal link ---------- */
+  async function portalBridge() {
+    if (!sbAdmin) return
+
+    // 1. The phone never picked the command up: cancel it, so the seller can retry
+    const waiting = (await pool.query(
+      "SELECT id, bridge_cmd FROM sitelink_orders WHERE status='delivering' AND bridge_cmd IS NOT NULL AND claimed_at < now() - interval '2 minutes' AND claimed_at > now() - interval '1 day'")).rows
+    for (const o of waiting) {
+      await sbAdmin.from('device_commands').update({ status: 'expired' }).eq('id', o.bridge_cmd).eq('status', 'pending')
+      const { data: c } = await sbAdmin.from('device_commands').select('status').eq('id', o.bridge_cmd).maybeSingle()
+      if (c && c.status === 'expired')
+        await pool.query("UPDATE sitelink_orders SET status='failed', message='The phone did not pick up the order.' WHERE id=$1 AND status='delivering'", [o.id])
+    }
+
+    // 2. Send fresh paid orders to linked phones that are online
+    const stores = (await pool.query(
+      `SELECT DISTINCT s.id, s.connect_id FROM sitelinks s JOIN sitelink_orders o ON o.sitelink_id=s.id
+       WHERE s.connect_id IS NOT NULL AND o.status='paid' AND COALESCE(o.queued_at, o.paid_at) > now() - interval '15 minutes'`)).rows
+    for (const s of stores) {
+      const { data: dev } = await sbAdmin.from('devices').select('id,portal_enabled,last_seen').eq('connect_id', s.connect_id).maybeSingle()
+      if (!dev || !dev.portal_enabled || !dev.last_seen || Date.now() - new Date(dev.last_seen).getTime() > 40000) continue
+
+      // Claimed in one step, so the app's own queue can never get the same order
+      const o = (await pool.query(
+        `UPDATE sitelink_orders SET status='delivering', claimed_at=now()
+         WHERE id IN (SELECT id FROM sitelink_orders WHERE sitelink_id=$1 AND status='paid'
+                      AND COALESCE(queued_at, paid_at) > now() - interval '15 minutes'
+                      ORDER BY paid_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+         RETURNING id, offer_id, offer_name, price, recipient_phone, queued_at`, [s.id])).rows[0]
+      if (!o) continue
+
+      // A retried order needs a new id, or the phone treats it as already done
+      const txId = 'sl-' + o.id + (o.queued_at ? '-r' + new Date(o.queued_at).getTime() : '')
+      const { data: cmd, error } = await sbAdmin.from('device_commands').insert({
+        device_id: dev.id, type: 'quickdial',
+        payload: { txId, slOrderId: o.id, offerId: o.offer_id, offer: o.offer_name, phone: local(o.recipient_phone), amt: o.price },
+      }).select('id').single()
+      if (error) {
+        console.error('sitelink bridge', error.message)
+        await pool.query("UPDATE sitelink_orders SET status='paid' WHERE id=$1 AND status='delivering'", [o.id])
+        continue
+      }
+      await pool.query('UPDATE sitelink_orders SET bridge_cmd=$2 WHERE id=$1', [o.id, cmd.id])
+      console.log('sitelink bridge sent', o.id, 'to', s.connect_id)
+    }
+  }
+  let bridging = false
+  setInterval(() => {
+    if (bridging) return
+    bridging = true
+    portalBridge().catch((e) => console.error('sitelink bridge', e.message)).finally(() => { bridging = false })
+  }, 5000)
   /* ---------- paying ---------- */
 
   async function markPaid(id, receipt) {

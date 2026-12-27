@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { GlowChart, WEEKDAYS } from './CommissionChart.jsx'
-import { subscribe, loadTransactions, loadCustomers } from './dataStore.js'
+import { subscribe, loadTransactions, loadCustomers, loadRemovedRows } from './dataStore.js'
 import CustomersView from './CustomersView.jsx'
 const DAY = 86400000
 const HOUR_START = 0 // first 3-hour block starts at midnight
@@ -211,9 +211,11 @@ export function AnalyticsScreen() {
       clearInterval(tick)
     }
   }, [])
+  // deleted transactions still count in the totals
+  const all = useMemo(() => [...txs, ...loadRemovedRows()], [txs])
   return (
     <div className="hm-page hm-s-analytics">
-      <AnalyticsPage txs={txs} now={now} />
+      <AnalyticsPage txs={all} now={now} />
     </div>
   )
 }

@@ -625,16 +625,21 @@ app.post('/device/command-result', deviceAuth, async (req, res) => {
       else store = JSON.stringify({ signature: sg, screens: cleanScreens(b.data.screens) })
     }
     await sbAdmin.from('device_commands').update({ status: 'sent', result: ok ? 'ok' : 'failed', result_msg: store, done_at: new Date().toISOString() }).eq('id', id)
-        if (c.type === 'buy_tokens' && ok && c.payload && c.payload.amount) await recordAirtime(pool, { kind: 'token', amount: c.payload.amount, item: c.payload.packId, ref: 'cmd-' + id, who: 'portal:' + req.dev.id })
+    if (c.type === 'buy_tokens' && ok && c.payload && c.payload.amount) await recordAirtime(pool, { kind: 'token', amount: c.payload.amount, item: c.payload.packId, ref: 'cmd-' + id, who: 'portal:' + req.dev.id })
     const txId = c.payload && c.payload.txId
     if (txId && c.type === 'quickdial') await pool.query("UPDATE portal_tx SET st=$3, resp=CASE WHEN $4::text='' THEN resp ELSE $4::text END WHERE device_id=$1 AND tx_id=$2",
       [String(req.dev.id), txId, ok ? 'Completed' : 'Failed', msg])
-  
+
+    // NEW: a Sitelink order dialed through the bridge gets its final status here
+    if (c.type === 'quickdial' && c.payload && c.payload.slOrderId) {
+      if (ok) await pool.query("UPDATE sitelink_orders SET status='delivered', delivered_at=now(), message='' WHERE id=$1 AND status IN ('delivering','failed')", [c.payload.slOrderId])
+      else await pool.query("UPDATE sitelink_orders SET status='failed', message=$2 WHERE id=$1 AND status='delivering'", [c.payload.slOrderId, msg.slice(0, 300) || 'The phone could not complete the offer.'])
+    }
+
     if (txId && c.type === 'tx_delete' && ok) await pool.query('DELETE FROM portal_tx WHERE device_id=$1 AND tx_id=$2', [String(req.dev.id), txId])
     res.json({ ok: true })
   } catch (e) { console.error('command-result', e); res.status(500).json({ error: 'Could not save the result.' }) }
 })
-
 /* ---------- Portal side (logged-in portal user) ---------- */
 app.post('/portal/devices/connect',
   rateLimit({ windowMs: 60 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,

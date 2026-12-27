@@ -209,7 +209,33 @@ public class KeepAliveService extends Service {
             if (on) EngineCore.resumePaused(ctx, true); // dial payments that arrived while stopped
             return true;
         }
-
+        if ("quickdial".equals(type)) {
+            JSONObject p = cmd.optJSONObject("payload");
+            if (p == null || p.optString("txId").isEmpty()) return false;
+            String txId = p.optString("txId");
+            if (!EngineCore.running(ctx)) {
+                report(cmd, false, "Automation is off on the phone. Start it, then send again.", connectId, secret);
+                return true;
+            }
+            if (!EngineCore.hasToken(ctx)) {
+                report(cmd, false, "You have no active token. Buy a token to continue.", connectId, secret);
+                return true;
+            }
+            JSONObject req = new JSONObject();
+            try {
+                req.put("id", txId); // same id as the portal row, so its status updates
+                req.put("offerId", p.opt("offerId"));
+                req.put("phone", p.optString("phone"));
+                req.put("amount", p.optDouble("amt", 0));
+                req.put("source", "quickdial");
+            } catch (Exception e) {
+                return false;
+            }
+            String made = EngineCore.createDirect(ctx, req);
+            if (made.startsWith("error: ")) report(cmd, false, made.substring(7), connectId, secret);
+            else reportWhenDone(cmd, txId, connectId, secret);
+            return true;
+        }
         if ("tx_retry".equals(type)) {
             JSONObject p = cmd.optJSONObject("payload");
             String txId = p == null ? "" : p.optString("txId");
@@ -236,7 +262,33 @@ public class KeepAliveService extends Service {
         }
         return false;
     }
-
+    // Waits for the dial to finish, then tells the portal
+    private void reportWhenDone(final JSONObject cmd, final String txId, final String connectId, final String secret) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                long end = System.currentTimeMillis() + 9 * 60_000L;
+                while (System.currentTimeMillis() < end) {
+                    try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
+                    JSONArray all = EngineCore.recent(getApplicationContext());
+                    for (int i = 0; i < all.length(); i++) {
+                        JSONObject o = all.optJSONObject(i);
+                        if (o == null || !txId.equals(o.optString("id"))) continue;
+                        String st = o.optString("status");
+                        if ("Completed".equals(st)) {
+                            report(cmd, true, o.optString("offerName") + " was sent to " + o.optString("phone") + ".", connectId, secret);
+                            return;
+                        }
+                        if ("Failed".equals(st) || "Skipped".equals(st)) {
+                            report(cmd, false, "pending".equals(o.optString("outcome"))
+                                ? "No confirmation. Check the customer before sending again."
+                                : "The quick dial failed on the phone.", connectId, secret);
+                            return;
+                        }
+                    }
+                }
+            }
+        }, "ab-qd-result").start();
+    }
     // Tells the portal how a command went
     private void report(JSONObject cmd, boolean ok, String msg, String connectId, String secret) {
         HttpURLConnection c = null;
@@ -386,7 +438,8 @@ public class KeepAliveService extends Service {
         active = true;
         ensureAccessibility();
         AutoBingwaPlugin.lastBeat = System.currentTimeMillis(); // grace period after a start
-        holdCpu();
+                holdCpu();
+        SitelinkNative.startLoop(getApplicationContext()); // collects Sitelink orders after a restart too
         if (scanner == null) {
             scanner = Executors.newSingleThreadScheduledExecutor();
             scanner.scheduleWithFixedDelay(new Runnable() {

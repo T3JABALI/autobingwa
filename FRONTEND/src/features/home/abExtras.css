@@ -2006,3 +2006,31 @@ body .app :is(.dp-head, .dp-grid) button {
 }
 body .app .dp-grid button.on { background: var(--primary); color: var(--on-primary); }
 body .app .dp-grid button:disabled { opacity: .3; }
+/* ===== Home: swipe between the two charts ===== */
+body .app .hm-s-home .hm-chead { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; }
+body .app .hm-s-home .hm-chead-l { display: flex; align-items: center; gap: 7px; min-width: 0; }
+body .app .hm-s-home .hm-chead h2 { margin: 0; font-size: 14px; white-space: nowrap; }
+body .app .hm-s-home .hm-chead .hm-total { font-size: 11px; white-space: nowrap; }
+body .app .hm-cswitch {
+  flex: none; padding: 3px 9px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 10.5px; font-weight: 800; white-space: nowrap;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 50%, transparent);
+}
+body .app .hm-swipe {
+  display: flex; width: 100%; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+body .app .hm-swipe::-webkit-scrollbar { display: none; }
+body .app .hm-slide { position: relative; flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+/* absolute, so this chart takes exactly the height of the commission chart */
+body .app .hm-mva { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 4px; padding: 0 6px; }
+body .app .hm-mva-legend { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; color: var(--soft); white-space: nowrap; }
+body .app .hm-mva-legend span { display: flex; align-items: center; gap: 4px; }
+body .app .hm-mva-legend b { color: var(--text); }
+body .app .hm-mva-legend i { width: 7px; height: 7px; border-radius: 50%; }
+body .app .hm-mva-legend i.in { background: var(--primary); }
+body .app .hm-mva-legend i.out { background: var(--warning); }
+body .app .hm-mva-chart { flex: 1; min-height: 0; display: flex; }
+body .app .hm-mva-chart.blur { filter: blur(6px); pointer-events: none; }

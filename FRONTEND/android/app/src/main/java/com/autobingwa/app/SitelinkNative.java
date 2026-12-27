@@ -125,7 +125,7 @@ final class SitelinkNative {
         sp(c).edit().putString(k, a.toString()).apply();
     }
 
-    // ---------- every 5 seconds ----------
+     // ---------- every 5 seconds ----------
     private static void tick(Context c) {
         if (key(c).isEmpty()) return;
         try {
@@ -135,7 +135,24 @@ final class SitelinkNative {
             lastRefresh = System.currentTimeMillis();
         } catch (Exception e) { /* keep the last list */ }
         retryPending(c);
+        collectPaid(c);
         flushOut(c);
+    }
+
+    // Orders paid online (M-Pesa prompt). Only taken when this engine can dial them.
+    private static void collectPaid(Context c) {
+        if (!EngineCore.owns(c) || !EngineCore.running(c)) return;
+        JSONObject cfg = EngineStore.snapshot(c).optJSONObject("config");
+        if (cfg != null && !cfg.optBoolean("processSitelink", true)) return;
+        try {
+            JSONArray jobs = new JSONObject(http(c, "GET", "/sitelink/native/queue", null)).optJSONArray("jobs");
+            for (int i = 0; jobs != null && i < jobs.length(); i++) {
+                JSONObject job = jobs.optJSONObject(i);
+                if (job != null) deliver(c, job, "", job.optString("name"), System.currentTimeMillis());
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "sitelink queue: " + e.getMessage());
+        }
     }
 
     // ---------- a payment to the till that may belong to an order ----------

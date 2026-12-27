@@ -297,6 +297,19 @@ export const wasDeleted = (key) => Boolean(key) && loadDeletedKeys().includes(St
 
 // Deleting one transaction deletes its whole fallback chain (the original and its backups),
 // because the user sees them as one transaction.
+// Finished transactions that were deleted still count in the totals (kept 40 days)
+const REMOVED_KEY = 'transactions:removed-stats'
+export const loadRemovedRows = () => read(REMOVED_KEY, [])
+
+function rememberRemoved(rows) {
+  const since = Date.now() - 40 * 86400000
+  const keep = rows
+    .filter((t) => t.status === 'Completed' || t.status === 'Failed')
+    .map(({ id, status, verify, amount, cost, offerName, name, phone, createdAt, completedAt, isFallback, fallbackFromId, hasFallback }) =>
+      ({ id, status, verify, amount, cost, offerName, name, phone, createdAt, completedAt, isFallback, fallbackFromId, hasFallback }))
+  if (!keep.length) return
+  write(REMOVED_KEY, [...loadRemovedRows(), ...keep].filter((t) => t.createdAt >= since).slice(-10000))
+}
 export function deleteTransaction(id) {
   const list = cache
   const gone = new Set([String(id)])
@@ -318,6 +331,7 @@ export function deleteTransaction(id) {
     if (t.mpesaId) marks.push(String(t.mpesaId))
   })
   write(DELETED_KEY, [...new Set([...loadDeletedKeys(), ...marks])].slice(-1000))
+   rememberRemoved(list.filter((t) => gone.has(String(t.id))))
   cache = list.filter((t) => !gone.has(String(t.id)))
   persist([], ids)
   tell()
@@ -345,6 +359,7 @@ export function deleteTransactions(idList) {
     if (t.mpesaId) marks.push(String(t.mpesaId))
   })
   write(DELETED_KEY, [...new Set([...loadDeletedKeys(), ...marks])].slice(-1000))
+   rememberRemoved(cache.filter((t) => gone.has(String(t.id))))
   cache = cache.filter((t) => !gone.has(String(t.id)))
   persist([], ids)
   tell()

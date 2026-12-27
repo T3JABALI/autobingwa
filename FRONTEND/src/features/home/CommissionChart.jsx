@@ -31,7 +31,7 @@ const curve = (pts) =>
 
 // series: [{ values: number[], color: '#22E07A', fill?: boolean }]
 // upto: last index that has real data (later points are not drawn)
-export function GlowChart({ series = [], labels = [], upto = -1, from = 0, highlight = -1, showValues = false, uid = 'g', hidden = false, unit = 'KES' }) {
+export function GlowChart({ series = [], labels = [], upto = -1, from = 0, highlight = -1, showValues = false, uid = 'g', hidden = false, unit = 'KES', height: H = 160 }) {
   const box = useRef(null)
   const [width, setWidth] = useState(MIN_W)
   useEffect(() => {
