@@ -961,24 +961,16 @@ private static void disarm(Waiter w) {
         long k = o.optLong("smsAt", 0);
         return k > 0 ? k : o.optLong("createdAt", 0);
     }
-    // While a fallback is still waiting out its delay, no other payment may start.
+    // A waiting fallback no longer holds the queue. tick() makes it Pending when it is due.
     // Returns a copy, so the worker never reads a row that another thread is changing.
     private static JSONObject oldestPending(Context c) {
         synchronized (LOCK) {
             JSONArray a = load(c);
-            boolean fbWaiting = false;
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.optJSONObject(i);
-                if (o != null && o.optBoolean("isFallback", false) && o.optBoolean("fallbackPending", false)
-                        && "Scheduled".equals(o.optString("status"))) { fbWaiting = true; break; }
-            }
             JSONObject best = null;
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.optJSONObject(i);
                 if (o == null || !"Pending".equals(o.optString("status"))) continue;
-                if (fbWaiting && !o.optBoolean("isFallback", false)) continue;
-                if (best == null) { best = o; continue; }
-                if (orderKey(o) < orderKey(best)) best = o;
+                if (best == null || orderKey(o) < orderKey(best)) best = o;
             }
             if (best == null) return null;
             try {
@@ -1388,7 +1380,7 @@ boolean deferConn = false;
 
             // If the last step was never sent, nothing was bought. An SMS without this customer's
             // number (e.g. "Thank you for choosing Safaricom" for the previous customer) must not count.
-            boolean sentLast = resultOk || "no_reply".equals(status);
+boolean sentLast = resultOk || "no_reply".equals(status) || result.optBoolean("lastSent", false);
             if (!sentLast) {
                 synchronized (w) {
                     if (w.got != null && !w.numbered) { w.got = null; w.text = ""; }
@@ -1409,7 +1401,7 @@ boolean deferConn = false;
             }
             // A "connection problem" after the last step may still have bought the plan: wait for the SMS.
             // A success SMS that already arrived wins over any screen.
-            boolean connAfterSend = resultOk && CONN_SCREEN.matcher(lastText).find();
+boolean connAfterSend = sentLast && CONN_SCREEN.matcher(lastText).find();
             if (connAfterSend || "no_reply".equals(status)) {
                 synchronized (w) {
                     w.strict = true;

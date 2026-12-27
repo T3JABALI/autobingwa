@@ -126,16 +126,36 @@ public class UssdFlow {
             if (info == null) return null;
             TelecomManager tc = ctx.getSystemService(TelecomManager.class);
             TelephonyManager tm = ctx.getSystemService(TelephonyManager.class);
+            int wanted = info.getSubscriptionId();
+            // 1) Android's own link between a calling account and a SIM, checked on every account first
+            if (Build.VERSION.SDK_INT >= 30) {
+                for (PhoneAccountHandle h : tc.getCallCapablePhoneAccounts()) {
+                    if (tm.getSubscriptionId(h) == wanted) return h;
+                }
+            }
+            // 2) older phones: the account id is the subscription id, or starts with the SIM serial number
+            String icc = info.getIccId();
             for (PhoneAccountHandle h : tc.getCallCapablePhoneAccounts()) {
-                if (Build.VERSION.SDK_INT >= 30 && tm.getSubscriptionId(h) == info.getSubscriptionId()) return h;
                 String id = h.getId() == null ? "" : h.getId();
-                if (id.equals(String.valueOf(info.getSubscriptionId()))) return h;
-                if (info.getIccId() != null && id.startsWith(info.getIccId())) return h;
+                if (id.equals(String.valueOf(wanted))) return h;
+                if (icc != null && !icc.isEmpty() && id.startsWith(icc)) return h;
             }
         } catch (SecurityException e) {
-            // falls back to the default SIM
+            // no permission to read the SIMs
         }
         return null;
+    }
+
+    // Shown on the transaction, so you can see which SIM was used
+    private static String simName(Context ctx, int slot) {
+        try {
+            SubscriptionManager sm = ctx.getSystemService(SubscriptionManager.class);
+            SubscriptionInfo info = sm.getActiveSubscriptionInfoForSimSlotIndex(slot);
+            if (info == null) return "SIM " + (slot + 1) + " (no SIM found)";
+            return "SIM " + (slot + 1) + " (" + info.getCarrierName() + ")";
+        } catch (SecurityException e) {
+            return "SIM " + (slot + 1);
+        }
     }
 
     private static void dial(Context ctx, int slot, String code) {
@@ -453,6 +473,8 @@ private static final long FINAL_EXTRA_MS = 10_000;
         }
         nap(initialDialDelayMs);
         UssdAccessibilityService.events.clear();
+        add(responses, "-", "Dialing " + first + " on " + simName(ctx, slot)
+            + (handleForSlot(ctx, slot) == null ? ", phone default used" : ""));
         dial(ctx, slot, first);
                 if (steps.length == 0) lastStepSent = true;
         String sent = first;
@@ -528,6 +550,7 @@ add(responses, sent, d.text);
                     r.status = "ended_early";
                     r.safeRedial = true;
                     r.slowNet = true;
+                    r.message = d.text.replace('\n', ' ').trim();
                     r.retryNote = "The network dropped the session ('" + d.text.replace('\n', ' ').trim() + "'). Waiting, then dialing again";
                     return r;
                 }
@@ -791,12 +814,12 @@ long budget = Math.max(totalMs, 10_000);
                 int tries = 0;
                 boolean gaveUp = false;
                 boolean chainMissed = false; // the chained dial landed on the wrong menu in this run
-final int maxRedials = learn ? 0 : (allowRetry ? redials : 1); // learning is one pass, never dialed again
+final int maxRedials = !learn && allowRetry ? redials : 0; // auto retry off: only the shortcut fallback dials again
                 for (int attempt = 0; attempt <= maxRedials + (chainMissed && !learn ? 1 : 0); attempt++) {
                     if (attempt > 0) {
                         clearStaleWindow(ctx, true);
                         Thread.sleep(pause);
-                        add(responses, "-", note + " (attempt " + (attempt + 1) + " of " + (redials + 1) + ")");
+                        add(responses, "-", note + " (attempt " + (attempt + 1) + " of " + (maxRedials + 1 + (chainMissed ? 1 : 0)) + ")");
                         UssdAccessibilityService.begin();
                         // the chained dial missed the phone number screen: the LAST redial goes step by step, full signature
                         if (chainMissed && chained) {
@@ -804,7 +827,7 @@ final int maxRedials = learn ? 0 : (allowRetry ? redials : 1); // learning is on
                             dialSteps = steps;
                             dialSig = sig;
                             chained = false;
-                            add(responses, "-", "Quick Bingwa missed the phone number screen. This last try is dialed step by step.");
+                            add(responses, "-", "The Quick Bingwa shortcut failed. Dialing step by step.");
                         }
                     }
                     tries++;
@@ -812,8 +835,11 @@ final int maxRedials = learn ? 0 : (allowRetry ? redials : 1); // learning is on
                     status = r.status;
                     message = r.message;
                     note = r.retryNote;
-                    if ("wrong_path".equals(r.status) && chained) {
+                    // Any failed shortcut dial where nothing was bought: the next try goes step by step
+                    if (chained && r.safeRedial) {
                         chainMissed = true;
+                        // waiting for a window that never came can use up the time, so leave room for the fallback
+                        budget = Math.max(budget, System.currentTimeMillis() - started + 30_000);
                     }
                     gaveUp = false;
 
