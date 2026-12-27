@@ -11,7 +11,7 @@ import { getAirtimeBalance, commissionThisWeek } from '../../engine/balances.js'
 import { payWithAirtime, fetchTokenPlans, cachedTokenPlans } from '../../engine/tokenPay.js'
 import { grantTokens, tokensActive } from '../../engine/tokens.js'
 import { parsePhone } from '../quickdial/ussd.js'
-import { subscribe, loadTransactions, loadAirtime, loadWallet, loadDeletedKeys } from '../home/dataStore.js'
+import { subscribe, loadTransactions, loadAirtime, loadWallet, loadDeletedKeys, loadRemovedRows } from '../home/dataStore.js'
 import { visibleTxs, todayTotals } from '../home/totals.js'
 const SERVER = 'https://autobingwa-payments-l22u.onrender.com'
 const ID_KEY = 'connect:id'
@@ -235,7 +235,8 @@ async function buildSnapshot() {
   const now = Date.now()
   const txs = loadTransactions()
   const visible = visibleTxs(txs)
-  const totals = todayTotals(txs, now)
+  const live = new Set(txs.map((t) => t.id))
+  const totals = todayTotals([...txs, ...loadRemovedRows().filter((t) => !live.has(t.id))], now)
 
   const wallet = loadWallet()
   const bal = getAirtimeBalance()
@@ -291,6 +292,7 @@ async function buildSnapshot() {
     offers: offersForPortal(),
     recent,
     hidden: hiddenOut,
+        deleted: hiddenOut.filter((id) => loadDeletedKeys().includes(id)),
   }
 }
 

@@ -61,8 +61,12 @@ const store = {
   add: addTransaction,
   update: (id, patch) => { updateTransaction(id, patch); return loadTransactions().find((t) => t.id === id) },
   remove: (id) => {
-    releaseNative(id)
+    const before = loadTransactions()
     deleteTransaction(id)
+    if (!isNative()) return
+    const left = new Set(loadTransactions().map((t) => t.id))
+    before.filter((t) => !left.has(t.id) && t.engine === 'native')
+      .forEach((t) => AutoBingwa.nativeRelease({ id: t.id }).catch(() => {}))
   },
 }
 

@@ -719,10 +719,13 @@ const visible = useMemo(() => {
   const dayStart = range === 'Yesterday' ? todayStart - DAY : todayStart
   const failedInDay = visible.filter((t) => t.status === 'Failed' && t.createdAt >= dayStart && t.createdAt < dayStart + DAY).length
   const starSad = visible.length === 0 || failedInDay > 20
-  const statRows = useMemo(() => [...txs, ...loadRemovedRows()], [txs])
+  const statRows = useMemo(() => {
+    const live = new Set(txs.map((t) => t.id))
+    return [...txs, ...loadRemovedRows().filter((t) => !live.has(t.id))]
+  }, [txs])
   const totals = useMemo(() => todayTotals(statRows, now), [statRows, todayStart])
   const counts = { Completed: totals.completed, Pending: totals.pending, Scheduled: totals.scheduled, Failed: totals.failed }
-  const airtimeUsed = totals.airtimeUsed
+  
   // Commission comes from the Safaricom messages: "Total commission this week is Ksh..."
   const commission = commissionByDay(now)
   const values = commission.values // keep null: days before the first day of use, and days not reached yet
@@ -746,6 +749,7 @@ const visible = useMemo(() => {
     const total = (a) => a.reduce((s, v) => s + v, 0)
     return { moneyIn, airOut, money: total(moneyIn), air: total(airOut) }
   }, [statRows, todayStart])
+  const airtimeUsed = week.airOut[new Date(now).getDay()]
   const tokens = tokenStatus(now)
   const unlimitedActive = tokens.kind === 'unlimited'
   const tokensOut = tokens.kind === 'none'
@@ -995,9 +999,18 @@ const chipCounts = useMemo(() => {
     updateTransaction(t.id, { verify: null })
     setNotice('')
   }
+    const release = (t) => {
+    try { if (isNative() && t.engine === 'native') AutoBingwa.nativeRelease({ id: t.id }).catch(() => {}) } catch (e) { /* ignore */ }
+  }
+    const releaseGone = (before) => {
+    const left = new Set(loadTransactions().map((t) => t.id))
+    before.filter((t) => !left.has(t.id)).forEach(release)
+  }
   async function remove(t) {
     if (!(await confirmDialog('This transaction will be removed for good.', { title: 'Delete transaction?', confirmLabel: 'Delete', danger: true }))) return
+    const before = loadTransactions()
     deleteTransaction(t.id)
+    releaseGone(before)
     setNotice('Transaction deleted')
     goBack()
   }
@@ -1075,7 +1088,9 @@ const selSet = useMemo(() => new Set(sel), [sel])
   async function bulkDelete() {
     const n = selTxs.length
     if (!(await confirmDialog(`${n} transaction${n === 1 ? '' : 's'} will be removed for good.`, { title: `Delete ${n}?`, confirmLabel: 'Delete', danger: true }))) return
+    const before = loadTransactions()
     deleteTransactions(selTxs.map((t) => t.id))
+    releaseGone(before)
     clearSel()
   }
 
@@ -1472,10 +1487,11 @@ const selSet = useMemo(() => new Set(sel), [sel])
                       <span><i className="in" />Money received <b>{mask(`KES ${money(week.money)}`)}</b></span>
                       <span><i className="out" />Airtime used <b>{mask(`KES ${money(week.air)}`)}</b></span>
                     </div>
-                    <div className={`hm-mva-chart ${hide ? 'blur' : ''}`}>
-                      <GlowChart
-                        uid="home-mva"
-                                              height={141}
+                    <div className="hm-mva-chart">
+<GlowChart
+  uid="home-mva"
+  hidden={hide}
+  height={141}
                         labels={WEEKDAYS}
                         upto={new Date(now).getDay()}
                         highlight={new Date(now).getDay()}

@@ -135,6 +135,13 @@ export default function SettingsPage({ onBack, onProfileChange, onModeChange, li
       }
     }
   }
+  async function toggleAutoSave() {
+  const on = !config.autoSave
+  updateConfig({ autoSave: on })
+  if (on && isNative()) {
+    try { await askPermissions() } catch (e) { console.error('AB autosave', e) }
+  }
+}
   function chooseMode(id) {
     updateConfig({ mode: id })
     if (onModeChange) onModeChange(id)
@@ -472,7 +479,10 @@ export default function SettingsPage({ onBack, onProfileChange, onModeChange, li
               <Chevron />
             </button>
             <p className="sx-label">My customers</p>
-            {sxToggle('Auto-save contacts', 'Saved to your phone after each payment', 'autoSave')}
+            <div className="sx-item">
+  <span><strong>Auto-save contacts</strong><small>Saved to your phone after each payment</small></span>
+  <Switch on={Boolean(config.autoSave)} onChange={toggleAutoSave} label="Auto-save contacts" />
+</div>
             {config.autoSave && (
               <div className="sx-pad">
                 <label className="st-label" htmlFor="st-suffix">Common ending for saved names</label>

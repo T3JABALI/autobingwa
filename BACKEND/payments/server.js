@@ -84,6 +84,7 @@ async function initDb() {
       msg TEXT, ussd TEXT, resp TEXT, qd BOOLEAN NOT NULL DEFAULT false,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (device_id, tx_id))`)
     await pool.query('CREATE INDEX IF NOT EXISTS portal_tx_dev_ts ON portal_tx (device_id, ts DESC)')
+       await pool.query('CREATE TABLE IF NOT EXISTS portal_tx_deleted (device_id TEXT NOT NULL, tx_id TEXT NOT NULL, PRIMARY KEY (device_id, tx_id))')
     await pool.query('ALTER TABLE payments ADD COLUMN IF NOT EXISTS credited BOOLEAN NOT NULL DEFAULT false')
     await initTokenTables(pool)
     await initPortalTables(pool) // CHANGED: creates portal_plans and contacts, loads the plans
@@ -440,7 +441,8 @@ function cleanSnapshot(s = {}) {
     battery: Math.max(0, Math.min(100, Math.round(num(s.battery)))), charging: !!s.charging,
     commission: num(s.commission), running: !!s.running, unlimitedUntil: str(s.unlimitedUntil, 30), recent,
        expressBusy: !!s.expressBusy,
-    hidden: (Array.isArray(s.hidden) ? s.hidden : []).slice(0, 600).map((x) => str(x, 64)),
+    hidden: (Array.isArray(s.hidden) ? s.hidden : []).slice(-3000).map((x) => str(x, 64)),
+       deleted: (Array.isArray(s.deleted) ? s.deleted : []).slice(-3000).map((x) => str(x, 64)),
     offers: (Array.isArray(s.offers) ? s.offers : []).slice(0, 150).filter((o) => o && typeof o === 'object').map(cleanOffer).filter((o) => o.id && o.ussd),
   }
 }
@@ -459,6 +461,8 @@ const txOut = (r, now = Date.now()) => ({
 async function saveTx(devId, list) {
   const m = new Map()
   for (const t of list || []) if (t && t.id) m.set(t.id, t) // one row per id, or Postgres refuses the batch
+   const dead = await pool.query('SELECT tx_id FROM portal_tx_deleted WHERE device_id=$1 AND tx_id=ANY($2::text[])', [String(devId), [...m.keys()]])
+  for (const r of dead.rows) m.delete(r.tx_id)
   const rows = [...m.values()]
   if (!rows.length) return
   const col = (f) => rows.map(f)
@@ -536,12 +540,14 @@ app.post('/device/sync',
       const portalOn = !!b.portalOn
       const patch = { portal_enabled: portalOn, last_seen: new Date().toISOString() }
       if (portalOn && b.snapshot) patch.snapshot = cleanSnapshot(b.snapshot)
-      let hidden = [], recent = [], snapKey = ''
+      let hidden = [], deleted = [], recent = [], snapKey = ''
       if (patch.snapshot) {
         snapKey = sha(JSON.stringify(patch.snapshot)) // taken before the two lists are removed
         hidden = patch.snapshot.hidden
         recent = patch.snapshot.recent
         delete patch.snapshot.hidden
+               deleted = patch.snapshot.deleted
+        delete patch.snapshot.deleted
         delete patch.snapshot.recent // kept in portal_tx, so not needed on the device row
       }
       // Write only when something changed, or every 15 seconds so the phone still counts as online
@@ -563,6 +569,7 @@ app.post('/device/sync',
         // Own try, so a failed save above can never skip the delete
         try {
           if (hidden.length) {
+            await pool.query('INSERT INTO portal_tx_deleted (device_id,tx_id) SELECT $1::text, unnest($2::text[]) ON CONFLICT DO NOTHING', [String(req.dev.id), deleted])
             const del = await pool.query('DELETE FROM portal_tx WHERE device_id=$1 AND tx_id=ANY($2::text[])', [String(req.dev.id), hidden])
             if (del.rowCount) console.log('portal_tx removed', del.rowCount)
           }
@@ -637,7 +644,8 @@ app.post('/device/command-result', deviceAuth, async (req, res) => {
     }
 
     if (txId && c.type === 'tx_delete' && ok) await pool.query('DELETE FROM portal_tx WHERE device_id=$1 AND tx_id=$2', [String(req.dev.id), txId])
-    res.json({ ok: true })
+       if (txId && c.type === 'tx_delete' && !ok) await pool.query('DELETE FROM portal_tx_deleted WHERE device_id=$1 AND tx_id=$2', [String(req.dev.id), txId])
+      res.json({ ok: true })
   } catch (e) { console.error('command-result', e); res.status(500).json({ error: 'Could not save the result.' }) }
 })
 /* ---------- Portal side (logged-in portal user) ---------- */
@@ -896,6 +904,8 @@ app.delete('/portal/tx/:id', portalLimit(200), async (req, res) => {
     const t = await txTarget(req, res, ['Completed', 'Failed', 'Pending', 'Scheduled', 'Unmatched', 'Paused', 'Skipped'])
     if (!t) return
     await queueCmd(t.d.id, 'tx_delete', { txId: t.txId })
+       await pool.query('INSERT INTO portal_tx_deleted (device_id,tx_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [String(t.d.id), t.txId])
+    await pool.query('DELETE FROM portal_tx WHERE device_id=$1 AND tx_id=$2', [String(t.d.id), t.txId])
     res.json({ ok: true })
   } catch (e) { console.error('tx delete', e); res.status(500).json({ error: 'Could not delete.' }) }
 })

@@ -265,23 +265,20 @@ if (text.isEmpty()) continue;
     }
 
     // The phone's own USSD window. AutoBingwa's own screens never count.
-    private boolean isPhonePkg(CharSequence p) {
-        if (p == null) return false;
-        if (isOwnPkg(p)) return false;
-        String s = p.toString().toLowerCase(Locale.ROOT);
-        return s.contains("phone") || s.contains("dialer") || s.contains("telecom")
-            || s.contains("incall") || s.contains("ussd");
-    }
+private static final java.util.List<String> PHONE_APPS = java.util.Arrays.asList(
+    "com.android.phone", "com.android.server.telecom", "com.android.dialer",
+    "com.google.android.dialer", "com.android.incallui",
+    "com.samsung.android.dialer", "com.samsung.android.incallui");
+
+private boolean isPhonePkg(CharSequence p) {
+    return p != null && PHONE_APPS.contains(p.toString());
+}
 
     // A window from an unknown package still counts if it looks like a USSD dialog:
     // an input box and Android's own positive (Send) button.
+// Never search other apps' screens for a USSD window
 private boolean looksLikeUssd(AccessibilityNodeInfo r) {
-    if (r == null || isOwnPkg(r.getPackageName())) return false;
-    String p = String.valueOf(r.getPackageName()).toLowerCase(Locale.ROOT);
-    // Never the USSD dialog, and slow to search
-    if (p.contains("systemui") || p.contains("launcher")
-            || p.contains("googlequicksearchbox")) return false;
-    return findEditable(r) != null && byId(r, "android:id/button1") != null;
+    return false;
 }
     // Like phoneRoot(), but may keep looking for a while. Worker thread only, never the main thread.
     private AccessibilityNodeInfo phoneRootWait(long waitMs) {

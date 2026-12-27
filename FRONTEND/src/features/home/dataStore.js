@@ -123,7 +123,12 @@ export async function initTransactions() {
     const early = new Set(cache.map((t) => t.id))
     cache = [...cache, ...rows.filter((r) => !early.has(r.id))]
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
-  } catch (e) {
+     const stale = cache.filter((t) => wasDeleted(t.id)).map((t) => t.id)
+    if (stale.length) {
+      cache = cache.filter((t) => !wasDeleted(t.id))
+      persist([], stale)
+    }
+    } catch (e) {
     console.error('Could not open the transaction database, using the old storage', e)
     useDb = false
     const old = read(TX_KEY, [])
@@ -251,6 +256,9 @@ export function chargeToken() {
 //   addTransaction({ name, phone, amount, cost, offerName, status: 'Completed',
 //                    rawMessage, ussd, responses: [{ input: '5', text: '...' }] })
 export function addTransaction(data) {
+   if (wasDeleted(data.id) || (!data.renewal && wasDeleted(data.mpesaId))) {
+    return { ...data, id: data.id || newId(), status: 'Skipped' }
+  }
   const now = Date.now()
   const tx = {
     id: newId(), name: '', phone: '', amount: 0, cost: 0, offerName: '',
@@ -293,8 +301,17 @@ export function loadDeletedKeys() {
   const v = read(DELETED_KEY, [])
   return Array.isArray(v) ? v : []
 }
-export const wasDeleted = (key) => Boolean(key) && loadDeletedKeys().includes(String(key))
-
+let deletedSet = null
+export const wasDeleted = (key) => {
+  if (!key) return false
+  if (!deletedSet) deletedSet = new Set(loadDeletedKeys())
+  return deletedSet.has(String(key))
+}
+function rememberDeleted(marks) {
+  const all = [...new Set([...loadDeletedKeys(), ...marks])].slice(-20000)
+  deletedSet = new Set(all)
+  write(DELETED_KEY, all)
+}
 // Deleting one transaction deletes its whole fallback chain (the original and its backups),
 // because the user sees them as one transaction.
 // Finished transactions that were deleted still count in the totals (kept 40 days)
@@ -330,7 +347,7 @@ export function deleteTransaction(id) {
     marks.push(String(t.id))
     if (t.mpesaId) marks.push(String(t.mpesaId))
   })
-  write(DELETED_KEY, [...new Set([...loadDeletedKeys(), ...marks])].slice(-1000))
+  rememberDeleted(marks)
    rememberRemoved(list.filter((t) => gone.has(String(t.id))))
   cache = list.filter((t) => !gone.has(String(t.id)))
   persist([], ids)
@@ -358,7 +375,7 @@ export function deleteTransactions(idList) {
     marks.push(String(t.id))
     if (t.mpesaId) marks.push(String(t.mpesaId))
   })
-  write(DELETED_KEY, [...new Set([...loadDeletedKeys(), ...marks])].slice(-1000))
+  rememberDeleted(marks)
    rememberRemoved(cache.filter((t) => gone.has(String(t.id))))
   cache = cache.filter((t) => !gone.has(String(t.id)))
   persist([], ids)

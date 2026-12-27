@@ -24,7 +24,20 @@ final class ContactSaver {
             if (cur != null) cur.close();
         }
     }
-
+// The Google account already used by contacts on this phone, if there is one
+private static String[] googleAccount(Context c) {
+    Cursor cur = null;
+    try {
+        cur = c.getContentResolver().query(ContactsContract.RawContacts.CONTENT_URI,
+            new String[] { ContactsContract.RawContacts.ACCOUNT_NAME },
+            ContactsContract.RawContacts.ACCOUNT_TYPE + "=?", new String[] { "com.google" }, null);
+        if (cur != null && cur.moveToFirst()) return new String[] { "com.google", cur.getString(0) };
+    } catch (Exception ignored) {
+    } finally {
+        if (cur != null) cur.close();
+    }
+    return new String[] { null, null };
+}
     // Returns "saved", "exists", or the reason it could not be saved
     static String save(Context c, String name, String phone) {
         try {
@@ -33,10 +46,11 @@ final class ContactSaver {
                 return "contacts permission not granted";
             }
             if (exists(c, phone)) return "exists";
+           String[] account = googleAccount(c);
             ArrayList<ContentProviderOperation> ops = new ArrayList<>();
             ops.add(ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
-                .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
-                .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
+                .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, account[0])
+                .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, account[1])
                 .build());
             ops.add(ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
                 .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)

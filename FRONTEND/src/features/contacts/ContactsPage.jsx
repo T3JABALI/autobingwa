@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { parsePhone } from '../quickdial/ussd'
 import { AutoBingwa, isNative, askPermissions } from '../../engine/native.js'
-import { last9 } from '../../engine/config.js'
+import { last9, loadConfig, savedContactName } from '../../engine/config.js'
 import { loadContacts, writeContacts, newContactId, CONTACTS_EVENT } from '../../engine/contactsStore.js'
 import { exportContacts, importFile } from './contactsIO.js'
 import { confirmDialog } from '../ui/dialog.js'
@@ -21,7 +21,7 @@ async function saveToPhone(name, phone) {
   if (!isNative()) return 'browser'
   try {
     await askPermissions()
-    const r = await AutoBingwa.saveContact({ name, phone })
+const r = await AutoBingwa.saveContact({ name: savedContactName(name, loadConfig()), phone })
     return r && r.saved === false ? 'exists' : 'saved'
   } catch (e) {
     console.error('saveToPhone', e)
@@ -56,7 +56,8 @@ export default function ContactsPage({ onBack }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const fileRef = useRef(null)
-
+const [limit, setLimit] = useState(60)
+useEffect(() => { setLimit(60) }, [tab, query])
   useEffect(() => {
     // The engine adds customers here when they buy, so reload when it does
     const reload = () => setContacts(loadContacts())
@@ -255,7 +256,7 @@ export default function ContactsPage({ onBack }) {
       let failed = 0
       for (const c of list) {
         try {
-          const r = await AutoBingwa.saveContact({ name: c.name || c.phone, phone: c.phone })
+const r = await AutoBingwa.saveContact({ name: savedContactName(c.name || c.phone, loadConfig()), phone: c.phone })
           if (r && r.saved) saved += 1
           else existed += 1
         } catch (e) {
@@ -474,7 +475,7 @@ export default function ContactsPage({ onBack }) {
           </div>
         ) : (
           <div className="ct-list">
-            {visible.map((c) => (
+            {visible.slice(0, limit).map((c) => (
               <article className={`ct-card ${selected.includes(c.id) ? 'sel' : ''}`} key={c.id}>
                 {selectMode && (
                   <input
@@ -485,6 +486,7 @@ export default function ContactsPage({ onBack }) {
                     aria-label={`Select ${c.name}`}
                   />
                 )}
+
                 <div className="ct-avatar">{initials(c.name)}</div>
                 <div className="ct-info">
                   <div className="ct-name">{c.name}</div>
@@ -514,6 +516,11 @@ export default function ContactsPage({ onBack }) {
                 </div>
               </article>
             ))}
+            {visible.length > limit && (
+              <button className="ct-btn ghost" onClick={() => setLimit(limit + 60)}>
+                Show more ({visible.length - limit} left)
+              </button>
+            )}
           </div>
         )}
       </div>

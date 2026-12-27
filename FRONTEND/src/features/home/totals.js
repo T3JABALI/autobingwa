@@ -31,7 +31,7 @@ export function todayTotals(txs, now = Date.now()) {
     scheduled: visible.filter((t) => t.status === 'Scheduled').length,
     failed: todays.filter((t) => t.status === 'Failed').length,
     airtimeUsed: txs
-      .filter((t) => sold(t) && (t.completedAt || t.createdAt) >= start)
+      .filter((t) => t.status === 'Completed' && (t.completedAt || t.createdAt) >= start)
       .reduce((sum, t) => sum + (Number(t.cost) || 0), 0),
   }
 }

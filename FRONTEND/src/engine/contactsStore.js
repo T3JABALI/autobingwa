@@ -50,7 +50,7 @@ export function loadContacts() {
   } catch (e) {
     console.error('contacts migration', e)
   }
-  return contacts
+return contacts.filter((c) => c && typeof c.phone === 'string' && c.phone)
 }
 
 // ---------- the phone's own phonebook ----------

@@ -43,6 +43,9 @@ const PICK=['DATA','MINUTES','SMS','TUNUKIWA','BINGWA'],PCATS=['ALL','DATA','BIN
 const DEF_MSG='Hi {name}, your {offer} has been sent. Thank you for buying!';
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const ls={get(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const GONE=new Set(JSON.parse(ls.get('gone','[]')));
+const alive=a=>(a||[]).filter(x=>!GONE.has(String(x.id)));
+const forget=id=>{GONE.add(String(id));ls.set('gone',JSON.stringify([...GONE].slice(-5000)))};
 async function call(m,p,b,ms=10000){if(USE_MOCK){await sleep(200);return{ok:true}}
 const ac=new AbortController(),to=setTimeout(()=>ac.abort(),ms);
 let r;try{r=await fetch(API_URL+p,{method:m,signal:ac.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+(await window.getAuthToken())},body:b?JSON.stringify(b):undefined})}
@@ -268,7 +271,7 @@ async copy(d){try{await navigator.clipboard.writeText(cur()[d.k]);toast('Copied'
 async retry(){const t=cur();await call('POST','/portal/tx/'+t.id+'/retry');t.st='Pending';render();toast('Retry sent to the phone')},
 resched(){modal(`<h3>Reschedule</h3><label>New date and time<input id="rs" class="in" type="datetime-local"></label><p id="re" class="err" role="alert"></p><div class="flex"><button class="btn gh grow" data-a="close">Cancel</button><button class="btn grow" data-a="rsok">Schedule</button></div>`)},
 async rsok(){const v=$('#rs').value;if(!v||new Date(v)<=new Date())return $('#re').textContent='Choose a time in the future';const t=cur();await call('POST','/portal/tx/'+t.id+'/reschedule',{at:v});t.st='Scheduled';A.close();render();toast('Transaction rescheduled')},
-async del(){if(!await ask('Delete transaction?','This transaction will be removed for good.','Delete',1))return;await call('DELETE','/portal/tx/'+S.tx);DB.tx=DB.tx.filter(x=>x.id!==S.tx);if(S.th)S.th=S.th.filter(x=>x.id!==S.tx);S.tx=null;render();toast('Transaction deleted')},
+async del(){if(!await ask('Delete transaction?','This transaction will be removed for good.','Delete',1))return;const id=S.tx;await call('DELETE','/portal/tx/'+id);forget(id);DB.tx=alive(DB.tx);if(S.th)S.th=alive(S.th);if(S.qr)S.qr=alive(S.qr);S.tx=null;render();toast('Transaction deleted')},
 /* ----- Data plans ----- */
 pcat(d){S.pc=d.c;render()},
 async ptog(d){const p=pl(d.id),v=!p.on;p.on=v;held();render();try{await call('PUT','/portal/plans/'+p.id,{on:v,enabled:v})}catch(e){p.on=!v;render();throw e}},
@@ -371,15 +374,15 @@ out(){window.portalSignOut()}};
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;if(t.classList.contains('mb')&&e.target!==t)return;const f=A[t.dataset.a];if(f)Promise.resolve(f(t.dataset)).catch(err=>toast(err.message||'Something went wrong'))});
  let qt=0;
 document.addEventListener('input',e=>{if(e.target.id!=='tq')return;S.q=e.target.value;S.qr=null;const box=$('#txl');if(box)box.innerHTML=txRows();clearTimeout(qt);const q=S.q.trim();if(q.length<3)return;
-qt=setTimeout(async()=>{try{const r=await call('GET','/portal/transactions?device='+encodeURIComponent(dev().id)+'&q='+encodeURIComponent(q));if(S.q.trim()!==q)return;S.qr=r.tx||[];const b=$('#txl');if(b)b.innerHTML=txRows()}catch(x){}},400)});
+qt=setTimeout(async()=>{try{const r=await call('GET','/portal/transactions?device='+encodeURIComponent(dev().id)+'&q='+encodeURIComponent(q));if(S.q.trim()!==q)return;S.qr=alive(r.tx);const b=$('#txl');if(b)b.innerHTML=txRows()}catch(x){}},400)});
 async function loadHist(){const id=dev().id;if(!id)return;
 try{const r=await call('GET','/portal/transactions?device='+encodeURIComponent(id));
-if(id!==dev().id)return;S.th=r.tx||[];S.thDev=id;
+if(id!==dev().id)return;S.th=alive(r.tx);S.thDev=id;
 const b=$('#txl');if(b&&S.page==='tx'&&!S.tx)b.innerHTML=txRows()}catch(e){}}
 async function loadSubs(){try{const r=await call('GET','/portal/plans');SUBS=(r.plans||[]).map((p,i,a)=>({id:p.id,n:p.name,p:p.price,f:p.features||[],pop:a.length>2&&i===1}))}catch(e){}}
 /* ===== Live data ===== */
 const plansOf=()=>{const d=DB.devices.find(x=>x.id===S.dev)||DB.devices[0];return d&&Array.isArray(d.offers)?d.offers:[]};
-async function refresh(){const o=await call('GET','/portal/overview');DB.locked=false;if(o.locked&&!SUBS.length)loadSubs();const keep=Date.now()<HOLD?DB.plans:null;Object.assign(DB,o);if(!DB.devices.find(d=>d.id===S.dev))S.dev=(DB.devices[0]||{}).id||'';DB.plans=keep||plansOf()}
+async function refresh(){const o=await call('GET','/portal/overview');DB.locked=false;if(o.locked&&!SUBS.length)loadSubs();const keep=Date.now()<HOLD?DB.plans:null;Object.assign(DB,o);DB.tx=alive(DB.tx);if(!DB.devices.find(d=>d.id===S.dev))S.dev=(DB.devices[0]||{}).id||'';DB.plans=keep||plansOf()}
 let polling=false
 async function poll(){if(document.hidden||polling)return;polling=true;
 const b=JSON.stringify([DB.devices,DB.tx,DB.plans]);

@@ -137,6 +137,18 @@ private static final long STALL_PAUSE_MS = 2_000;
             sp(c).edit().putString("dialed", s).commit();
         }
     }
+        private static boolean wasReleased(Context c, String id) {
+        return sp(c).getString("released", "|").contains("|" + id + "|");
+    }
+
+    private static void setReleased(Context c, String id, boolean on) {
+        synchronized (DIAG) {
+            String s = sp(c).getString("released", "|").replace("|" + id + "|", "|");
+            if (on) s = s + id + "|";
+            if (s.length() > 40000) s = s.substring(s.indexOf('|', s.length() - 30000));
+            sp(c).edit().putString("released", s).commit();
+        }
+    }
     // ---------- diagnostics (kept on the phone, newest 60 lines) ----------
     // Short one-line version of a message for the diagnostics log
     private static String brief(String s) {
@@ -1166,6 +1178,10 @@ private static int pendingCount(Context c) {
         if (cfg == null) cfg = new JSONObject();
         JSONObject us = snap.optJSONObject("ussd"); // the USSD Settings page
         UssdFlow.apply(us);
+                if (wasReleased(c, id)) {
+            update(c, id, obj("status", "Skipped", "scheduledFor", JSONObject.NULL));
+            return;
+        }
                 if (wasDialed(c, id)) {
             JSONArray keep = copyOf(startTx.optJSONArray("responses"));
             keep.put(resp("-", "Blocked: this payment was already dialed. Check the SMS before retrying."));
@@ -1486,7 +1502,7 @@ if (alreadyRec && afterPending) { // "already recommended" after an unknown resu
             boolean connBefore = !sentLast && !ok && lastScreen != null
                 && CONN_SCREEN.matcher(lastScreen.optString("text", "")).find();
             boolean again = ("failed".equals(kind) && retryFailed) || (connBefore && retryConn);
-            if ("ok".equals(kind) || !again || attempt > maxRetries) break;
+            if ("ok".equals(kind) || !again || attempt > maxRetries || wasReleased(c, id)) break;
             // One payment may not hold the queue for ever: no retry starts if it could not finish inside the time budget
             long spent = System.currentTimeMillis() - t0;
             // no retry unless the pause plus a dial (counted at most 30s) still fits in what is left of the 90s
@@ -1711,6 +1727,7 @@ if (!ok && !alreadyRec && !"stop".equals(kind) && !"pending".equals(kind)) {
     }
     // Creates the backup transaction for a failed one. Returns null when there is no usable mapping.
     private static JSONObject startFallback(Context c, JSONObject tx, JSONObject offer, String trigger) {
+             if (wasReleased(c, tx.optString("id"))) return null;
         JSONObject snap = EngineStore.snapshot(c);
         JSONObject cfg = snap.optJSONObject("fallback");
         if (cfg == null || !cfg.optBoolean("active", true)) return null;
@@ -1843,6 +1860,7 @@ static int resumePaused(Context c, boolean process) {
     static String adopt(Context c, JSONObject tx) {
         String id = tx.optString("id", "");
         if (id.isEmpty()) return "error: the transaction has no id";
+             setReleased(c, id, false);
         String code = tx.optString("mpesaId", "");
         boolean exists = false;
         synchronized (LOCK) {
@@ -1887,6 +1905,7 @@ row.put("status", "Scheduled".equals(tx.optString("status")) && tx.optLong("sche
                 return "ok";
             }
             clearDialed(c, id);
+
             update(c, id, obj("status", "Pending", "engine", "native", "scheduledFor", JSONObject.NULL,
                 "fallbackPending", false, "completedAt", JSONObject.NULL));
         }
@@ -1897,15 +1916,25 @@ row.put("status", "Scheduled".equals(tx.optString("status")) && tx.optLong("sche
     static void release(Context c, String id) {
         synchronized (LOCK) {
             JSONArray a = load(c);
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.optJSONObject(i);
-                if (o == null || !id.equals(o.optString("id"))) continue;
+            java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
+            ids.add(id);
+            boolean grew = true;
+            while (grew) {
+                grew = false;
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject o = a.optJSONObject(i);
+                    if (o != null && ids.contains(o.optString("fallbackFromId")) && ids.add(o.optString("id"))) grew = true;
+                }
+            }
+            for (String one : ids) {
+                setReleased(c, one, true);
+                JSONObject o = row(c, one);
+                if (o == null) continue;
                 String s = o.optString("status");
                 if ("Scheduled".equals(s) || "Paused".equals(s) || "Pending".equals(s)) {
-                    update(c, id, obj("status", "Skipped", "scheduledFor", JSONObject.NULL, "fallbackPending", false,
+                    update(c, one, obj("status", "Skipped", "scheduledFor", JSONObject.NULL, "fallbackPending", false,
                         "responses", new JSONArray().put(resp("-", "Handed over to the app."))));
                 }
-                return;
             }
         }
     }
@@ -2079,7 +2108,8 @@ static String[] ingestCloud(Context c, String jobId, String code, double amount,
         JSONObject r = row(c, id);
         if (r == null) return "missing";
         if ("Processing".equals(r.optString("status"))) return "ok";
-      clearDialed(c, id);
+              setReleased(c, id, false);
+        clearDialed(c, id);
         update(c, id, obj("status", "Pending", "scheduledFor", JSONObject.NULL, "fallbackPending", false,
             "completedAt", JSONObject.NULL, "outcome", JSONObject.NULL, "failedRetries", 0,
             "verify", JSONObject.NULL, "verifySince", JSONObject.NULL, "sorryAt", JSONObject.NULL));
@@ -2091,7 +2121,8 @@ static String[] ingestCloud(Context c, String jobId, String code, double amount,
         JSONObject rr = row(c, id);
 if (rr == null) return "missing";
 if ("Processing".equals(rr.optString("status"))) return "ok";
-    clearDialed(c, id);
+          setReleased(c, id, false);
+clearDialed(c, id);
 update(c, id, obj("status", "Scheduled", "scheduledFor", at, "engine", "native", "fallbackPending", false));
         return "ok";
     }
