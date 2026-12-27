@@ -480,6 +480,7 @@ private static final long FINAL_EXTRA_MS = 10_000;
         String sent = first;
         r.status = "complete";
         UssdAccessibilityService.Dialog carry = null; // a screen already received while checking the last send
+        String answered = null; // the menu we last typed into
         long sentAt = System.currentTimeMillis();
         for (int i = 0; i <= steps.length; i++) {
             boolean afterLast = i == steps.length;
@@ -513,6 +514,13 @@ long capEnd = afterLast ? sentAt + FINAL_SILENCE_MS + FINAL_EXTRA_MS : Long.MAX_
                 UssdAccessibilityService.Dialog nx = null;
                 while (nx == null && System.currentTimeMillis() < until) nx = poll(300);
                 d = nx; // null falls into the existing timeout handling below
+            }
+            // The menu we already answered is not the next screen
+            long fresh = Math.min(System.currentTimeMillis() + wait, capEnd);
+            while (d != null && answered != null
+                    && (isProgress(d) || (d.hasInput && d.text.equals(answered)))) {
+                d = null;
+                while (d == null && System.currentTimeMillis() < fresh) d = poll(300);
             }
             if (d == null) {
                 r.status = afterLast ? "no_reply" : "timeout";
@@ -633,6 +641,27 @@ add(responses, sent, d.text);
                 r.message = "Step " + (i + 1) + ": option " + value + " is not on the screen. Nothing was typed. Check the USSD code, then learn again.";
                 return r;
             }
+                        // Never type an option number that this menu does not show
+            if (sig == null && value.matches("\\d{1,2}") && !value.equals("0") && !value.equals("00")
+                    && menuLineCount(d.text) >= 2 && !menuHasOption(d.text, value)) {
+                r.status = "wrong_path";
+                r.safeRedial = true;
+                r.retryNote = "Option " + value + " was not on the screen. Dialing again";
+                r.message = "Step " + (i + 1) + ": option " + value + " is not on the screen. Nothing was typed or bought.";
+                return r;
+            }
+                        // Before typing a phone number, check that the prompt is still on screen
+            if (PHONE_STEP.matcher(value.trim()).matches()) {
+                nap(250);
+                UssdAccessibilityService now = UssdAccessibilityService.instance;
+                if (now == null || !d.text.equals(now.currentText())) {
+                    r.status = "ended_early";
+                    r.safeRedial = true;
+                    r.retryNote = "The screen changed before the number was typed. Dialing again";
+                    r.message = "The number prompt was no longer on screen. The number was not typed.";
+                    return r;
+                }
+            }
             // The dialog is already on screen and readable, so type at once (no extra pause)
             long typeStart = System.currentTimeMillis();
             boolean ok = false;
@@ -653,6 +682,7 @@ add(responses, sent, d.text);
                 return r;
             }
             sent = value;
+                        answered = d.text;
             sentAt = System.currentTimeMillis();
                         if (i == steps.length - 1) lastStepSent = true;
             Log.d(TAG, "TIMING step " + i + " typed and sent in " + (sentAt - typeStart) + "ms");

@@ -1,10 +1,12 @@
 {
   "appId": "com.autobingwa.app",
   "appName": "AutoBingwa",
+    "backgroundColor": "#000000",
   "webDir": "dist",
   "plugins": {
     "SplashScreen": {
-      "launchAutoHide": false
+      "launchAutoHide": false,
+      "backgroundColor": "#000000"
     },
     "LocalNotifications": {
       "smallIcon": "ic_stat_bolt"
