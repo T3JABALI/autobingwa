@@ -109,7 +109,7 @@ export default function SmartPlans({ owned = [], onDownload = () => {} }) {
       price: p,
       safPrice: pick.safPrice,
       payment: 'Till SIM',
-      execSim: 'SIM 1',
+      execSim: 'Default',
       notifSim: 'SIM 2',
       type: 'Advanced',
       autoRetry: false,

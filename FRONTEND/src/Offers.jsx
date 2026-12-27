@@ -300,7 +300,7 @@ export default function Offers({ offers = [], onSave = () => {}, onDelete = () =
           o.tw && o.tw.on && !final.some((x) => x.id !== o.id && String(x.id) === String(o.tw.altId) && x.enabled)
             ? { ...o, tw: { ...o.tw, on: false, altId: '' } }
             : o)
-        cleaned.forEach((o, i) => onSave({ ...o, id: o.id || Date.now() + i }))
+        cleaned.forEach((o, i) => onSave({ ...o, execSim: 'Default', id: o.id || Date.now() + i }))
         flash(`Imported ${ok.length} of ${list.length} offers`)
       } catch (err) {
         flash('That file could not be read')

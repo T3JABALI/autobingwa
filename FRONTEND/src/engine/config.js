@@ -102,3 +102,17 @@ export function setPortal(on) {
   try { window.dispatchEvent(new Event('autobingwa-data')) } catch (e) { /* ignore */ }
   return Boolean(on)
 }
+// One time only: put every saved offer back to the Default SIM. Choices made after this are kept.
+function resetOfferSims() {
+  try {
+    if (localStorage.getItem('ab:offer-sim-reset') === '1') return
+    const offers = readJson('myOffers', [])
+    if (Array.isArray(offers) && offers.length) {
+      if (!writeJson('myOffers', offers.map((o) => ({ ...o, execSim: 'Default' })))) return
+    }
+    localStorage.setItem('ab:offer-sim-reset', '1')
+  } catch (e) {
+    console.error('AB offer SIM reset', e)
+  }
+}
+resetOfferSims()

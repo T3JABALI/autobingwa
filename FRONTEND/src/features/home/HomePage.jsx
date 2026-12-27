@@ -1484,8 +1484,8 @@ const selSet = useMemo(() => new Set(sel), [sel])
                 <div className="hm-slide">
                   <div className="hm-mva">
                     <div className="hm-mva-legend">
-                      <span><i className="in" />Money received <b>{mask(`KES ${money(week.money)}`)}</b></span>
-                      <span><i className="out" />Airtime used <b>{mask(`KES ${money(week.air)}`)}</b></span>
+<span><i className="in" />Money received <b>{mask(`KES ${money(week.moneyIn[new Date(now).getDay()])}`)}</b></span>
+<span><i className="out" />Airtime used <b>{mask(`KES ${money(airtimeUsed)}`)}</b></span>
                     </div>
                     <div className="hm-mva-chart">
 <GlowChart

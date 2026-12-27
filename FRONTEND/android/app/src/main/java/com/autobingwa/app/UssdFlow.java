@@ -157,12 +157,35 @@ public class UssdFlow {
             return "SIM " + (slot + 1);
         }
     }
-
+private static String simMap(Context ctx, int slot) {
+    StringBuilder sb = new StringBuilder("SIM map: wanted SIM " + (slot + 1));
+    try {
+        SubscriptionManager sm = ctx.getSystemService(SubscriptionManager.class);
+        for (SubscriptionInfo i : sm.getActiveSubscriptionInfoList()) {
+            sb.append(" | SIM ").append(i.getSimSlotIndex() + 1)
+              .append(" sub=").append(i.getSubscriptionId())
+              .append(' ').append(i.getCarrierName());
+        }
+        TelecomManager tc = ctx.getSystemService(TelecomManager.class);
+        TelephonyManager tm = ctx.getSystemService(TelephonyManager.class);
+        PhoneAccountHandle chosen = handleForSlot(ctx, slot);
+        for (PhoneAccountHandle h : tc.getCallCapablePhoneAccounts()) {
+            String id = String.valueOf(h.getId());
+            sb.append(" | account ..").append(id.substring(Math.max(0, id.length() - 4)));
+            if (Build.VERSION.SDK_INT >= 30) sb.append(" sub=").append(tm.getSubscriptionId(h));
+            if (h.equals(chosen)) sb.append(" CHOSEN");
+        }
+    } catch (Exception e) {
+        sb.append(" | error: ").append(e);
+    }
+    return sb.toString();
+}
     private static void dial(Context ctx, int slot, String code) {
                 Log.d(TAG, "TIMING dialing " + code);
         TelecomManager tc = ctx.getSystemService(TelecomManager.class);
         Bundle extras = new Bundle();
         PhoneAccountHandle h = handleForSlot(ctx, slot);
+      Log.d(TAG, simMap(ctx, slot));
         if (h != null) extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, h);
         tc.placeCall(Uri.parse("tel:" + Uri.encode(code)), extras);
     }
@@ -475,7 +498,8 @@ private static final long FINAL_EXTRA_MS = 10_000;
         UssdAccessibilityService.events.clear();
         add(responses, "-", "Dialing " + first + " on " + simName(ctx, slot)
             + (handleForSlot(ctx, slot) == null ? ", phone default used" : ""));
-        dial(ctx, slot, first);
+    add(responses, "-", simMap(ctx, slot));
+            dial(ctx, slot, first);
                 if (steps.length == 0) lastStepSent = true;
         String sent = first;
         r.status = "complete";
