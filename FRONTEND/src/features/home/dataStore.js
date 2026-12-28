@@ -316,7 +316,7 @@ function rememberDeleted(marks) {
 // because the user sees them as one transaction.
 // Finished transactions that were deleted still count in the totals (kept 40 days)
 const REMOVED_KEY = 'transactions:removed-stats'
-export const loadRemovedRows = () => read(REMOVED_KEY, [])
+export const loadRemovedRows = () => read(REMOVED_KEY, []).filter((t) => t.status === 'Completed')
 
 function rememberRemoved(rows) {
   const since = Date.now() - 40 * 86400000
