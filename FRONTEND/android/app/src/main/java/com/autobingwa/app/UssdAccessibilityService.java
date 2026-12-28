@@ -79,6 +79,11 @@ public class UssdAccessibilityService extends AccessibilityService {
     // many times a second; on the main thread that starved the app's screen ("isn't responding").
     private volatile android.os.HandlerThread scanThread;
     private volatile Handler handler;
+       private volatile android.os.HandlerThread eventThread;
+    private volatile Handler eventHandler;
+    private final Object readLock = new Object();
+    private final java.util.concurrent.atomic.AtomicLong readSeq = new java.util.concurrent.atomic.AtomicLong();
+    private long appliedSeq = 0;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
      // The keyboard is only given back this long after the LAST payment, not after every payment
     private static final long KEYBOARD_RESTORE_MS = 3_000;
@@ -249,6 +254,10 @@ if (text.isEmpty()) continue;
         t.start();
         scanThread = t;
         handler = new Handler(t.getLooper());
+             eventThread = new android.os.HandlerThread("ab-ussd-event",
+            android.os.Process.THREAD_PRIORITY_FOREGROUND);
+        eventThread.start();
+        eventHandler = new Handler(eventThread.getLooper());
         instance = this;
     }
     @Override public void onInterrupt() {}
@@ -258,6 +267,7 @@ if (text.isEmpty()) continue;
         instance = null;
         android.os.HandlerThread t = scanThread;
         if (t != null) t.quitSafely();
+               if (eventThread != null) eventThread.quitSafely();
         return super.onUnbind(i);
     }
 
@@ -297,28 +307,51 @@ private boolean looksLikeUssd(AccessibilityNodeInfo r) {
         walk(r, sb, input);
         return !input[0] && PHONE_NOTICE.matcher(sb.toString().replace('\n', ' ')).find();
     }
+     private long lap(String what, long since) {
+        long now = System.currentTimeMillis();
+        if (now - since > 150) Log.d(TAG, "SLOW window lookup part " + what + " " + (now - since) + "ms");
+        return now;
+    }
+
     private AccessibilityNodeInfo phoneRoot() {
+        long t = System.currentTimeMillis();
+        try {
+            AccessibilityNodeInfo a = getRootInActiveWindow();
+            t = lap("activeRoot", t);
+            boolean usable = a != null && isPhonePkg(a.getPackageName()) && checkDialog(a, true);
+            t = lap("dialogShowing", t);
+            if (usable) { lastRoot = a; return a; }
+        } catch (Exception ignored) { }
+
         StringBuilder seen = new StringBuilder();
         try {
-            for (AccessibilityWindowInfo w : getWindows()) {
+            List<AccessibilityWindowInfo> windows = getWindows();
+            t = lap("getWindows", t);
+            for (AccessibilityWindowInfo w : windows) {
                 AccessibilityNodeInfo r = w.getRoot();
+                t = lap("windowRoot", t);
                 if (r == null) continue;
                 seen.append(r.getPackageName()).append(' ');
-                if ((isPhonePkg(r.getPackageName()) || looksLikeUssd(r)) && !isPhoneNotice(r)) { lastRoot = r; return r; }
+                boolean match = (isPhonePkg(r.getPackageName()) || looksLikeUssd(r)) && !isPhoneNotice(r);
+                t = lap("windowNotice " + r.getPackageName(), t);
+                if (match) { lastRoot = r; return r; }
             }
         } catch (Exception e) {
             // fall through to the active window
         }
+
         AccessibilityNodeInfo r = getRootInActiveWindow();
+        t = lap("activeRoot2", t);
         if (r != null) {
             seen.append("active=").append(r.getPackageName());
             if ((isPhonePkg(r.getPackageName()) || looksLikeUssd(r)) && !isPhoneNotice(r)) { lastRoot = r; return r; }
         }
-        // Android did not list the window, but it may still be there
         AccessibilityNodeInfo last = lastRoot;
         if (last != null) {
             try {
-                if (last.refresh()) return last;
+                boolean alive = last.refresh();
+                t = lap("refreshLast", t);
+                if (alive) return last;
             } catch (Exception e) {
                 // the window is gone
             }
@@ -327,7 +360,7 @@ private boolean looksLikeUssd(AccessibilityNodeInfo r) {
         lastListed = seen.length() == 0 ? "nothing" : seen.toString().trim();
         if (active && nowMs - lastNoWinLog > 1500) {
             lastNoWinLog = nowMs;
-            Log.d(TAG, "no USSD window; Android listed: " + (seen.length() == 0 ? "nothing" : seen.toString().trim()));
+            Log.d(TAG, "no USSD window; Android listed: " + lastListed);
         }
         return null;
     }
@@ -351,7 +384,7 @@ if (isSimPkg(from) || (!active && isPhonePkg(from))) {
         if (!isPhonePkg(e.getPackageName())) return;
 final AccessibilityNodeInfo source = e.getSource();
 if (source != null) {
-    handler.post(new Runnable() {
+    eventHandler.post(new Runnable() {
         @Override public void run() {
             try {
                 if (!active) return;
@@ -387,52 +420,51 @@ if (took > 200) Log.d(TAG, "SLOW window lookup " + took + "ms");
 if (root == null) return;
        readRoot(root);
 }
-
-private void readRoot(AccessibilityNodeInfo root) {
-ensureKeyboardHidden();
+    private void readRoot(AccessibilityNodeInfo root) {
+        long seq = readSeq.incrementAndGet();
+        ensureKeyboardHidden();
         StringBuilder sb = new StringBuilder();
         boolean[] input = { false };
         walk(root, sb, input);
         String text = sb.toString().trim();
         if (text.isEmpty()) return;
-
         String norm = text.replace('\n', ' ').trim().toLowerCase(Locale.ROOT);
         boolean progress = !input[0] && PROGRESS.matcher(norm).matches();
-        if (!text.equals(lastLogged)) {
-            lastLogged = text;
-            Log.d(TAG, "USSD window input=" + input[0] + " progress=" + progress + " text=" + text.replace('\n', ' '));
-        }
-        if (progress) { progressSeen = true; pendingText = ""; return; }
-
-        if (text.equals(lastText)) return; // the same dialog again, not a new screen
-
-        // A fully drawn dialog has its button (and its input box, when it asks for input).
-        // Those are found once here and kept for typeAndSend.
         AccessibilityNodeInfo box = input[0] ? findEditable(root) : null;
-        AccessibilityNodeInfo send = sendButton(root);
-// Menus with an input box are ready at once. Final messages (no input box) must hold still for
-// the Screen Stability time first, so a half-drawn "Connection probl" is never read as the result.
-boolean complete = send != null && input[0] && box != null;
-          if (!complete) {
-            long nowMs = System.currentTimeMillis();
-            if (!text.equals(pendingText)) {
-                pendingText = text; // maybe half drawn: it must stay the same for a short while
-                pendingSince = nowMs;
-                handler.postDelayed(scan, Math.max(20, stabilityMs)); // look again as soon as it has settled
-                return;
+        AccessibilityNodeInfo send = progress ? null : sendButton(root);
+
+        synchronized (readLock) {
+            if (seq < appliedSeq) return; // a newer read already finished
+            appliedSeq = seq;
+            if (!text.equals(lastLogged)) {
+                lastLogged = text;
+                Log.d(TAG, "USSD window input=" + input[0] + " progress=" + progress + " text=" + text.replace('\n', ' '));
             }
-            if (nowMs - pendingSince < stabilityMs) {
-                handler.postDelayed(scan, Math.max(20, stabilityMs - (nowMs - pendingSince)));
-                return;
+            if (progress) { progressSeen = true; pendingText = ""; return; }
+            if (text.equals(lastText)) return;
+
+            if (!(send != null && input[0] && box != null)) {
+                long now = System.currentTimeMillis();
+                if (!text.equals(pendingText)) {
+                    pendingText = text;
+                    pendingSince = now;
+                    handler.postDelayed(scan, Math.max(20, stabilityMs));
+                    return;
+                }
+                if (now - pendingSince < stabilityMs) {
+                    handler.postDelayed(scan, Math.max(20, stabilityMs - (now - pendingSince)));
+                    return;
+                }
             }
+            pendingText = "";
+            lastText = text;
+            cachedBox = box;
+            cachedSend = send;
+            cachedFor = text;
+            events.offer(new Dialog(text, input[0]));
         }
-        pendingText = "";
-        lastText = text;
-        cachedBox = box;
-        cachedSend = send;
-        cachedFor = text;
-        events.offer(new Dialog(text, input[0]));
     }
+
     // True when a USSD window is on screen right now
     public boolean windowOpen() {
         return phoneRoot() != null;
@@ -626,13 +658,31 @@ boolean complete = send != null && input[0] && box != null;
     }
         // True when a USSD dialog (menu, message or progress window) is really on screen
     private boolean dialogShowing(AccessibilityNodeInfo r) {
+        return checkDialog(r, false);
+    }
+
+    // Reads the window once. With skipNotice, phone popups that are not USSD replies are rejected.
+    private boolean checkDialog(AccessibilityNodeInfo r, boolean skipNotice) {
         if (r == null) return false;
-        if (byId(r, "android:id/button1") != null || byId(r, "android:id/button2") != null) return true;
-        if (findEditable(r) != null) return true;
         StringBuilder sb = new StringBuilder();
-        walk(r, sb, new boolean[] { false });
+        boolean[] found = { false, false }; // input box, dialog button
+        inspect(r, sb, found);
         String norm = sb.toString().replace('\n', ' ').trim().toLowerCase(Locale.ROOT);
-        return !norm.isEmpty() && PROGRESS.matcher(norm).matches();
+        if (skipNotice && !found[0] && PHONE_NOTICE.matcher(norm).find()) return false;
+        return found[0] || found[1] || (!norm.isEmpty() && PROGRESS.matcher(norm).matches());
+    }
+
+    private void inspect(AccessibilityNodeInfo n, StringBuilder sb, boolean[] found) {
+        if (n == null) return;
+        String id = n.getViewIdResourceName();
+        if ("android:id/button1".equals(id) || "android:id/button2".equals(id)) found[1] = true;
+        String cls = n.getClassName() == null ? "" : n.getClassName().toString();
+        if (cls.endsWith("EditText") || n.isEditable()) found[0] = true;
+        else if (!cls.endsWith("Button") && n.getText() != null && n.getChildCount() == 0
+                 && !isButtonWord(n.getText().toString())) {
+            sb.append(n.getText()).append('\n');
+        }
+        for (int i = 0; i < n.getChildCount(); i++) inspect(n.getChild(i), sb, found);
     }
     // True when a USSD dialog is on screen right now
     public boolean ussdDialogShowing() {

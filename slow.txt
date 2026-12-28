@@ -1,0 +1,28 @@
+12-28 23:01:46.614 D/AutoBingwa( 7802): SLOW window lookup part activeRoot 176ms
+12-28 23:01:47.369 D/AutoBingwa( 7802): SLOW window lookup part activeRoot 263ms
+12-28 23:01:47.371 D/AutoBingwa( 7802): SLOW window lookup 264ms
+12-28 23:01:48.719 D/AutoBingwa( 7802): SLOW window lookup 340ms
+12-28 23:01:48.988 D/AutoBingwa( 7802): SLOW window lookup part dialogShowing 231ms
+12-28 23:01:48.988 D/AutoBingwa( 7802): SLOW window lookup 239ms
+12-28 23:01:49.730 D/AutoBingwa( 7802): SLOW window lookup part activeRoot 207ms
+12-28 23:01:50.017 D/AutoBingwa( 7802): SLOW window lookup part dialogShowing 287ms
+12-28 23:01:50.017 D/AutoBingwa( 7802): SLOW window lookup 494ms
+12-28 23:01:50.445 D/AutoBingwa( 7802): SLOW window lookup 217ms
+12-28 23:01:50.882 D/AutoBingwa( 7802): SLOW window lookup part activeRoot 174ms
+12-28 23:01:51.091 D/AutoBingwa( 7802): SLOW window lookup part dialogShowing 209ms
+12-28 23:01:51.091 D/AutoBingwa( 7802): SLOW window lookup 383ms
+12-28 23:01:51.825 D/AutoBingwa( 7802): SLOW window lookup part windowRoot 462ms
+12-28 23:01:51.999 D/AutoBingwa( 7802): SLOW window lookup 768ms
+12-28 23:01:54.505 D/AutoBingwa( 7802): SLOW window lookup part dialogShowing 152ms
+12-28 23:01:54.620 D/AutoBingwa( 7802): SLOW window lookup 377ms
+12-28 23:01:56.262 D/AutoBingwa( 7802): SLOW window lookup 240ms
+12-28 23:01:57.451 D/AutoBingwa( 7802): SLOW window lookup part windowRoot 174ms
+12-28 23:01:57.476 D/AutoBingwa( 7802): SLOW window lookup 230ms
+12-28 23:01:58.198 D/AutoBingwa( 7802): SLOW window lookup part windowRoot 165ms
+12-28 23:01:58.491 D/AutoBingwa( 7802): SLOW window lookup part activeRoot2 283ms
+12-28 23:01:58.575 D/AutoBingwa( 7802): SLOW window lookup 571ms
+12-28 23:01:58.881 D/AutoBingwa( 7802): SLOW window lookup part activeRoot 204ms
+12-28 23:01:59.130 D/AutoBingwa( 7802): SLOW window lookup part dialogShowing 248ms
+12-28 23:01:59.130 D/AutoBingwa( 7802): SLOW window lookup 453ms
+12-28 23:05:41.121 D/AutoBingwa( 7802): SLOW window lookup 229ms
+12-28 23:06:12.911 D/AutoBingwa( 7802): SLOW window lookup 244ms

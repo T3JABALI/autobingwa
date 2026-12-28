@@ -406,7 +406,9 @@ static void setRunning(Context c, boolean on) {
     static JSONObject state(Context c) {
         synchronized (LOCK) {
             JSONArray log = new JSONArray();
-            try { log = new JSONArray(sp(c).getString("diag", "[]")); } catch (Exception ignored) { }
+            if (!UssdFlow.busy) {
+                try { log = new JSONArray(sp(c).getString("diag", "[]")); } catch (Exception ignored) { }
+            }
             JSONArray a = load(c);
             JSONArray out = new JSONArray();
             int finished = 0;
@@ -420,7 +422,7 @@ static void setRunning(Context c, boolean on) {
                     if (opened >= MAX_OPEN) continue;
                     opened++;
                 } else {
-                    if (finished >= (UssdFlow.busy ? 20 : MAX_SYNC)) continue;
+                    if (finished >= (UssdFlow.busy ? 5 : MAX_SYNC)) continue;
                     finished++;
                 }
                 try { out.put(new JSONObject(o.toString())); } catch (Exception ignored) { }
@@ -1320,10 +1322,9 @@ int attempt = 0;
         boolean switchedAlt = false; // the offer may be swapped for its alternative only once per payment
         JSONArray carry = startTx.optInt("pendingRetries", 0) + startTx.optInt("failedRetries", 0) > 0
             ? copyOf(startTx.optJSONArray("responses")) : new JSONArray(); // screens and notes from a dial that was abandoned
-      carry.put(resp("-", "Started " + (t0 - startTx.optLong("createdAt", t0)) + " ms after the payment was queued"));
-          carry.put(resp("-", "SIM check: offer=" + offer.optString("execSim", "not set")
-    + ", settings=" + cfg.optString("bingwaSim", "not set")
-    + ", using=" + simName));
+        Log.d(TAG, "SIM check: offer=" + offer.optString("execSim", "not set")
+            + ", settings=" + cfg.optString("bingwaSim", "not set")
+            + ", using=" + simName);
       boolean ok = false;
         boolean alreadyRec = false;
         String kind = "failed"; // ok | failed (nothing bought) | pending (may have sold) | stop (retrying cannot help)

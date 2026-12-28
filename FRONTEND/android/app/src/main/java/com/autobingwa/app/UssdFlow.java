@@ -498,7 +498,7 @@ private static final long FINAL_EXTRA_MS = 10_000;
         UssdAccessibilityService.events.clear();
         add(responses, "-", "Dialing " + first + " on " + simName(ctx, slot)
             + (handleForSlot(ctx, slot) == null ? ", phone default used" : ""));
-    add(responses, "-", simMap(ctx, slot));
+   
             dial(ctx, slot, first);
                 if (steps.length == 0) lastStepSent = true;
         String sent = first;
