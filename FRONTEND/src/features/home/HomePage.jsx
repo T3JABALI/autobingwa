@@ -1490,6 +1490,7 @@ const selSet = useMemo(() => new Set(sel), [sel])
                     <div className="hm-mva-chart">
 <GlowChart
   uid="home-mva"
+  showValues
   hidden={hide}
   height={141}
                         labels={WEEKDAYS}

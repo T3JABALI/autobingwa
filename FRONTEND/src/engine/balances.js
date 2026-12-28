@@ -4,6 +4,7 @@ const COMM_KEY = 'ab:commission:snaps'
 const USED_KEY = 'ab:airtime:used'
 const BAL_KEY = 'ab:airtime:balance'
 const ADJ_KEY = 'ab:commission:adjust'
+
 function read(key, fallback) {
   try {
     const v = JSON.parse(localStorage.getItem(key) || 'null')
@@ -98,8 +99,7 @@ export function parseCommission(text) {
   return m ? toNumber(m[1]) : null
 }
 
-// Keeps every message of the current week. Older days are squeezed to one message per day
-// (that day's last total), which gives the same daily values in almost no space. No limit on days.
+// Keeps every message of the current week. Older days are squeezed to one message per day.
 function compact(snaps, now) {
   const ws = startOfWeek(now)
   const olderDays = new Map()
@@ -128,14 +128,15 @@ export function commissionThisWeek(now = Date.now()) {
   return last && last.t >= startOfWeek(now) ? last.total : 0
 }
 
-// Seven values, Sun to Sat. A day's value is how much the weekly total grew that day.
+// Seven values, Sun to Sat. Each day starts at 0 and counts only what the app saw.
 // Days that have not happened yet are null, so the chart stops at today.
 export function commissionByDay(now = Date.now()) {
-  // the highest total Safaricom reported on each day
-  const best = {}
+  const best = {} // highest total on each day
+  const low = {}  // lowest total on each day
   for (const s of read(COMM_KEY, [])) {
     const day = startOfDay(s.t)
     best[day] = Math.max(best[day] || 0, s.total)
+    low[day] = day in low ? Math.min(low[day], s.total) : s.total
   }
 
   const ws = startOfWeek(now)
@@ -145,19 +146,19 @@ export function commissionByDay(now = Date.now()) {
 
   for (const day of Object.keys(best).map(Number).sort((a, b) => a - b)) {
     const total = best[day]
-    let earned = 0
-    if (prev !== null) {
-      if (total >= prev) earned = total - prev          // normal day
-      else if (total < prev / 2) earned = total         // Safaricom restarted its week
-      else continue                                     // old message, ignore it
-    }
-    prev = total
+    const usedYesterday = prev !== null && startOfDay(day - 1) === prev.day
+    let earned
+    if (!usedYesterday) earned = total - low[day]             // first day, or after a gap
+    else if (total >= prev.total) earned = total - prev.total // normal day
+    else if (total < prev.total / 2) earned = total           // Safaricom restarted its week
+    else continue                                             // old message, ignore it
+    prev = { day, total }
     if (day >= ws && day < ws + 7 * 86400000) values[new Date(day).getDay()] = round2(earned)
   }
 
   return { values: values.map((v, i) => (i > today ? null : v)), today }
 }
-// One-time repair: gives the week's missing commission back to the day it was lost on
+
 // One-time cleanup: removes the old "healing" amounts that put the whole week's total on one day
 export function healCommissionWeek(now = Date.now()) {
   const ws = startOfWeek(now)

@@ -20,7 +20,8 @@ function scale(max) {
 const short = (v) =>
   v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : Number.isInteger(v) ? String(v) : String(+v.toFixed(1))
 const val = (v) => Math.max(0, Number(v) || 0)
-
+// Full number up to 10,000, then 10k, 10.1k and so on
+const label = (v) => (v >= 10000 ? short(v) : v.toLocaleString('en-KE', { maximumFractionDigits: 1 }))
 const curve = (pts) =>
   pts.reduce((d, [px, py], i) => {
     if (i === 0) return `M${px},${py}`
@@ -125,17 +126,17 @@ export function GlowChart({ series = [], labels = [], upto = -1, from = 0, highl
               {pts.length > 1 && (
                 <path d={line} style={{ fill: 'none', stroke: s.color, strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' }} />
               )}
-              {pts.map(([px, py], j) => (
-                               <g key={j}>
-                  <circle cx={px} cy={py} r="7" style={{ fill: s.color, opacity: 0.22 }} />
-                  <circle cx={px} cy={py} r="3.2" style={{ fill: 'var(--bg)', stroke: s.color, strokeWidth: 1.8 }} />
-                  {showValues && !hidden && k === 0 && val(s.values[from + j]) > 0 && (
-                    <text x={px} y={Math.max(9, py - 9)} textAnchor="middle" style={{ ...txt, fill: 'var(--text)', fontWeight: 700 }}>
-                      {short(val(s.values[from + j]))}
-                    </text>
-                  )}
-                </g>
-              ))}
+  {pts.map(([px, py], j) => (
+  <g key={j}>
+    <circle cx={px} cy={py} r="7" style={{ fill: s.color, opacity: 0.22 }} />
+    <circle cx={px} cy={py} r="3.2" style={{ fill: 'var(--bg)', stroke: s.color, strokeWidth: 1.8 }} />
+    {showValues && !hidden && k === series.length - 1 && val(s.values[from + j]) > 0 && (
+      <text x={px} y={Math.max(9, py - 9)} textAnchor="middle" style={{ ...txt, fill: 'var(--text)', fontWeight: 700 }}>
+        {label(val(s.values[from + j]))}
+      </text>
+    )}
+  </g>
+))}
             </g>
           )
         })}

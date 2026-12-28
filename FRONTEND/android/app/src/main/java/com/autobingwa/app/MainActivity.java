@@ -175,6 +175,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        askUnrestricted();
         loop.removeCallbacks(keep);
         keepRendererAlive();
         // Coming back from the background (icon, recent apps or a wake): make sure the page is really there
@@ -203,5 +204,16 @@ public class MainActivity extends BridgeActivity {
                 }
             }, 3500);
         }
+    }
+
+    // Asks once to let the app run without battery limits
+    private void askUnrestricted() {
+        if (Build.VERSION.SDK_INT < 23) return;
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            if (pm == null || pm.isIgnoringBatteryOptimizations(getPackageName())) return;
+            startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                android.net.Uri.parse("package:" + getPackageName())));
+        } catch (Throwable ignored) { }
     }
 }

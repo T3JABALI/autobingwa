@@ -32,6 +32,7 @@ public class KeepAliveService extends Service {
     private ScheduledExecutorService pinger; // separate thread, so a slow network never delays the payment scan
         private ScheduledExecutorService cloud;  // heartbeat to the Connect backend
     private PowerManager.WakeLock wake;
+       private android.net.wifi.WifiManager.WifiLock wifi;
     private int ticks = 0; // counts scans, one every 10 seconds
     private String lastKey = "";
     private int wakeCount = 0;
@@ -65,7 +66,7 @@ public class KeepAliveService extends Service {
                 wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoBingwa:keepalive");
                 wake.setReferenceCounted(false);
             }
-            if (!wake.isHeld()) wake.acquire(WAKE_MS);
+            wake.acquire(WAKE_MS); // every call restarts the 6-hour timer
         } catch (Exception e) {
             Log.e("AutoBingwa", "wake lock", e);
         }
@@ -439,6 +440,15 @@ public class KeepAliveService extends Service {
         ensureAccessibility();
         AutoBingwaPlugin.lastBeat = System.currentTimeMillis(); // grace period after a start
                 holdCpu();
+                        if (wifi == null) {
+            android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager)
+                getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) {
+                wifi = wm.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "AutoBingwa:wifi");
+                wifi.setReferenceCounted(false);
+                wifi.acquire();
+            }
+        }
         SitelinkNative.startLoop(getApplicationContext()); // collects Sitelink orders after a restart too
         if (scanner == null) {
             scanner = Executors.newSingleThreadScheduledExecutor();
@@ -533,6 +543,8 @@ String key = (!auto || EngineCore.owns(getApplicationContext())) ? null : waitin
             Log.e("AutoBingwa", "wake release", e);
         }
         wake = null;
+                if (wifi != null && wifi.isHeld()) wifi.release();
+        wifi = null;
         super.onDestroy();
     }
 
