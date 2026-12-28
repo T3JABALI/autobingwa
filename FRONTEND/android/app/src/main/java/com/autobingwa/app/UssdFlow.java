@@ -676,8 +676,8 @@ add(responses, sent, d.text);
             }
                         // Before typing a phone number, check that the prompt is still on screen
             if (PHONE_STEP.matcher(value.trim()).matches()) {
-                nap(250);
                 UssdAccessibilityService now = UssdAccessibilityService.instance;
+                if (now != null && !d.text.equals(now.currentText())) nap(250);
                 if (now == null || !d.text.equals(now.currentText())) {
                     r.status = "ended_early";
                     r.safeRedial = true;
@@ -710,7 +710,6 @@ add(responses, sent, d.text);
             sentAt = System.currentTimeMillis();
                         if (i == steps.length - 1) lastStepSent = true;
             Log.d(TAG, "TIMING step " + i + " typed and sent in " + (sentAt - typeStart) + "ms");
-            nap(failureCheckDelayMs);
             // A step is typed ONCE. If no screen comes back, the timeout path redials safely
             // (nothing is bought before the last step). Typing again here could land on the next screen.
         }

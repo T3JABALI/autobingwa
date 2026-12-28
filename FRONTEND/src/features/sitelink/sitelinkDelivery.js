@@ -156,14 +156,14 @@ async function ensureNativeKey() {
   try {
     const me = await api('GET', '/sitelink/me')
     if (!me.store) return
-    const slot = 'sl-devkey:' + me.store.username
-    let key = localStorage.getItem(slot)
-    if (!key) {
-      const r = await api('POST', '/sitelink/devicekey')
-      key = r.key
-      localStorage.setItem(slot, key)
+    // Each phone has its own id, so its key never replaces another phone's key
+    let deviceId = localStorage.getItem('sl-device-id')
+    if (!deviceId) {
+      deviceId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)
+      localStorage.setItem('sl-device-id', deviceId)
     }
-    await AutoBingwa.saveSitelinkKey({ key })
+    const r = await api('POST', '/sitelink/devicekey', { deviceId })
+    await AutoBingwa.saveSitelinkKey({ key: r.key })
     keySent = true
   } catch (e) { /* an older build or offline: tried again on the next tick */ }
 }

@@ -204,6 +204,7 @@ if (text.isEmpty()) continue;
             s.cachedFor = "";
             s.pendingText = "";
             s.handler.removeCallbacks(s.poll); // never run two polling loops at once
+                       s.handler.removeCallbacks(s.lateScan);
             s.mainHandler.post(new Runnable() {
                 @Override public void run() { s.keyboardHidden(true); }
             });

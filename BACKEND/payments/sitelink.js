@@ -119,7 +119,10 @@ export async function initSitelinkTables(pool) {
     mode TEXT, number TEXT, reference TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
   await pool.query('ALTER TABLE sitelinks ADD COLUMN IF NOT EXISTS seen_at TIMESTAMPTZ')
   await pool.query('ALTER TABLE sitelinks ADD COLUMN IF NOT EXISTS device_key_hash TEXT')
-    await pool.query('ALTER TABLE sitelinks ADD COLUMN IF NOT EXISTS account_ref TEXT')
+     await pool.query(`CREATE TABLE IF NOT EXISTS sitelink_device_keys (
+    sitelink_id TEXT NOT NULL, device_id TEXT NOT NULL, key_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (sitelink_id, device_id))`)
+  await pool.query('ALTER TABLE sitelinks ADD COLUMN IF NOT EXISTS account_ref TEXT')
   await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS sitelinks_account_ref ON sitelinks (account_ref) WHERE account_ref IS NOT NULL')
   await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS queued_at TIMESTAMPTZ')
   await pool.query('ALTER TABLE sitelink_orders ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ')
@@ -475,7 +478,15 @@ export function mountSitelinkRoutes(ctx) {
       const s = await getStore(req.agent.id)
       if (!s) return res.status(404).json({ error: 'Create your store first.' })
       const key = crypto.randomBytes(24).toString('hex')
-      await pool.query('UPDATE sitelinks SET device_key_hash=$2 WHERE id=$1', [s.id, sha(key)])
+      const deviceId = String((req.body && req.body.deviceId) || '').slice(0, 64)
+      if (deviceId) {
+        await pool.query(`INSERT INTO sitelink_device_keys (sitelink_id, device_id, key_hash) VALUES ($1,$2,$3)
+          ON CONFLICT (sitelink_id, device_id) DO UPDATE SET key_hash=EXCLUDED.key_hash, created_at=now()`,
+          [s.id, deviceId, sha(key)])
+      } else {
+        // older app versions send no device id
+        await pool.query('UPDATE sitelinks SET device_key_hash=$2 WHERE id=$1', [s.id, sha(key)])
+      }
       res.json({ key })
     } catch (e) { console.error('sitelink devicekey', e); res.status(500).json(FAIL) }
   })
@@ -486,7 +497,8 @@ export function mountSitelinkRoutes(ctx) {
     try {
       const key = str(req.headers['x-sitelink-key'], 100)
       if (!/^[0-9a-f]{48}$/.test(key)) return res.status(401).json({ error: 'Bad key.' })
-      const s = (await pool.query('SELECT * FROM sitelinks WHERE device_key_hash=$1', [sha(key)])).rows[0]
+      const s = (await pool.query(`SELECT * FROM sitelinks WHERE device_key_hash=$1
+        OR id IN (SELECT sitelink_id FROM sitelink_device_keys WHERE key_hash=$1)`, [sha(key)])).rows[0]
       if (!s) return res.status(401).json({ error: 'Bad key.' })
       req.store = s
       next()

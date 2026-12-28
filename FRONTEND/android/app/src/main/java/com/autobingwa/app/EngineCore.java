@@ -1145,7 +1145,6 @@ private static void disarm(Waiter w) {
         }
                 // The steps are over and the screens are saved: never leave the window open
         closeUssdDialog();
-        Thread.sleep(300);
         if (err[0] != null) {
             if (err[0] instanceof Exception) throw (Exception) err[0];
             throw new Exception(err[0]);
