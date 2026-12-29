@@ -270,7 +270,7 @@ async function buildSnapshot() {
       phone: t.phone || '',
       amt: Number(t.amount) || 0,
       offer: t.offerName || '',
-      st: t.status,
+      st: t.status === 'Completed' && t.verify === 'unverified' ? 'Unverified' : t.status,
       ts: new Date(t.createdAt).toISOString(),
       msg: t.rawMessage || '',
       ussd: t.ussd || '',

@@ -830,13 +830,37 @@ private static void disarm(Waiter w) {
             return true;
         }
         JSONObject hit = row(ctx, id);
-        if (hit == null || !"Completed".equals(hit.optString("status"))) return false;
+        if (hit == null) return false;
+        if ("Processing".equals(hit.optString("status"))) {
+            recheckInactive(ctx.getApplicationContext(), id, hit.optLong("startedAt", 0), text);
+            return false;
+        }
+        if (!"Completed".equals(hit.optString("status"))) return false;
         JSONArray rs = copyOf(hit.optJSONArray("responses"));
         rs.put(resp("SMS", text));
         if (!queueTopUp(ctx, id, rs)) {
             update(ctx, id, obj("status", "Failed", "outcome", "failed", "responses", rs));
         }
         return true;
+    }
+        // Looks again until the payment is saved, and reopens it if it ended as Completed
+    private static void recheckInactive(final Context c, final String id, final long startedAt, final String text) {
+        WRITER.schedule(new Runnable() {
+            @Override public void run() {
+                JSONObject r = row(c, id);
+                if (r == null || r.optLong("startedAt", 0) != startedAt) return; // a new attempt has started
+                String s = r.optString("status");
+                if ("Processing".equals(s)) {
+                    recheckInactive(c, id, startedAt, text);
+                } else if ("Completed".equals(s)) {
+                    JSONArray rs = copyOf(r.optJSONArray("responses"));
+                    rs.put(resp("SMS", text));
+                    if (!queueTopUp(c, id, rs)) {
+                        update(c, id, obj("status", "Failed", "outcome", "failed", "responses", rs));
+                    }
+                }
+            }
+        }, 3, TimeUnit.SECONDS);
     }
     // Safaricom sometimes reports the sale as a popup after the app has stopped waiting
     private static final Pattern LATE_SOLD = Pattern.compile(

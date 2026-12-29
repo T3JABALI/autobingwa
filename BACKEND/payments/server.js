@@ -432,7 +432,7 @@ function cleanOffer(o) {
 function cleanSnapshot(s = {}) {
   const recent = (Array.isArray(s.recent) ? s.recent : []).slice(0, 60).map((t) => ({
     id: str(t.id, 64), name: str(t.name, 80), phone: str(t.phone, 20), amt: num(t.amt), offer: str(t.offer, 80),
-    st: ['Completed', 'Failed', 'Pending', 'Processing', 'Scheduled', 'Unmatched', 'Paused', 'Skipped'].includes(t.st) ? t.st : 'Pending',
+    st: ['Completed', 'Unverified', 'Failed', 'Pending', 'Processing', 'Scheduled', 'Unmatched', 'Paused', 'Skipped'].includes(t.st) ? t.st : 'Pending',
     ts: Number.isFinite(Date.parse(t.ts)) ? new Date(t.ts).toISOString() : new Date().toISOString(),
     msg: str(t.msg, 600), ussd: str(t.ussd, 200), resp: str(t.resp, 4000),
   }))
@@ -902,7 +902,7 @@ app.post('/portal/tx/:id/reschedule', portalLimit(200), async (req, res) => {
 
 app.delete('/portal/tx/:id', portalLimit(200), async (req, res) => {
   try {
-    const t = await txTarget(req, res, ['Completed', 'Failed', 'Pending', 'Scheduled', 'Unmatched', 'Paused', 'Skipped'])
+    const t = await txTarget(req, res, ['Completed', 'Unverified', 'Failed', 'Pending', 'Scheduled', 'Unmatched', 'Paused', 'Skipped'])
     if (!t) return
     await queueCmd(t.d.id, 'tx_delete', { txId: t.txId })
        await pool.query('INSERT INTO portal_tx_deleted (device_id,tx_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [String(t.d.id), t.txId])

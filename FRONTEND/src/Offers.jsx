@@ -25,6 +25,11 @@ export const catOf = (o) => {
   if (/tunukiwa/.test(s)) return 'TUNUKIWA'
   return 'DATA'
 }
+// Smart plans show only the first step, e.g. *544#
+export const maskUssd = (u) => {
+  const m = String(u || '').match(/^\*\d+/)
+  return m ? `${m[0]}#` : ''
+}
 const CAT_PATHS = {
   DATA: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></>,
   MINUTES: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />,
@@ -161,7 +166,7 @@ const OfferCard = memo(function OfferCard({ o, menuOpen, menuDir, onToggle, onMe
 
       <div className="of-mid">
         <span className="of-price">KES {o.price}</span>
-        <code className="of-ussd">{o.ussd}</code>
+        <code className="of-ussd">{o.smart ? maskUssd(o.ussd) : o.ussd}</code>
       </div>
 
       {stale && (
@@ -188,7 +193,7 @@ const OfferCard = memo(function OfferCard({ o, menuOpen, menuDir, onToggle, onMe
               <div className={`of-pop ${menuDir || 'down'}`}>
                 <button onClick={() => onSheet('settings', o)}><span><Icon name="gear" /></span> Settings</button>
                 <button onClick={() => onSheet('edit', o)}><span><Icon name="edit" /></span> Edit</button>
-                <button onClick={() => onCopy(o)}><span><Icon name="copy" /></span> Copy USSD</button>
+                {!o.smart && <button onClick={() => onCopy(o)}><span><Icon name="copy" /></span> Copy USSD</button>}
                 <button onClick={() => onSheet('window', o)}><span><Icon name="timer" /></span> Time Window</button>
                 <button onClick={() => onSheet('signature', o)}><span><FingerprintIcon size={18} /></span> Signature</button>
                 <button onClick={() => onSheet('reply', o)}><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg></span> Auto Reply</button>
@@ -524,7 +529,7 @@ function EditSheet({ start, offers, onClose, onSave }) {
 
       <label className="field"><span>USSD code</span>
         <input
-          value={f.ussd}
+          value={ussdLocked ? maskUssd(f.ussd) : f.ussd}
           onChange={(e) => set('ussd', e.target.value)}
           placeholder="*180*5*2*AB*1*1#"
           readOnly={ussdLocked}
@@ -866,10 +871,7 @@ function SignatureSheet({ start, onClose, onSave }) {
     })
   }
 
-  async function copySig() {
-    const ok = await copyText(JSON.stringify(sig))
-    setMsg(ok ? 'Signature copied. Paste it as sig: on this plan in smartCatalog.js.' : 'Could not copy the signature.')
-  }
+
 
   const rows = sig
     ? sig.steps.map((s, i) => {
@@ -902,7 +904,7 @@ function SignatureSheet({ start, onClose, onSave }) {
       <p className="of-hint">
         The signature remembers what each step of this offer should contain, so it still buys the right plan if Safaricom reorders the menu.
       </p>
-      <p className="of-hint"><b>{start.name}</b> · <code>{start.ussd}</code></p>
+      <p className="of-hint"><b>{start.name}</b> · <code>{smart ? maskUssd(start.ussd) : start.ussd}</code></p>
 
       {locked ? (
         <p className="of-hint"><VerifiedBadge /> This is a verified Smart plan. Its signature is built in and locked.</p>
@@ -910,7 +912,7 @@ function SignatureSheet({ start, onClose, onSave }) {
         <>
           {smart && !saved && (
             <p className="of-hint">
-              This plan has no saved signature yet. Learn it once here. Then copy it into the catalog so every user gets it.
+              This plan has no saved signature yet. Learn it once here.
             </p>
           )}
           <div className="switch-row">
@@ -930,8 +932,14 @@ function SignatureSheet({ start, onClose, onSave }) {
           </p>
         </>
       )}
+      {smart && learned && learned.signature.complete && (
+        <p className="of-hint">Signature learned. Tap Save signature to keep it.</p>
+      )}
+      {smart && learned && !learned.signature.complete && (
+        <p className="of-hint">Some steps could not be matched, so this signature cannot be saved. Try learning again.</p>
+      )}
 
-      {sig && (
+      {sig && !smart && (
         <>
           <b>{learned ? 'Steps found' : 'Saved steps'}</b>
           <ol className="of-steps">
@@ -948,7 +956,7 @@ function SignatureSheet({ start, onClose, onSave }) {
         </>
       )}
 
-      {learned && (
+      {learned && !smart && (
         <details>
           <summary>What the phone showed at each step</summary>
           {learned.screens.map((s, i) => (
@@ -957,9 +965,7 @@ function SignatureSheet({ start, onClose, onSave }) {
         </details>
       )}
 
-      {smart && sig && (
-        <button className="btn ghost of-learn" onClick={copySig}>Copy signature</button>
-      )}
+  
 
       {msg && <p className="of-hint">{msg}</p>}
       {err && <p className="err">{err}</p>}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { smartOffers as BUNDLED, GROUPS as BUNDLED_GROUPS } from './smartCatalog.js'
 import { loadCatalog, cachedCatalog } from './catalog.js'
 import VerifiedBadge from '../home/VerifiedBadge.jsx'
-import { CatIcon, catOf } from '../../Offers.jsx'
+import { CatIcon, catOf, maskUssd } from '../../Offers.jsx'
 import { engine } from '../../engine/index.js'
 
 const t12 = (v) => {
@@ -183,7 +183,7 @@ export default function SmartPlans({ owned = [], onDownload = () => {} }) {
           </div>
           <div className="sp-price">KES {o.safPrice}</div>
             <div className="sp-meta">
-            <code className="sp-ussd">{o.ussd}</code>
+            <code className="sp-ussd">{maskUssd(o.ussd)}</code>
             {o.tw && o.tw.on && (
               <span className="sp-time">
                 <span className="sp-hg" aria-hidden="true">⏳</span>
@@ -214,7 +214,7 @@ export default function SmartPlans({ owned = [], onDownload = () => {} }) {
                 {pick.name} <VerifiedBadge />
               </h3>
               <small className="muted-line">
-                {pick.ussd} · Safaricom price KES {pick.safPrice} (locked)
+                {maskUssd(pick.ussd)} · Safaricom price KES {pick.safPrice} (locked)
               </small>
               {pick.tw && pick.tw.on && (
                 <small className="muted-line">

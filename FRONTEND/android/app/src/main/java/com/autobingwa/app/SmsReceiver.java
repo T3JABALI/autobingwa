@@ -96,7 +96,8 @@ public class SmsReceiver extends BroadcastReceiver {
                 || lower.contains("thank you for choosing safaricom")
                 || lower.contains("recommendation failed")
                 || lower.contains("submitted successfully")
-                || lower.contains("already been recommended");
+                || lower.contains("already been recommended")
+                || lower.contains("line is inactive");
         boolean keep = fromSender || payment || commission;
         Log.d(TAG, "SMS from '" + sender + "' keep=" + keep + " payment=" + payment + " commission=" + commission);
         if (!keep) return;

@@ -62,7 +62,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const money=n=>Number(n).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2});
 const ago=m=>m<1?'Just now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.floor(m/1440)+'d ago';
 const ini=n=>String(n).trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
-const TONE={Completed:'ok',Failed:'bad',Pending:'wn',Scheduled:'wn',Processing:'wn',Paused:'wn',Skipped:'wn',Unmatched:'bad'};
+const TONE={Completed:'ok',Unverified:'wn',Failed:'bad',Pending:'wn',Scheduled:'wn',Processing:'wn',Paused:'wn',Skipped:'wn',Unmatched:'bad'};
 const S={page:'home',more:null,dev:'d1',f:'All',hide:false,tx:null,td:null,tp:null,pc:'ALL',pm:null,pf:null,wf:null,sg:null,theme:ls.get('theme','system')};
 S.q='';S.qr=null;S.th=null;S.thDev='';
 const dev=()=>DB.devices.find(d=>d.id===S.dev)||DB.devices[0]||{id:'',name:'No phone connected',online:false,portalOn:false,running:false,air:0,used:0,tok:0,bat:0,chg:false,com:0,ok:0,failed:0};
@@ -139,7 +139,7 @@ const txMatch=(t,q)=>{q=q.trim().toLowerCase();if(!q)return true;const raw=q.rep
 const hist=()=>S.th&&S.thDev===dev().id?S.th:DB.tx;
 const txRows=()=>{const q=S.q.trim(),base=q&&S.qr?S.qr:hist(),rows=base.filter(x=>x.dev===dev().id&&(S.f==='All'||x.st===S.f)&&txMatch(x,q));return rows.map(txRow).join('')||`<p class="mu c">${q?'No transactions match "'+esc(q)+'".':'No transactions here.'}</p>`};
 function txPage(){if(S.tx&&cur())return txDetail();const t=DB.tx.filter(x=>x.dev===dev().id&&(S.f==='All'||x.st===S.f));
-return `<h1 class="h2" style="margin-bottom:2px">Transactions</h1><p class="mu">${esc(dev().name)}</p><input id="tq" class="in" type="search" inputmode="search" autocomplete="off" placeholder="Search name, phone or M-Pesa code" value="${esc(S.q)}" style="margin:10px 0 12px"><div class="chips">${['All','Completed','Pending','Scheduled','Failed'].map(f=>`<button class="chip${S.f===f?' on':''}" data-a="f" data-f="${f}">${f}</button>`).join('')}</div><div id="txl">${txRows()}</div>`}
+return `<h1 class="h2" style="margin-bottom:2px">Transactions</h1><p class="mu">${esc(dev().name)}</p><input id="tq" class="in" type="search" inputmode="search" autocomplete="off" placeholder="Search name, phone or M-Pesa code" value="${esc(S.q)}" style="margin:10px 0 12px"><div class="chips">${['All','Completed','Unverified','Pending','Scheduled','Failed'].map(f=>`<button class="chip${S.f===f?' on':''}" data-a="f" data-f="${f}">${f}</button>`).join('')}</div><div id="txl">${txRows()}</div>`}
 function txDetail(){const t=cur(),box=(l,k)=>`<div class="card"><div class="flex" style="margin:0"><small class="grow">${l}</small><button class="ib" style="width:34px;height:34px" data-a="copy" data-k="${k}" aria-label="Copy ${l}">${ic('copy',16)}</button></div><div class="pre">${esc(t[k])}</div></div>`;
 return `<div class="flex"><button class="ib" data-a="back" aria-label="Back">${ic('back')}</button><h1 class="h2" style="margin:0">Transaction</h1></div>
 <div class="flex"><span class="pill" style="--c:var(--${TONE[t.st]||'tx'})">${t.st}</span><small class="grow r">${ago(t.m)}</small></div>

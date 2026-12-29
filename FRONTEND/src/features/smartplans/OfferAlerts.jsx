@@ -3,7 +3,7 @@ import { loadCatalog, cachedCatalog } from './catalog.js'
 import { engine } from '../../engine/index.js'
 import { learnSignature, ussdServiceEnabled, isNative } from '../../engine/native.js'
 import { loadConfig } from '../../engine/config.js'
-
+import { maskUssd } from '../../Offers.jsx'
 const noWindow = () => ({ on: false, from: '06:00', until: '22:00', altId: '', notify: false, msg: '' })
 
 // Same test the Smart Data Plans page uses to show its Update button
@@ -126,7 +126,7 @@ export function LearnSheet({ Sheet, ids, offers, onSave, onFind, onClose }) {
         </>
       }
     >
-      <p className="of-hint"><b>{o.name}</b> · KES {o.price}<br /><code>{o.ussd}</code></p>
+      <p className="of-hint"><b>{o.name}</b> · KES {o.price}<br /><code>{o.smart ? maskUssd(o.ussd) : o.ussd}</code></p>
       <p className="of-hint">Nothing is bought. Stop automation first and keep the phone unlocked.</p>
       {good && <p className="of-hint" role="status">All steps were found. Save to continue.</p>}
       {err && <p className="err" role="alert">{err}</p>}
@@ -134,7 +134,7 @@ export function LearnSheet({ Sheet, ids, offers, onSave, onFind, onClose }) {
         <button className="btn ghost" onClick={() => onFind(o)}>Find what your SIM sells</button>
       )}
       {err && o.smart && <p className="of-hint">This is a Smart plan. Skip it for now and tap Update once AutoBingwa publishes the new path.</p>}
-      {res && (
+      {res && !o.smart && (
         <details>
           <summary>What the phone showed</summary>
           {res.screens.map((s, n) => (

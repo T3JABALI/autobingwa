@@ -384,7 +384,7 @@ export function createEngine({
     // 10 minutes with no success SMS: Unverified
     store
       .list()
-      .filter((t) => t.verify === 'awaiting' && now() - (t.verifySince || 0) >= UNVERIFIED_AFTER_MS)
+      .filter((t) => t.status === 'Completed' && t.verify === 'awaiting' && now() - (t.verifySince || 0) >= UNVERIFIED_AFTER_MS)
       .forEach((t) => {
         const done = store.update(t.id, {
           verify: 'unverified',
