@@ -9,6 +9,7 @@ import FingerprintIcon from './features/home/FingerprintIcon.jsx'
 import Icon from './features/ui/Icons.jsx'
 import { useBackHandler } from './features/ui/useBack.js'
 import { Select, TimeField } from './features/ui/Pickers.jsx'
+import FindOffers from './FindOffers.jsx'
 const CATS = ['ALL', 'DATA', 'TUNUKIWA', 'MINUTES', 'SMS']
 const PICK = ['DATA', 'MINUTES', 'SMS', 'TUNUKIWA'] // the four categories an offer can be added under
 const DEFAULT_NOTIFY = 'Hi {name}, your {offer} has been sent. Thank you for buying!'
@@ -371,11 +372,20 @@ export default function Offers({ offers = [], onSave = () => {}, onDelete = () =
         />
       ))}
 
-      <button className="fab" aria-label="Add offer" onClick={() => setSheet({ type: 'edit', offer: blank() })}>
+      <button className="fab" aria-label="Add offer" onClick={() => setSheet({ type: 'choose' })}>
         <span className="fab-plus">+</span>
         <span>ADD OFFER</span>
       </button>
-
+      {sheet && sheet.type === 'choose' && (
+        <Sheet title="Add offer" onClose={() => setSheet(null)}
+          footer={<button className="btn ghost" onClick={() => setSheet(null)}>Cancel</button>}>
+          <button className="btn" onClick={() => setSheet({ type: 'edit', offer: blank() })}>Add new offer</button>
+          <button className="btn ghost" onClick={() => setSheet({ type: 'find' })}>Find what your SIM sells</button>
+        </Sheet>
+      )}
+      {sheet && sheet.type === 'find' && (
+        <FindOffers Sheet={Sheet} blank={blank} offers={offers} onSave={onSave} onClose={() => setSheet(null)} />
+      )}
       {sheet && sheet.type === 'edit' && (
         <EditSheet start={sheet.offer} offers={offers} onClose={() => setSheet(null)} onSave={save} />
       )}

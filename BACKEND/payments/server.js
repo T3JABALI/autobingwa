@@ -95,7 +95,8 @@ async function initDb() {
             await initSupportTables(pool)
                   await initSitelinkTables(pool)
           await initSmsTables(pool)
-                  dbReady = true
+    await pool.query('CREATE TABLE IF NOT EXISTS ussd_paths (id INT PRIMARY KEY, paths JSONB NOT NULL)')
+          dbReady = true
     console.log('Database ready')
   } catch (e) {
     console.error('Database init failed, retrying in 10s:', e.message)
@@ -1561,6 +1562,42 @@ app.get('/tokens/mpesa/paid', async (req, res) => {
   } catch (e) {
     console.error('paid list', e)
     res.status(500).json({ error: 'Could not check your payments.' })
+  }
+})
+/* ================= USSD PATHS ("Find what your SIM sells") ================= */
+const path = (cat, label, ussd, hours = '') => ({ cat, label, ussd, hours })
+const DEFAULT_PATHS = [
+  path('DATA', 'Bingwa data', '*180*5*2*AB*{pick}*1#'),
+  path('DATA', 'Monthly data', '*180*5*2*AB*0*{pick}*1#'),
+  path('MINUTES', 'Minutes', '*544*8*2*AB*2*2*00*13*8*{pick}*1#', '11pm to 7pm | 20,50'),
+  path('MINUTES', 'Minutes', '*444*#*3*1*AB*{pick}*2*1#'),
+  path('MINUTES', 'Minutes', '*544*98*14*7*8*1*1*AB*1*00*98*14*8*{pick}*1*1#', '7pm to 11pm'),
+  path('SMS', 'Daily SMS', '*188*8*{daily}*{pick}*AB*1*2#'),
+  path('SMS', 'Weekly SMS', '*188*8*{weekly}*{pick}*AB*1*2#'),
+]
+app.get('/ussd-paths', async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT paths FROM ussd_paths WHERE id=1')
+    res.json({ paths: rows[0] ? rows[0].paths : DEFAULT_PATHS })
+  } catch (e) {
+    console.error('ussd paths', e)
+    res.status(500).json({ error: 'Could not load the paths.' })
+  }
+})
+
+app.put('/admin/ussd-paths', requireAdmin, async (req, res) => {
+  try {
+    const list = req.body && req.body.paths
+    const ok = Array.isArray(list) && list.length > 0 && list.length <= 50 && list.every((p) =>
+      p && ['DATA', 'MINUTES', 'SMS'].includes(p.cat) && /^\*[\w*#{}]+#$/.test(p.ussd) && p.ussd.includes('{pick}'))
+    if (!ok) return res.status(400).json({ error: 'Each path must start with *, end with # and contain {pick}.' })
+    const clean = list.map((p) => path(p.cat, str(p.label, 40), str(p.ussd, 200), str(p.hours, 40)))
+    await pool.query('INSERT INTO ussd_paths (id, paths) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET paths=EXCLUDED.paths',
+      [JSON.stringify(clean)])
+    res.json({ ok: true })
+  } catch (e) {
+    console.error('save ussd paths', e)
+    res.status(500).json({ error: 'Could not save the paths.' })
   }
 })
 mountSitelinkRoutes({

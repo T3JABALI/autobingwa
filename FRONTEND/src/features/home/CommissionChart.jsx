@@ -8,11 +8,13 @@ const MIN_W = 320 // on a phone narrower than this, the whole chart shrinks even
 const H = 160
 
 // Always 5 values on the Y axis: 0 and four equal steps up
+// Always 5 values on the Y axis: 0 and four equal steps up.
+// The top sits close above the highest value, so the curve uses the graph's height.
 function scale(max) {
   if (!(max > 0)) return { top: 40, step: 10 }
   const rough = max / 4
   const mag = Math.pow(10, Math.floor(Math.log10(rough)))
-  let step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= rough)
+  let step = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 10].map((m) => m * mag).find((s) => s >= rough)
   step = Math.max(1, step) // never finer than KES 1
   return { top: step * 4, step }
 }

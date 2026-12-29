@@ -14,6 +14,7 @@ import MessagesAdmin from './MessagesAdmin';
 import ConnectAdmin from './ConnectAdmin';
 import SitelinkAdmin from './SitelinkAdmin';
 import DialogHost from '../ui/DialogHost.jsx';
+import AdminPaths from './AdminPaths';
 const NAV = [
   ['home', 'Home', '⌂'],
   ['messages', 'Messages', '✉'],
@@ -21,6 +22,7 @@ const NAV = [
   ['analytics', 'Analytics', '▮'],
   ['income', 'Income', '▣'],
   ['smart', 'Smart plans', '✦'],
+    ['paths', 'USSD paths', '#'],
   ['tokens', 'Tokens', '▤'],
   ['portal', 'Portal subscriptions', '◎'],
   ['contacts', 'Contacts', '♧'],
@@ -33,6 +35,7 @@ const NAV = [
 const TITLES = {
   home: 'Home Dashboard', smart: 'Smart plans', tokens: 'Tokens', portal: 'Portal subscriptions',
   contacts: 'Contacts', settings: 'Settings', updates: 'Updates',
+    paths: 'USSD paths',
   users: 'Users', analytics: 'Analytics', income: 'Income', messages: 'Messages',
   connect: 'Connect plans & coupons',
   sitelink: 'Sitelink payouts',
@@ -111,6 +114,7 @@ export default function AdminApp({ email, logout }) {
   else if (page === 'portal') body = <PortalAdmin />;
   else if (page === 'contacts') body = <ContactsAdmin />;
   else if (page === 'smart') body = <SmartPlansAdmin />;
+    else if (page === 'paths') body = <AdminPaths />;
   else if (page === 'connect') body = <ConnectAdmin />;
   else if (page === 'sitelink') body = <SitelinkAdmin />;
   else if (page === 'updates') body = <UpdatesAdmin />;

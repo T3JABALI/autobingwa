@@ -140,7 +140,8 @@ export async function learnSignature({ ussd, slot = 0 }) {
     first: s.first, steps: all.slice(0, -1), slot, express: false, learn: true,
     stepTimeoutMs: 20000, keyDelayMs: 80, totalTimeoutMs: 90000,
   })
-  const screens = (res.responses || []).map((r) => r.text)
+  // "Dialing *444# on SIM 2" is a progress message, not a menu
+  const screens = (res.responses || []).map((r) => r.text).filter((t) => !/^\s*dialing\s+\*/i.test(t))
   console.log('AB learn', JSON.stringify(res))
   if (res.status && res.status !== 'complete') {
     throw new Error(res.message || `Learning stopped (${res.status}). ${screens[screens.length - 1] || ''}`)

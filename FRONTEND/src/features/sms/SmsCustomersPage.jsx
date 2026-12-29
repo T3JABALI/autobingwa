@@ -5,7 +5,8 @@ import { deviceId, TOKEN_API } from '../../engine/tokenPay.js'
 import { loadContacts } from '../../engine/contactsStore.js'
 /* ================= Things you may want to change ================= */
 const SHARED_SENDER = 'HYBRIX-PRIM'  // shown on screen only; the server decides the real sender
-const OWN_SENDER_FEE = 7000          // price of a customer's own sender name (KES)
+const OWN_SENDER_FEE = 7000
+const CONTACT_PHONE = '254797411114' // customers reach you here after paying    // price of a customer's own sender name (KES)
 const OPT_OUT_LEN = 10               // must match the server
 const MIN_BUY = 100                  // smallest credit purchase
 const PACKS = [200, 500, 1000, 5000]
@@ -111,7 +112,21 @@ function Bubble({ sender, text }) {
     </div>
   )
 }
-
+function ContactUs({ business, name }) {
+  const msg = name
+    ? `Hello, I have paid for the sender name ${name}${business ? ` (${business})` : ''}.`
+    : 'Hello, I need help with my own sender name.'
+  return (
+    <div className="sm-contact">
+      <p className="sm-hint center">Paid or need help? Contact us on <b>{show(CONTACT_PHONE)}</b></p>
+      <div className="sm-two">
+        <a className="sm-btn" href={`tel:+${CONTACT_PHONE}`}>Call</a>
+        <a className="sm-btn ghost" target="_blank" rel="noopener noreferrer"
+          href={`https://wa.me/${CONTACT_PHONE}?text=${encodeURIComponent(msg)}`}>WhatsApp</a>
+      </div>
+    </div>
+  )
+}
 function Sheet({ title, onClose, children }) {
   return (
     <div className="sm-back" onClick={onClose}>
@@ -192,6 +207,7 @@ function BuySheet({ onClose, onPaid }) {
       <button className="sm-btn wide" disabled={!ready} onClick={pay}>
         {busy ? 'Check your phone for the M-Pesa prompt…' : `Pay KES ${amount.toLocaleString('en-KE')}`}
       </button>
+    
     </Sheet>
   )
 }
@@ -249,6 +265,8 @@ function SenderSheet({ onClose, onPaid }) {
       <button className="sm-btn wide" disabled={!ready} onClick={pay}>
         {busy ? 'Check your phone for the M-Pesa prompt…' : `Pay KES ${OWN_SENDER_FEE.toLocaleString('en-KE')}`}
       </button>
+            <ContactUs />
+
     </Sheet>
   )
 }
@@ -409,12 +427,15 @@ const openPick = () => { setOrder(shuffle(book)); setView('pick') } // fresh shu
           </section>
 
           {req ? (
-            <section className="sm-card sm-own on">
-              <div className="sm-own-ic"><Ic d={P.shield} size={22} /></div>
-              <div>
-                <b>Sender name: {req.name}</b>
-                <span>{req.status === 'Approved' ? 'Approved. Your messages now carry your name.' : 'Submitted. Approval takes about 1 to 2 weeks. You keep sending as ' + SHARED_SENDER + ' meanwhile.'}</span>
+            <section className="sm-card">
+              <div className="sm-own on">
+                <div className="sm-own-ic"><Ic d={P.shield} size={22} /></div>
+                <div>
+                  <b>Sender name: {req.name}</b>
+                  <span>{req.status === 'Approved' ? 'Approved. Your messages now carry your name.' : 'Submitted. Approval takes about 1 to 2 weeks. You keep sending as ' + SHARED_SENDER + ' meanwhile.'}</span>
+                </div>
               </div>
+              <ContactUs name={req.name} business={req.business} />
             </section>
           ) : (
             <button className="sm-card sm-own" onClick={() => setSheet('sender')}>
@@ -551,11 +572,11 @@ const openPick = () => { setOrder(shuffle(book)); setView('pick') } // fresh shu
 
       {sheet === 'buy' && (
         <BuySheet onClose={() => setSheet(null)}
-          onPaid={(n) => { refresh(); setSheet(null); flash(`${n.toLocaleString('en-KE')} SMS added to your credit.`) }} />
+                  onPaid={(n) => { refresh(); setSheet(null); flash(`${n.toLocaleString('en-KE')} SMS added to your credit.`) }} />
       )}
       {sheet === 'sender' && (
         <SenderSheet onClose={() => setSheet(null)}
-          onPaid={() => { refresh(); setSheet(null); flash('Request received. We will confirm once the name is approved.') }} />
+          onPaid={(r) => { setReq(r); refresh(); setSheet(null); flash(`Payment received. Contact us on ${show(CONTACT_PHONE)}.`) }} />
       )}
       {sheet === 'confirm' && (
         <Sheet title="Ready to send?" onClose={() => !busy && setSheet(null)}>
