@@ -4,6 +4,7 @@ import { parseMenu } from './engine/signature.js'
 import { normalizeUssd } from './engine/offerRules.js'
 import { TOKEN_API } from './engine/tokenPay.js'
 import { Select } from './features/ui/Pickers.jsx'
+import { engine } from './engine/index.js'
 
 const DEFAULT_PATHS = [
   { cat: 'DATA', label: 'Bingwa data', ussd: '*180*5*2*AB*{pick}*1#', hours: '' },
@@ -91,10 +92,10 @@ async function scanPath(path, slot, stopped) {
   return found
 }
 
-export default function FindOffers({ Sheet, blank, offers, onSave, onClose }) {
+export default function FindOffers({ Sheet, blank, offers, replace, onSave, onClose }) {
   const [paths, setPaths] = useState(DEFAULT_PATHS)
-  const [cat, setCat] = useState('DATA')
-  const [sim, setSim] = useState('SIM 1')
+  const [cat, setCat] = useState(['MINUTES', 'SMS'].includes(replace?.category) ? replace.category : 'DATA')
+  const [sim, setSim] = useState(replace?.execSim === 'SIM 2' ? 'SIM 2' : 'SIM 1')
   const [found, setFound] = useState([])
   const [prices, setPrices] = useState({}) // key -> price, present only when ticked
   const [busy, setBusy] = useState('')
@@ -107,7 +108,24 @@ export default function FindOffers({ Sheet, blank, offers, onSave, onClose }) {
   const slot = sim === 'SIM 1' ? 0 : 1
   const list = found.filter((f) => f.cat === cat)
   const ticked = found.filter((f) => f.key in prices)
-  const owned = (f) => offers.find((o) => normalizeUssd(o.ussd) === f.ussd)
+  const owned = (f) => offers.find((o) => o.id !== replace?.id && normalizeUssd(o.ussd) === f.ussd)
+
+  async function applyToOffer() {
+    const f = ticked[0]
+    setErr('')
+    try { await ready() } catch (e) { return setErr(e.message) }
+    setBusy(`Learning signature: ${f.name}`)
+    let sig = null
+    try { sig = (await learnSignature({ ussd: f.ussd, slot })).signature } catch (e) { /* stays in the learn alert */ }
+    const safPrice = f.safPrice || replace.safPrice
+    onSave({
+      ...replace, ussd: f.ussd, safPrice, sig, sigLearned: Boolean(sig),
+      sigEnabled: Boolean(sig && sig.complete), updated: new Date().toLocaleString(),
+    })
+    engine.refreshUssd(replace.id, f.ussd, safPrice)
+    setBusy('')
+    onClose()
+  }
 
   async function ready() {
     if (!isNative()) throw new Error('This only works in the Android app, on a phone with a SIM.')
@@ -143,6 +161,7 @@ export default function FindOffers({ Sheet, blank, offers, onSave, onClose }) {
   }
 
   const tick = (f) => setPrices((p) => {
+    if (replace) return f.key in p ? {} : { [f.key]: '' }
     const n = { ...p }
     if (f.key in n) delete n[f.key]
     else n[f.key] = String(f.safPrice || '')
@@ -184,14 +203,16 @@ export default function FindOffers({ Sheet, blank, offers, onSave, onClose }) {
 
   return (
     <Sheet
-      title="What your SIM sells"
+      title={replace ? `New path for ${replace.name}` : 'What your SIM sells'}
       onClose={busy ? () => {} : onClose}
       footer={busy ? (
         <button className="btn ghost" onClick={() => { stop.current = true; setBusy('Stopping after this step…') }}>Stop</button>
       ) : (
         <>
           <button className="btn ghost" onClick={onClose}>Close</button>
-          <button className="btn" disabled={!ticked.length} onClick={saveAll}>Save {ticked.length} offers</button>
+          <button className="btn" disabled={!ticked.length} onClick={replace ? applyToOffer : saveAll}>
+            {replace ? 'Use this path' : `Save ${ticked.length} offers`}
+          </button>
         </>
       )}
     >
@@ -222,7 +243,7 @@ export default function FindOffers({ Sheet, blank, offers, onSave, onClose }) {
                 {have && <><br /><small>You sell this already: {have.name}</small></>}
               </span>
             </label>
-            {on && (
+            {on && !replace && (
               <label className="field"><span>Your price (KES)</span>
                 <input type="number" inputMode="decimal" value={prices[f.key]} disabled={Boolean(busy)}
                   onChange={(e) => setPrices((p) => ({ ...p, [f.key]: e.target.value }))} />

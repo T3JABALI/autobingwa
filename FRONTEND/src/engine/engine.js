@@ -4,6 +4,7 @@ import { loadConfig, isBlacklisted, last9 } from './config.js'
 import { pickOffer } from './offerRules.js'
 import { wasDeleted } from '../features/home/dataStore.js'
 import { resolveMasked } from './unmask.js'
+import { firstTimeCustomer } from './autoRepliesStore.js'
 
 // The Sitelink delivery code registers here, so a payment that belongs to a Sitelink order is not dialed a second time
 let paymentHook = null
@@ -179,6 +180,14 @@ export function createEngine({
     const hit = !skipReason && p.phone ? pickOffer(getOffers(), p.amount, new Date(now())) : null
     const offer = hit ? hit.offer : null
     const status = skipReason ? 'Skipped' : !offer ? 'Unmatched' : running ? 'Pending' : 'Paused'
+
+    // Till and Paybill payments only. This must run before the payment is saved below.
+    let newClient = false
+    if (p.phone && p.type !== 'mpesa') {
+      const paidBefore = store.all().some((t) => t.phone && last9(t.phone) === last9(p.phone))
+      const firstTime = firstTimeCustomer(p.phone) // always record the number
+      newClient = firstTime && !paidBefore && !blacklisted
+    }
     const tx = store.add({
       id: `${p.code || 'MSG'}-${now()}`,
       smsAt: (sms && typeof sms === 'object' && Number(sms.time) > 0) ? Number(sms.time) : now(),
@@ -202,6 +211,7 @@ export function createEngine({
       createdAt: now(),
     })
     emit('added', tx)
+    if (newClient) emit('newclient', tx)
     pump()
     return tx
   }

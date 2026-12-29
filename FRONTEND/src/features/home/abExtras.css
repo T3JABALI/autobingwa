@@ -2034,3 +2034,6 @@ body .app .hm-mva-legend i.in { background: var(--primary); }
 body .app .hm-mva-legend i.out { background: var(--warning); }
 body .app .hm-mva-chart { flex: 1; min-height: 0; display: flex; }
 body .app .hm-mva-chart.blur { filter: blur(6px); pointer-events: none; }
+.of-alert { display: block; width: 100%; text-align: left; margin: 8px 0; padding: 10px 12px;
+  border: 1px solid #f5a524; border-radius: 10px; background: rgba(245, 165, 36, .14);
+  color: inherit; font-weight: 700; font-size: 14px; }

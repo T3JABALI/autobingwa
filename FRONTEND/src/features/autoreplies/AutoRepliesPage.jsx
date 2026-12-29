@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { getReplySettings, saveReplySettings } from '../../engine/autoRepliesStore.js'
 import { fetchReplyWallet } from '../../engine/replyDelivery.js'
+import { confirmDialog } from '../ui/dialog.js'
 const KEY = 'autoreplies:list'
 
 const TRIGGERS = [
+  { id: 'newclient', label: 'New Client' },
   { id: 'success', label: 'Successful Transaction' },
   { id: 'recommended', label: 'Offer Already Purchased Today' },
   { id: 'failed', label: 'Failed Transaction' },
@@ -22,6 +24,11 @@ const PLACEHOLDERS = [
 ]
 
 const DEFAULTS = [
+  {
+    id: 'd-newclient', builtin: true, enabled: false, trigger: 'newclient', amounts: [],
+    title: 'Autoreply New Clients',
+    message: 'Hi <firstName>, welcome! Thank you for buying from us for the first time. Pay to this same till any time you need data, minutes or SMS.',
+  },
   {
     id: 'd-success', builtin: true, enabled: false, trigger: 'success', amounts: [],
     title: 'Successful Response',
@@ -57,7 +64,10 @@ const DEFAULTS = [
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null')
-    if (Array.isArray(saved) && saved.length) return saved
+    if (Array.isArray(saved) && saved.length) {
+      const missing = DEFAULTS.filter((d) => !saved.some((r) => r.id === d.id))
+      return [...missing, ...saved]
+    }
   } catch (e) {
     console.error('Could not read auto replies', e)
   }

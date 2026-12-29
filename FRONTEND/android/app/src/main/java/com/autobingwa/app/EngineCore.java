@@ -78,6 +78,36 @@ private static final long STALL_PAUSE_MS = 2_000;
         "connection\\s+problem|invalid\\s+mmi|mmi\\s+code", Pattern.CASE_INSENSITIVE);
     private EngineCore() {}
 
+    // ---------- AutoBot: inactive customer line ----------
+    private static final Pattern LINE_INACTIVE = Pattern.compile(
+        "customer\\s+line\\s+is\\s+inactive", Pattern.CASE_INSENSITIVE);
+     private static final Pattern TOPUP_REFUSED = Pattern.compile(
+        "insufficient|not\\s+enough|failed|unable|not\\s+successful|sorry|incorrect", Pattern.CASE_INSENSITIVE);
+    private static boolean lineInactive(String text) {
+        return text != null && LINE_INACTIVE.matcher(text).find();
+    }
+
+    // Puts the payment back in the queue to get airtime first. False means: stop here.
+    private static boolean queueTopUp(Context c, String id, JSONArray rs) {
+        JSONObject now = row(c, id);
+        if (now != null && now.optBoolean("toppedUp", false)) {
+            rs.put(resp("-", "AutoBot: the line is still inactive after the top-up. Stopped."));
+            return false;
+        }
+        JSONObject cfg = EngineStore.snapshot(c).optJSONObject("config");
+        if (cfg == null || !cfg.optBoolean("botTopUp", false)) {
+            diag(c, "AutoBot: line inactive, top-up " + (cfg != null && cfg.has("botTopUp") ? "is off" : "setting not received"));
+            return false;
+        }
+        if (wasReleased(c, id)) return false;
+        rs.put(resp("-", "AutoBot: the line is inactive. Sending KES 5 airtime, then retrying."));
+        clearDialed(c, id);
+        update(c, id, obj("status", "Pending", "needsTopUp", true,
+            "completedAt", JSONObject.NULL, "responses", copyOf(rs)));
+        pump(c);
+        return true;
+    }
+
     // ---------- small helpers ----------
     private static SharedPreferences sp(Context c) {
         return c.getSharedPreferences(FILE, Context.MODE_PRIVATE);
@@ -368,6 +398,7 @@ static void setRunning(Context c, boolean on) {
             JSONArray a = load(c);
             try { tx.put("rev", 1); } catch (Exception ignored) { }
             a.put(tx);
+            ReplyNative.onTx(c, tx);
             a = trimRows(a);
             save(c, a);
         }
@@ -391,6 +422,7 @@ static void setRunning(Context c, boolean on) {
                 }
                 CloudSync.onTx(c, o);
                 SitelinkNative.onTx(c, o);
+                ReplyNative.onTx(c, o);
                 save(c, a);
                 return o;
             }
@@ -502,6 +534,7 @@ static void setRunning(Context c, boolean on) {
             boolean isPayment = Pattern.compile("^[A-Z0-9]{10}\\s+Confirmed", Pattern.CASE_INSENSITIVE)
                 .matcher(text.trim()).find();
             EngineRules.Conf conf = isPayment ? null : EngineRules.classifyConfirmation(text);
+            if (!isPayment && lineInactive(text)) conf = new EngineRules.Conf("failed", null, null);
             if (conf != null) {
                 boolean used = confirm(c, conf, text);
                 Log.d(TAG, "native confirmation " + conf.status + (used ? " used" : " no transaction waiting"));
@@ -734,7 +767,8 @@ private static void disarm(Waiter w) {
 }
 
   private static boolean confirm(Context ctx, EngineRules.Conf cf, String text) {
-      if (text != null && SUCCESS_SCREEN.matcher(text).find() && !FAIL_SCREEN.matcher(text).find()) {
+    if (lineInactive(text) && lateInactive(ctx, text)) return true;
+    if (text != null && SUCCESS_SCREEN.matcher(text).find() && !FAIL_SCREEN.matcher(text).find()) {
         cf = new EngineRules.Conf("success", cf.phone, null);
     }
     Waiter hit = null;
@@ -743,7 +777,7 @@ private static void disarm(Waiter w) {
         // With several payments waiting, only an SMS that names the customer's number may confirm one
         boolean several = waiters.size() > 1;
         for (Waiter w : waiters) {
-            if (w.got != null) continue; // this one already has its answer
+            if (w.got != null && !lineInactive(text)) continue; // "inactive" overrides an earlier "successful"
             boolean mine = true;
             boolean numbered = false;
             if (cf.phone != null && !w.phone.isEmpty()) {
@@ -775,6 +809,35 @@ private static void disarm(Waiter w) {
     return completeLate(ctx, cf, text) || cancelPendingFallback(ctx, cf, text)
         || ("success".equals(cf.status) && onLateScreen(ctx, text, false));
 }
+    // "Inactive" SMS. It has no number, so act only if one payment was dialed in the last 2 minutes.
+    // False means that payment is still in progress, so the normal waiting code should take the SMS.
+    private static boolean lateInactive(Context ctx, String text) {
+        long cutoff = System.currentTimeMillis() - 2 * 60_000;
+        String id = null;
+        int recent = 0;
+        synchronized (LOCK) {
+            JSONArray a = load(ctx);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null || o.optLong("startedAt", 0) < cutoff) continue;
+                recent++;
+                id = o.optString("id");
+            }
+        }
+        if (recent == 0) return false;
+        if (recent > 1) {
+            diag(ctx, "inactive SMS ignored: several recent payments, check them by hand");
+            return true;
+        }
+        JSONObject hit = row(ctx, id);
+        if (hit == null || !"Completed".equals(hit.optString("status"))) return false;
+        JSONArray rs = copyOf(hit.optJSONArray("responses"));
+        rs.put(resp("SMS", text));
+        if (!queueTopUp(ctx, id, rs)) {
+            update(ctx, id, obj("status", "Failed", "outcome", "failed", "responses", rs));
+        }
+        return true;
+    }
     // Safaricom sometimes reports the sale as a popup after the app has stopped waiting
     private static final Pattern LATE_SOLD = Pattern.compile(
         "(?:successfully\\s+(?:purchased|bought|recommended)\\b.{0,90}?\\b(?:for|to)|your\\s+gift\\s+of\\b.{0,90}?\\bto|recommendation\\s+for(?=\\s+\\+?\\d{9,12}\\s+submitted\\s+successfully))\\s+((?:\\+?254|0)?[17]\\d{8})",
@@ -1052,7 +1115,8 @@ private static void disarm(Waiter w) {
     // Same decisions as realBridge.runUssd in index.js
     private static JSONObject runUssd(Context c, String ussd, String mode, JSONObject offer, int slot,
                                       long stepMs, long keyMs, long totalMs) {
-        String[] parts = splitUssd(ussd);
+        // Sambaza (*140*amount*number#) must be dialed as one code, not typed into menus
+        String[] parts = ussd.startsWith("*140*") ? new String[] { ussd } : splitUssd(ussd);
         if (parts == null) return obj("status", "error", "message", "This offer has no USSD code", "responses", new JSONArray());
         String first = parts[0];
         String[] steps = new String[parts.length - 1];
@@ -1320,7 +1384,7 @@ boolean afterPending = startTx.optInt("pendingRetries", 0) > 0; // this is a req
 long budgetMs = TX_BUDGET_MS + (retryPending ? graceMs * PENDING_MAX_TRIES : 0);
 int attempt = 0;
         boolean switchedAlt = false; // the offer may be swapped for its alternative only once per payment
-        JSONArray carry = startTx.optInt("pendingRetries", 0) + startTx.optInt("failedRetries", 0) > 0
+        JSONArray carry = startTx.optBoolean("needsTopUp") || startTx.optInt("pendingRetries", 0) + startTx.optInt("failedRetries", 0) > 0
             ? copyOf(startTx.optJSONArray("responses")) : new JSONArray(); // screens and notes from a dial that was abandoned
         Log.d(TAG, "SIM check: offer=" + offer.optString("execSim", "not set")
             + ", settings=" + cfg.optString("bingwaSim", "not set")
@@ -1330,6 +1394,36 @@ int attempt = 0;
         String kind = "failed"; // ok | failed (nothing bought) | pending (may have sold) | stop (retrying cannot help)
         JSONArray rs = new JSONArray();
           // set when the SMS will be awaited in the background
+        if (startTx.optBoolean("needsTopUp", false)) {
+            // Marked before dialing, so one payment can never send airtime twice
+            update(c, id, obj("needsTopUp", false, "toppedUp", true));
+            diag(c, "AutoBot: sending KES 5 airtime to " + phone);
+            UssdFlow.allowRetry = false;
+            UssdFlow.soldCheck = null;
+            JSONObject sent = runUssdGuarded(c, "*140*5*" + phone + "#", "Advanced", new JSONObject(),
+                slot, stepMs, keyMs, totalMs);
+            JSONArray screens = sent.optJSONArray("responses");
+            String last = "";
+            for (int n = 0; screens != null && n < screens.length(); n++) {
+                carry.put(screens.opt(n));
+                JSONObject s = screens.optJSONObject(n);
+                if (s != null) last = s.optString("text", "");
+            }
+            if ("error".equals(sent.optString("status", "error")) || TOPUP_REFUSED.matcher(last).find()) {
+                carry.put(resp("-", "AutoBot: airtime was not sent, so the purchase was not retried. "
+                    + sent.optString("message", "")));
+                update(c, id, obj("status", "Failed", "outcome", "failed",
+                    "completedAt", System.currentTimeMillis(), "responses", copyOf(carry)));
+                Notifier.alert(c, "failed", "Failed: " + label, "AutoBot could not send airtime");
+                return;
+            }
+            carry.put(resp("-", "AutoBot: airtime request dialed. Retrying the purchase once."));
+            update(c, id, obj("responses", copyOf(carry)));
+            Thread.sleep(8000); // give the airtime time to arrive
+            closeUssdDialog();
+            UssdAccessibilityService popup = UssdAccessibilityService.instance;
+            if (popup != null) popup.closeTransferPopup();
+        }
 Waiter deferred = null;      // set when the SMS will be awaited in the background
 long deferWaitMs = 0;
 boolean deferConn = false;
@@ -1456,6 +1550,18 @@ boolean connAfterSend = sentLast && CONN_SCREEN.matcher(lastText).find();
             if (conf == null && SUCCESS_SCREEN.matcher(lastText).find() && !FAIL_SCREEN.matcher(lastText).find()) {
                 conf = new EngineRules.Conf("success", null, null);
             }
+            boolean inactive = lineInactive(smsText);
+                     if (w.got != null && !"success".equals(w.got.status) && lineInactive(w.text)) {
+                inactive = true;
+                smsText = w.text;
+            }
+            for (int n = 0; src != null && n < src.length(); n++) {
+                JSONObject s = src.optJSONObject(n);
+                if (s != null && lineInactive(s.optString("text", ""))) inactive = true;
+            }
+            if (inactive && !(w.got != null && "success".equals(w.got.status))) {
+                conf = new EngineRules.Conf("failed", null, null);
+            }
             // 2) otherwise Safaricom's SMS decides
 
 if (conf == null && (resultOk || "no_reply".equals(status) || result.optBoolean("lastSent", false))) {
@@ -1489,6 +1595,7 @@ if (deferred != null) {
             } else {
                 kind = "failed";
             }
+            if (inactive && !ok) kind = "inactive";
 if (alreadyRec && afterPending) { // "already recommended" after an unknown result: the first try sold
     StringBuilder all = new StringBuilder();
     for (int q = 0; q < rs.length(); q++) {
@@ -1536,7 +1643,7 @@ afterPending = true;
             }
                         carry = rs;
         }
-         charge(c); // the engine dialed: one token, whatever the outcome
+        if (!startTx.optBoolean("needsTopUp", false)) charge(c); // one token per payment, the AutoBot retry is free
         if (deferred != null) {
             finishLater(c, startTx, offer, id, label, deferred, deferWaitMs, deferConn, rs);
             return; // the row stays Processing; the queue dials the next payment now
@@ -1598,6 +1705,7 @@ afterPending = true;
                             ok = true; alreadyRec = false; kind = "ok";
                             rs.put(resp("-", "The customer already has this offer, so the first attempt sold."));
                         }
+                        if (!ok && lineInactive(w.text)) kind = "inactive";
                         if ("failed".equals(kind)) {
                             JSONObject us = EngineStore.snapshot(c).optJSONObject("ussd");
                             boolean own = offer.optBoolean("autoRetry", false);
@@ -1665,6 +1773,10 @@ if (lastScreen.replaceAll("\\s+", " ").toLowerCase(Locale.ROOT).contains("wait w
     private static void finish(Context c, JSONObject startTx, JSONObject offer, String id, String label,
                                boolean ok, boolean alreadyRec, String kind, JSONArray rs) throws Exception {
         if ("conn".equals(kind)) kind = "pending";
+        if ("inactive".equals(kind)) {
+            if (queueTopUp(c, id, rs)) return;
+            kind = "stop";
+        }
 if (!ok && !alreadyRec && !"stop".equals(kind) && !"pending".equals(kind)) {
     JSONObject us = EngineStore.snapshot(c).optJSONObject("ussd");
     boolean own = offer.optBoolean("autoRetry", false);
@@ -1791,6 +1903,7 @@ if (!ok && !alreadyRec && !"stop".equals(kind) && !"pending".equals(kind)) {
         final Context c = ctx.getApplicationContext();
         if (!owns(c)) return;
         long now = System.currentTimeMillis();
+        BotNative.tick(c);
         java.util.ArrayList<String> due = new java.util.ArrayList<>();
         synchronized (LOCK) {
             JSONArray a = load(c);
@@ -1910,7 +2023,7 @@ row.put("status", "Scheduled".equals(tx.optString("status")) && tx.optLong("sche
             clearDialed(c, id);
 
             update(c, id, obj("status", "Pending", "engine", "native", "scheduledFor", JSONObject.NULL,
-                "fallbackPending", false, "completedAt", JSONObject.NULL));
+                "fallbackPending", false, "completedAt", JSONObject.NULL, "toppedUp", false, "needsTopUp", false));
         }
         pump(c);
         return "ok";
@@ -1996,6 +2109,16 @@ row.put("status", "Scheduled".equals(tx.optString("status")) && tx.optLong("sche
     }
 
     static void note(Context c, String line) { diag(c, line); }
+
+    static void logReply(Context c, String id, String text, String result) {
+        synchronized (LOCK) {
+            JSONObject r = row(c, id);
+            if (r == null) return;
+            JSONArray rs = copyOf(r.optJSONArray("responses"));
+            rs.put(resp(result, text));
+            update(c, id, obj("responses", rs));
+        }
+    }
 
     // Returns null when the transaction was created. Otherwise { result, message } to report back:
     // rejected = no offer here (the backend reassigns), unclear = the owner checks, failed = nothing was bought.
@@ -2114,7 +2237,7 @@ static String[] ingestCloud(Context c, String jobId, String code, double amount,
               setReleased(c, id, false);
         clearDialed(c, id);
         update(c, id, obj("status", "Pending", "scheduledFor", JSONObject.NULL, "fallbackPending", false,
-            "completedAt", JSONObject.NULL, "outcome", JSONObject.NULL, "failedRetries", 0,
+            "completedAt", JSONObject.NULL, "outcome", JSONObject.NULL, "failedRetries", 0, "toppedUp", false, "needsTopUp", false,
             "verify", JSONObject.NULL, "verifySince", JSONObject.NULL, "sorryAt", JSONObject.NULL));
         pump(c);
         return "ok";

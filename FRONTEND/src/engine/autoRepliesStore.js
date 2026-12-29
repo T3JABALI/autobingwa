@@ -35,3 +35,19 @@ export function getReplySettings() {
 export function saveReplySettings(s) {
   try { localStorage.setItem(SET_KEY, JSON.stringify(s)) } catch (e) { /* storage full */ }
 }
+const SEEN_KEY = 'autoreplies:seen'
+
+// True only the first time this number pays. Call it for every payment, even when the reply is off.
+export function firstTimeCustomer(phone) {
+  const raw = String(phone || '')
+  const id = raw.replace(/\D/g, '').slice(-9)
+  if (raw.includes('*') || id.length < 9) return false // hidden or incomplete number
+  try {
+    const seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')
+    if (seen.includes(id)) return false
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, id]))
+    return true
+  } catch (e) {
+    return false
+  }
+}

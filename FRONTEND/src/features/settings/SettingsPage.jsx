@@ -11,6 +11,7 @@ import {
 import { refreshPhonebook } from '../../engine/unmask.js'
 // Other pages import these from here, so they stay available
 export { loadConfig, savedContactName }
+const REMIND_MSG = 'Hi <firstName>, we miss you! Pay to till <till> any time for data, minutes and SMS offers.'
 const SENDERS_KEY = 'ab:authorizedSenders'
 const MODES = [
   { id: 'Express', label: 'Express Mode', desc: 'Processes USSDs that can be completed in one request' },
@@ -87,6 +88,7 @@ export default function SettingsPage({ onBack, onProfileChange, onModeChange, li
   const [notice, setNotice] = useState('')
   const galleryRef = useRef(null)
   const cameraRef = useRef(null)
+  const remindRef = useRef(null)
   const [eng, setEng] = useState(null)
   const [engBusy, setEngBusy] = useState(false)
 
@@ -478,6 +480,11 @@ export default function SettingsPage({ onBack, onProfileChange, onModeChange, li
               <span><strong>Reminders</strong><small>Alarms for low airtime, low tokens and accessibility off</small></span>
               <Chevron />
             </button>
+            <p className="sx-label">AutoBot</p>
+            <button className="sx-item" onClick={() => { setNotice(''); setScreen('autobot') }}>
+              <span><strong>AutoBot</strong><small>Automatic actions for your customers</small></span>
+              <Chevron />
+            </button>
             <p className="sx-label">My customers</p>
             <div className="sx-item">
   <span><strong>Auto-save contacts</strong><small>Saved to your phone after each payment</small></span>
@@ -595,6 +602,46 @@ export default function SettingsPage({ onBack, onProfileChange, onModeChange, li
                   </div>
                 ))
               )}
+            </div>
+          </div>
+        )}
+        {screen === 'autobot' && (
+          <div className="sx">
+            <div className="st-head">
+              <button className="st-icon" onClick={() => setScreen('main')} aria-label="Back to settings">
+                <svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
+              </button>
+              <h1>AutoBot</h1>
+            </div>
+            <p className="sx-label">Inactive customer line</p>
+            {sxToggle('Top up and retry', 'Sends KES 5 airtime to an inactive line, then retries the purchase once', 'botTopUp')}
+            <p className="sx-pad st-desc">The KES 5 comes from your airtime.</p>
+            <p className="sx-label">Dormant customers</p>
+            {sxToggle('Send reminder', 'One SMS to a customer who has stopped buying', 'botRemind')}
+            <div className="sx-pad">
+              <label className="st-label" htmlFor="bot-days">Days without a purchase</label>
+              <input id="bot-days" className="st-field" type="number" min="1" inputMode="numeric"
+                value={config.botRemindDays ?? 5} onChange={(e) => updateConfig({ botRemindDays: e.target.value })} />
+              <label className="st-label" htmlFor="bot-till">Till number</label>
+              <input id="bot-till" className="st-field" inputMode="numeric" value={config.botTill || ''}
+                onChange={(e) => updateConfig({ botTill: e.target.value })} />
+              <label className="st-label" htmlFor="bot-msg">Reminder message</label>
+              <p className="st-desc">Tap a placeholder to add it to your message.</p>
+              <div className="st-chips" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
+                {['<firstName>', '<surname>', '<till>', '<days>'].map((tag) => (
+                  <button key={tag} type="button" className="st-chip" onClick={() => {
+                    const text = config.botRemindMsg ?? REMIND_MSG
+                    const el = remindRef.current
+                    const at = el ? el.selectionStart : text.length
+                    const end = el ? el.selectionEnd : text.length
+                    updateConfig({ botRemindMsg: text.slice(0, at) + tag + text.slice(end) })
+                  }}>{tag}</button>
+                ))}
+              </div>
+              <textarea id="bot-msg" ref={remindRef} className="st-field" rows="4"
+                value={config.botRemindMsg ?? REMIND_MSG}
+                onChange={(e) => updateConfig({ botRemindMsg: e.target.value })} />
+              {!config.botTill && <p className="st-err">Enter your till number, or remove &lt;till&gt; from the message.</p>}
             </div>
           </div>
         )}

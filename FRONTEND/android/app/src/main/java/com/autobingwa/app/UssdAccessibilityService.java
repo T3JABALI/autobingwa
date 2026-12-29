@@ -712,6 +712,27 @@ if (root == null) return;
         }
         return !dialogShowing(phoneRoot());
     }
+        // Presses OK on the airtime "transferred" pop-up, whichever app shows it
+    public void closeTransferPopup() {
+        Pattern sent = Pattern.compile("success[a-z]*\\s+transfer|you\\s+have\\s+transferred",
+            Pattern.CASE_INSENSITIVE);
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r == null || isOwnPkg(r.getPackageName())) continue;
+                StringBuilder sb = new StringBuilder();
+                walk(r, sb, new boolean[] { false });
+                String text = sb.toString().replace('\n', ' ');
+                if (!sent.matcher(text).find()) continue;
+                AccessibilityNodeInfo b = byText(r, "ok", "dismiss", "close");
+                if (b == null) b = byId(r, "android:id/button1");
+                boolean clicked = b != null && click(b);
+                Log.d(TAG, "transfer pop-up from " + r.getPackageName() + " closed=" + clicked);
+            }
+        } catch (Exception e) {
+            Log.d(TAG, "transfer pop-up: " + e);
+        }
+    }
         // Hides or restores the on-screen keyboard right now (used around a USSD run)
     public static void keyboard(final boolean hide) {
         final UssdAccessibilityService s = instance;

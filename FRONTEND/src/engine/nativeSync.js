@@ -2,9 +2,30 @@
 // without the web view. Part 1: the copy only. Nothing is processed from it yet.
 import { isNative, AutoBingwa } from './native.js'
 import { loadConfig, readJson, CLIENTS_KEY, last9 } from './config.js'
+import { getReplySettings } from './autoRepliesStore.js'
+import { TOKEN_API, deviceId } from './tokenPay.js'
 import { loadFallback } from './fallbackStore.js'
-import { loadWallet } from '../features/home/dataStore.js'
+import { loadWallet, loadTransactions } from '../features/home/dataStore.js'
 import { loadUssd } from './ussdSettings.js'
+function buildReplies() {
+  // Numbers that have paid before, so regulars are not welcomed
+  const seen = new Set(readJson('autoreplies:seen', []))
+  const add = (phone) => {
+    const k = last9(String(phone || ''))
+    if (k.length === 9) seen.add(k)
+  }
+  loadTransactions().forEach((t) => add(t.phone))
+  readJson(CLIENTS_KEY, []).forEach((c) => c && c.purchases > 0 && add(c.phone))
+  return {
+    ...getReplySettings(),
+    list: readJson('autoreplies:list', []),
+    slot: loadConfig().replySim === 'SIM 1' ? 0 : 1,
+    api: TOKEN_API.replace(/\/$/, ''),
+    deviceId: deviceId(),
+    seen: [...seen],
+  }
+}
+
 export function buildSnapshot() {
   const offers = readJson('myOffers', [])
   const blacklist = readJson(CLIENTS_KEY, [])
@@ -18,6 +39,7 @@ export function buildSnapshot() {
     blacklist,
     wallet: loadWallet(),
     fallback: loadFallback(),
+    replies: buildReplies(),
         ussd: loadUssd(),
             senders: readJson('ab:authorizedSenders', []),
   }

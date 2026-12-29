@@ -10,6 +10,7 @@ import Icon from './features/ui/Icons.jsx'
 import { useBackHandler } from './features/ui/useBack.js'
 import { Select, TimeField } from './features/ui/Pickers.jsx'
 import FindOffers from './FindOffers.jsx'
+import { useStalePlans, updateFromPlan, needsSignature, LearnSheet } from './features/smartplans/OfferAlerts.jsx'
 const CATS = ['ALL', 'DATA', 'TUNUKIWA', 'MINUTES', 'SMS']
 const PICK = ['DATA', 'MINUTES', 'SMS', 'TUNUKIWA'] // the four categories an offer can be added under
 const DEFAULT_NOTIFY = 'Hi {name}, your {offer} has been sent. Thank you for buying!'
@@ -145,7 +146,7 @@ function Sheet({ title, onClose, children, footer }) {
     </div>
   )
 }
-const OfferCard = memo(function OfferCard({ o, menuOpen, menuDir, onToggle, onMenu, onCloseMenu, onSheet, onCopy, onRemove }) {
+const OfferCard = memo(function OfferCard({ o, menuOpen, menuDir, onToggle, onMenu, onCloseMenu, onSheet, onCopy, onRemove, stale, onUpdate }) {
   const win = Boolean(o.tw && o.tw.on)
   return (
     <div className={`of-card ${o.enabled ? '' : 'off'}`}>
@@ -162,6 +163,12 @@ const OfferCard = memo(function OfferCard({ o, menuOpen, menuDir, onToggle, onMe
         <span className="of-price">KES {o.price}</span>
         <code className="of-ussd">{o.ussd}</code>
       </div>
+
+      {stale && (
+        <button className="of-alert" onClick={() => onUpdate([o.id])}>
+          {stale.ussd !== o.ussd ? 'USSD code changed. Tap to update' : 'Plan updated. Tap to update'}
+        </button>
+      )}
 
       <div className="of-bottom">
         <button className={`of-win ${win ? 'glow' : ''}`} aria-label="Time window" onClick={() => onSheet('window', o)}>
@@ -184,6 +191,7 @@ const OfferCard = memo(function OfferCard({ o, menuOpen, menuDir, onToggle, onMe
                 <button onClick={() => onCopy(o)}><span><Icon name="copy" /></span> Copy USSD</button>
                 <button onClick={() => onSheet('window', o)}><span><Icon name="timer" /></span> Time Window</button>
                 <button onClick={() => onSheet('signature', o)}><span><FingerprintIcon size={18} /></span> Signature</button>
+                <button onClick={() => onSheet('reply', o)}><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg></span> Auto Reply</button>
                 <button className="danger" onClick={() => onRemove(o)}><span><Icon name="trash" /></span> Delete</button>
               </div>
             </>
@@ -205,6 +213,8 @@ export default function Offers({ offers = [], onSave = () => {}, onDelete = () =
 
   const shown = cat === 'ALL' ? offers : offers.filter((o) => catOf(o) === cat)
   const enabledCount = offers.filter((o) => o.enabled).length
+  const stale = useStalePlans(offers)
+  const unlearnt = offers.filter((o) => !stale.has(o.id) && needsSignature(o))
 
   // Always the latest props, so the handlers below can stay the same between renders (keeps the cards from re-drawing)
   const live = useRef({})
@@ -265,6 +275,16 @@ export default function Offers({ offers = [], onSave = () => {}, onDelete = () =
       live.current.onDelete(o.id)
       flash('Offer deleted')
     }
+  }, [flash])
+
+  live.current.stale = stale
+  const updatePlans = useCallback((ids) => {
+    ids.forEach((id) => {
+      const o = live.current.offers.find((x) => x.id === id)
+      const plan = live.current.stale.get(id)
+      if (o && plan) updateFromPlan(o, plan, live.current.onSave)
+    })
+    flash('Updated')
   }, [flash])
 
   function exportOffers() {
@@ -350,6 +370,18 @@ export default function Offers({ offers = [], onSave = () => {}, onDelete = () =
 
       {note && <p className="of-note" role="status">{note}</p>}
 
+      {stale.size > 0 && (
+        <button className="of-alert" onClick={() => updatePlans([...stale.keys()])}>
+          {[...stale].some(([id, p]) => offers.find((o) => o.id === id)?.ussd !== p.ussd)
+            ? 'USSD codes have changed' : 'Plan updates are ready'} ({stale.size}). Tap to update
+        </button>
+      )}
+      {unlearnt.length > 0 && (
+        <button className="of-alert" onClick={() => setSheet({ type: 'learn', ids: unlearnt.map((o) => o.id) })}>
+          {unlearnt.length} {unlearnt.length === 1 ? 'offer has' : 'offers have'} no saved signature. Tap to learn
+        </button>
+      )}
+
       {shown.length === 0 && (
         <div className="empty">
           <b>No offers here</b><br />
@@ -369,6 +401,8 @@ export default function Offers({ offers = [], onSave = () => {}, onDelete = () =
           onSheet={openSheet}
           onCopy={copyUssd}
           onRemove={remove}
+          stale={stale.get(o.id)}
+          onUpdate={updatePlans}
         />
       ))}
 
@@ -384,7 +418,11 @@ export default function Offers({ offers = [], onSave = () => {}, onDelete = () =
         </Sheet>
       )}
       {sheet && sheet.type === 'find' && (
-        <FindOffers Sheet={Sheet} blank={blank} offers={offers} onSave={onSave} onClose={() => setSheet(null)} />
+        <FindOffers Sheet={Sheet} blank={blank} offers={offers} replace={sheet.offer} onSave={onSave} onClose={() => setSheet(null)} />
+      )}
+      {sheet && sheet.type === 'learn' && (
+        <LearnSheet Sheet={Sheet} ids={sheet.ids} offers={offers} onSave={onSave}
+          onFind={(o) => setSheet({ type: 'find', offer: o })} onClose={() => setSheet(null)} />
       )}
       {sheet && sheet.type === 'edit' && (
         <EditSheet start={sheet.offer} offers={offers} onClose={() => setSheet(null)} onSave={save} />
@@ -394,6 +432,9 @@ export default function Offers({ offers = [], onSave = () => {}, onDelete = () =
       )}
       {sheet && sheet.type === 'window' && (
         <WindowSheet start={sheet.offer} offers={offers} onClose={() => setSheet(null)} onSave={save} />
+      )}
+      {sheet && sheet.type === 'reply' && (
+        <OfferReplySheet start={sheet.offer} onClose={() => setSheet(null)} onSave={save} />
       )}
       {sheet && sheet.type === 'signature' && (
         <SignatureSheet start={sheet.offer} onClose={() => setSheet(null)} onSave={save} />
@@ -704,6 +745,76 @@ function WindowSheet({ start, offers, onClose, onSave }) {
       )}
 
       {err && <p className="err">{err}</p>}
+    </Sheet>
+  )
+}
+
+const OFFER_REPLIES = [
+  ['success', 'Successful Transaction', 'Hi <firstName>, your <offerName> has been sent. Thank you!'],
+  ['recommended', 'Offer Already Purchased Today', 'Hi <firstName>, you have already bought this offer today.'],
+  ['failed', 'Failed Transaction', 'Hi <firstName>, your <offerName> request failed. We are looking into it.'],
+  ['unavailable', 'Unavailable Offer', 'Hi <firstName>, this offer is not available right now. Please contact us.'],
+  ['paused', 'App Paused', 'Hi <firstName>, there is a delay. You will get your offer soon.'],
+  ['newclient', 'New Client', 'Hi <firstName>, welcome and thank you for buying from us!'],
+  ['blacklisted', 'Blacklisted Customer', 'Hi <firstName>, there is an issue with your account. Please contact us.'],
+]
+
+function OfferReplySheet({ start, onClose, onSave }) {
+  const [r, setR] = useState(() => Object.fromEntries(OFFER_REPLIES.map(([id]) =>
+    [id, { on: false, message: '', ...((start.replies || {})[id] || {}) }])))
+  const [tw, setTw] = useState(() => ({ ...defaultWindow(), ...(start.tw || {}) }))
+  const [err, setErr] = useState('')
+  const set = (id, patch) => setR((p) => ({ ...p, [id]: { ...p[id], ...patch } }))
+
+  function save() {
+    const empty = OFFER_REPLIES.find(([id]) => r[id].on && !r[id].message.trim())
+    if (empty) return setErr(`Write the message for ${empty[1]}`)
+    if (tw.on && tw.notify && !tw.msg.trim()) return setErr('Write the Time window message')
+    onSave({ ...start, replies: r, tw, updated: new Date().toLocaleString() })
+  }
+
+  return (
+    <Sheet
+      title="Auto Reply"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn" onClick={save}>Save</button>
+        </>
+      }
+    >
+      <p className="of-hint"><b>{start.name}</b> · KES {start.price}<br />
+        You can use {'<firstName>, <surname>, <mpesaCode>, <amount>, <offerName>, <offerPrice>'}.</p>
+
+      <div className="switch-row">
+        <div><b>Time window</b><small>{tw.on ? 'Sent when the alternative offer is bought instead' : 'Turn on Time Window for this offer first'}</small></div>
+        <Switch on={Boolean(tw.on && tw.notify)} disabled={!tw.on} label="Time window reply"
+          onChange={(v) => setTw((p) => ({ ...p, notify: v, msg: p.msg || 'Hi {name}, that offer is not available now, so we sent you {offer} instead.' }))} />
+      </div>
+      {tw.on && tw.notify && (
+        <label className="field"><span>Time window message</span>
+          <textarea className="of-area" rows="3" value={tw.msg} onChange={(e) => setTw((p) => ({ ...p, msg: e.target.value }))} />
+          <small>Here use {'{name}, {offer}, {amount} and {phone}'}.</small>
+        </label>
+      )}
+
+      {OFFER_REPLIES.map(([id, title, sample]) => (
+        <div key={id}>
+          <div className="switch-row">
+            <div><b>{title}</b></div>
+            <Switch on={r[id].on} label={title}
+              onChange={(v) => set(id, { on: v, message: r[id].message || sample })} />
+          </div>
+          {r[id].on && (
+            <label className="field"><span>Message</span>
+              <textarea className="of-area" rows="3" value={r[id].message} onChange={(e) => set(id, { message: e.target.value })} />
+            </label>
+          )}
+        </div>
+      ))}
+
+      {err && <p className="err" role="alert">{err}</p>}
     </Sheet>
   )
 }

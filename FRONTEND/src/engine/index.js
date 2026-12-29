@@ -12,10 +12,10 @@ import {
   applyUssdSettings,
 } from './native.js'
 
-import { loadConfig, savedContactName } from './config.js'
+import { loadConfig, savedContactName, last9 } from './config.js'
 import { createEngine } from './engine.js'
 import { fillTemplate as fillTpl } from './offerRules.js'
-import { findAutoReply, fillTemplate as fillReply } from './autoRepliesStore.js'
+import { findAutoReply, fillTemplate as fillReply, firstTimeCustomer } from './autoRepliesStore.js'
 import { recordClientPurchase } from './clientsStore.js'
 import { addContact } from './contactsStore.js'
 import { tokensActive } from './tokens.js'
@@ -176,6 +176,15 @@ function replyVars(tx) {
   }
 }
 
+// The offer's own reply for this trigger, if it has one switched on
+function offerReply(tx, trigger) {
+  const offers = readJson('myOffers', [])
+  const offer = offers.find((o) => String(o.id) === String(tx.offerId))
+    || offers.find((o) => Number(o.price) === Number(tx.amount))
+  const r = offer && offer.replies && offer.replies[trigger]
+  return r && r.on && r.message ? r : null
+}
+
 // Sends the saved reply for this trigger, once per transaction, on the reply SIM
 function sendAutoReply(tx, trigger) {
   try {
@@ -185,7 +194,7 @@ function sendAutoReply(tx, trigger) {
     if (sent.includes(trigger)) return
     // A fallback with "notify client" already sends its own message
     if (cur.isFallback && cur.fallbackNotify && trigger === 'success') return
-    const rule = findAutoReply(trigger, cur.amount)
+    const rule = offerReply(cur, trigger) || findAutoReply(trigger, cur.amount)
     if (!rule) return
     const text = fillReply(rule.message, replyVars(cur))
     updateTransaction(cur.id, { repliesSent: [...sent, trigger] })
@@ -202,6 +211,15 @@ function sendAutoReply(tx, trigger) {
   }
 }
 
+// Welcomes a customer paying the Till or Paybill for the first time
+function welcomeNewClient(tx) {
+  if (!tx.phone || tx.messageType === 'direct' || tx.messageType === 'mpesa') return
+  const id = last9(tx.phone)
+  const paidBefore = loadTransactions().some((t) => t.id !== tx.id && t.phone && last9(t.phone) === id)
+  const firstTime = firstTimeCustomer(tx.phone) // always record the number
+  if (firstTime && !paidBefore && !tx.blacklisted) sendAutoReply(tx, 'newclient')
+}
+
 // What happens after a transaction changes: client records, contacts, auto replies.
 // Used for the app's own transactions and for ones imported from the background engine.
 function onTxEvent(event, tx) {
@@ -209,6 +227,7 @@ function onTxEvent(event, tx) {
     if (!tx) return
 
     if (event === 'added') {
+      welcomeNewClient(tx)
       if (tx.status === 'Skipped' && tx.blacklisted) sendAutoReply(tx, 'blacklisted')
       else if (tx.status === 'Unmatched' && tx.phone) sendAutoReply(tx, 'unavailable')
       else if (tx.status === 'Paused') sendAutoReply(tx, 'paused')
