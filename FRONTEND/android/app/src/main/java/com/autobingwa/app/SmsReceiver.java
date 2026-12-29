@@ -97,7 +97,7 @@ public class SmsReceiver extends BroadcastReceiver {
                 || lower.contains("recommendation failed")
                 || lower.contains("submitted successfully")
                 || lower.contains("already been recommended")
-                || lower.contains("line is inactive");
+                || lower.contains("inactive");
         boolean keep = fromSender || payment || commission;
         Log.d(TAG, "SMS from '" + sender + "' keep=" + keep + " payment=" + payment + " commission=" + commission);
         if (!keep) return;

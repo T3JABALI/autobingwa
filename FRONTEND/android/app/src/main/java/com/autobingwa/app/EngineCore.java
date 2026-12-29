@@ -80,7 +80,7 @@ private static final long STALL_PAUSE_MS = 2_000;
 
     // ---------- AutoBot: inactive customer line ----------
     private static final Pattern LINE_INACTIVE = Pattern.compile(
-        "customer\\s+line\\s+is\\s+inactive", Pattern.CASE_INSENSITIVE);
+        "\\bline\\b.{0,60}?\\binactive\\b|\\binactive\\b.{0,30}?\\bline\\b", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
      private static final Pattern TOPUP_REFUSED = Pattern.compile(
         "insufficient|not\\s+enough|failed|unable|not\\s+successful|sorry|incorrect", Pattern.CASE_INSENSITIVE);
     private static boolean lineInactive(String text) {
@@ -531,6 +531,7 @@ static void setRunning(Context c, boolean on) {
         try {
             if (id == null || !markHandled(c, id)) return; // the same SMS twice
             String text = body == null ? "" : body;
+                       if (text.toLowerCase(Locale.ROOT).contains("inactive")) diag(c, "INACTIVE SMS from " + sender + ": " + text);
             boolean isPayment = Pattern.compile("^[A-Z0-9]{10}\\s+Confirmed", Pattern.CASE_INSENSITIVE)
                 .matcher(text.trim()).find();
             EngineRules.Conf conf = isPayment ? null : EngineRules.classifyConfirmation(text);
@@ -810,57 +811,43 @@ private static void disarm(Waiter w) {
         || ("success".equals(cf.status) && onLateScreen(ctx, text, false));
 }
     // "Inactive" SMS. It has no number, so act only if one payment was dialed in the last 2 minutes.
-    // False means that payment is still in progress, so the normal waiting code should take the SMS.
+    private static final Pattern RECOMMENDED = Pattern.compile(
+        "recommendation\\s+for\\s+\\S+\\s+submitted\\s+successfully", Pattern.CASE_INSENSITIVE);
+
+    // The inactive SMS has no number. It follows the recommendation screen by a few seconds,
+    // so it belongs to the newest payment that got that screen.
     private static boolean lateInactive(Context ctx, String text) {
-        long cutoff = System.currentTimeMillis() - 2 * 60_000;
+        long cutoff = System.currentTimeMillis() - 20_000;
         String id = null;
-        int recent = 0;
+        long newest = 0;
         synchronized (LOCK) {
             JSONArray a = load(ctx);
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.optJSONObject(i);
-                if (o == null || o.optLong("startedAt", 0) < cutoff) continue;
-                recent++;
-                id = o.optString("id");
+                if (o == null || !"Completed".equals(o.optString("status"))) continue;
+                long done = o.optLong("completedAt", 0);
+                if (done < cutoff || done <= newest) continue;
+                JSONArray r = o.optJSONArray("responses");
+                for (int k = 0; r != null && k < r.length(); k++) {
+                    JSONObject s = r.optJSONObject(k);
+                    if (s != null && RECOMMENDED.matcher(s.optString("text", "")).find()) {
+                        newest = done;
+                        id = o.optString("id");
+                        break;
+                    }
+                }
             }
         }
-        if (recent == 0) return false;
-        if (recent > 1) {
-            diag(ctx, "inactive SMS ignored: several recent payments, check them by hand");
-            return true;
-        }
+        if (id == null) return false; // still dialing: the waiting payment takes the SMS
         JSONObject hit = row(ctx, id);
         if (hit == null) return false;
-        if ("Processing".equals(hit.optString("status"))) {
-            recheckInactive(ctx.getApplicationContext(), id, hit.optLong("startedAt", 0), text);
-            return false;
-        }
-        if (!"Completed".equals(hit.optString("status"))) return false;
         JSONArray rs = copyOf(hit.optJSONArray("responses"));
         rs.put(resp("SMS", text));
+        diag(ctx, "inactive SMS belongs to " + hit.optString("phone"));
         if (!queueTopUp(ctx, id, rs)) {
             update(ctx, id, obj("status", "Failed", "outcome", "failed", "responses", rs));
         }
         return true;
-    }
-        // Looks again until the payment is saved, and reopens it if it ended as Completed
-    private static void recheckInactive(final Context c, final String id, final long startedAt, final String text) {
-        WRITER.schedule(new Runnable() {
-            @Override public void run() {
-                JSONObject r = row(c, id);
-                if (r == null || r.optLong("startedAt", 0) != startedAt) return; // a new attempt has started
-                String s = r.optString("status");
-                if ("Processing".equals(s)) {
-                    recheckInactive(c, id, startedAt, text);
-                } else if ("Completed".equals(s)) {
-                    JSONArray rs = copyOf(r.optJSONArray("responses"));
-                    rs.put(resp("SMS", text));
-                    if (!queueTopUp(c, id, rs)) {
-                        update(c, id, obj("status", "Failed", "outcome", "failed", "responses", rs));
-                    }
-                }
-            }
-        }, 3, TimeUnit.SECONDS);
     }
     // Safaricom sometimes reports the sale as a popup after the app has stopped waiting
     private static final Pattern LATE_SOLD = Pattern.compile(
