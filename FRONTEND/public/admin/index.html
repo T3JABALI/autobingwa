@@ -13,9 +13,15 @@ button{cursor:pointer;font-weight:700}button.on,.go{background:var(--g);color:va
 section{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;overflow-x:auto}
 .hero{grid-column:1/-1;background:linear-gradient(120deg,#0f5c3a,#0b3b4a);color:#fff;border:0}
 .hero b{display:block;font-size:42px}.split{display:flex;gap:24px;flex-wrap:wrap}
-.chart{display:flex;gap:8px;height:190px}.col{flex:1;display:flex;flex-direction:column;text-align:center;font-size:11px;color:var(--mute)}
-.bars{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:3px;border-bottom:1px solid var(--line)}
-.bars i{width:40%;max-width:18px;border-radius:6px 6px 0 0}
+.chart{display:flex;gap:6px;padding-top:8px}.plot{flex:1;min-width:0}
+.yaxis{position:relative;width:32px;height:180px;font-size:10px;color:var(--mute)}
+.yaxis span{position:absolute;right:0;transform:translateY(50%)}
+.area{position:relative;display:flex;gap:3px;height:180px}
+.area b{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.col{flex:1;min-width:0;position:relative;display:flex;align-items:flex-end;justify-content:center;gap:2px}
+.col i{width:42%;max-width:18px;border-radius:5px 5px 0 0}
+.xaxis{display:flex;gap:3px;margin-top:6px}
+.xaxis span{flex:1;min-width:0;text-align:center;font-size:10px;line-height:1.3;color:var(--mute)}
 .row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .ring{width:110px;height:110px;border-radius:50%;display:grid;place-items:center}
 .ring span{width:82px;height:82px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:20px;font-weight:800}
@@ -49,11 +55,27 @@ function trend(list, f) {
   const p = a ? Math.round((b - a) / a * 100) : 100
   return Math.abs(p) < 5 ? '● Stagnating' : p > 0 ? `▲ Up ${p}%` : `▼ Down ${-p}%`
 }
+const fmt = (t, o) => new Date(t).toLocaleDateString('en-GB', { timeZone: 'UTC', ...o })
+function period(key) {
+  if (key.length === 7) return fmt(key + '-01', { month: 'short' }) + '<br>' + key.slice(0, 4)
+  const day = { day: 'numeric', month: 'short' }
+  return `${fmt(key, day)}<br>to<br>${fmt(Date.parse(key) + 6 * 86400000, day)}`
+}
 function chart(list, series) {
   const max = Math.max(1, ...list.flatMap((x) => series.map(([k]) => x[k])))
-  return '<div class="chart">' + list.map((x) => '<div class="col"><div class="bars">' +
-    series.map(([k, c, n]) => `<i title="${n}: ${x[k]}" style="height:${x[k] / max * 100}%;background:var(--${c})"></i>`).join('') +
-    `</div>${x.key.slice(5)}</div>`).join('') + '</div><p>' + series.map(([, c, n]) => dot(c) + n).join(' &nbsp; ') + '</p>'
+  const pow = 10 ** Math.floor(Math.log10(max / 4))
+  const step = Math.max(1, [1, 2, 5, 10].map((n) => n * pow).find((n) => n >= max / 4))
+  const top = step * Math.ceil(max / step)
+  const ticks = [...Array(Math.round(top / step) + 1)].map((_, i) => i * step)
+  const short = (v) => v >= 1000 ? v / 1000 + 'k' : v
+  return '<div class="chart"><div class="yaxis">' +
+    ticks.map((v) => `<span style="bottom:${v / top * 100}%">${short(v)}</span>`).join('') +
+    '</div><div class="plot"><div class="area">' +
+    ticks.map((v) => `<b style="bottom:${v / top * 100}%"></b>`).join('') +
+    list.map((x) => '<div class="col">' + series.map(([k, c, n]) =>
+      `<i title="${n}: ${x[k]}" style="height:${x[k] / top * 100}%;background:var(--${c})"></i>`).join('') + '</div>').join('') +
+    '</div><div class="xaxis">' + list.map((x) => `<span>${period(x.key)}</span>`).join('') +
+    '</div></div></div><p>' + series.map(([, c, n]) => dot(c) + n).join(' &nbsp; ') + '</p>'
 }
 const money = [['mpesa', 'g', 'M-Pesa'], ['airtime', 'y', 'Airtime']]
 const growth = [['newUsers', 'c', 'New users'], ['active', 'v', 'Active users']]
@@ -81,8 +103,7 @@ function draw() {
       box('Weekly growth', chart(d.weeks, growth) + `New users, last full week: ${trend(d.weeks, (w) => w.newUsers)}`) +
       box('Latest activity', '<table>' + d.list.map((u) => `<tr><td>${esc(u.portal ? u.phone : u.email)}</td><td>${u.portal ? 'Portal' : 'App'}</td><td>${dot(u.status === 'active' ? 'g' : u.status === 'inactive' ? 'y' : 'mute')}${u.status === 'never' ? 'never used' : u.status}</td><td>${u.last ? new Date(u.last).toLocaleDateString() : ''}</td></tr>`).join('') + '</table>'),
     Money: () => box('Week by week (KSh)', chart(d.weeks, money) + `Last full week: ${trend(d.weeks, total)}`) +
-      box('Month by month (KSh)', chart(d.months, money) + `Last full month: ${trend(d.months, total)}`) +
-      box('Not linked to an account', `${d.unlinked} payments could not be matched to a user.`),
+      box('Month by month (KSh)', chart(d.months, money) + `Last full month: ${trend(d.months, total)}`),
     Targets: targets
   }
   $('view').innerHTML = views[tab]()
