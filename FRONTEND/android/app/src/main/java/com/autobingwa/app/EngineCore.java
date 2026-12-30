@@ -2133,44 +2133,93 @@ row.put("status", "Scheduled".equals(tx.optString("status")) && tx.optLong("sche
 
     // Returns null when the transaction was created. Otherwise { result, message } to report back:
     // rejected = no offer here (the backend reassigns), unclear = the owner checks, failed = nothing was bought.
-    static String[] ingestCloud(Context c, String jobId, String code, double amount, String rawPhone) {
-    return ingestCloud(c, jobId, code, amount, rawPhone, "");
+static String[] ingestCloud(Context c, String jobId, String code, double amount, String rawPhone) {
+    return ingestCloud(c, jobId, code, amount, rawPhone, "", "");
 }
 
 static String[] ingestCloud(Context c, String jobId, String code, double amount, String rawPhone, String payerName) {
-        String clean = code == null ? "" : code.trim().toUpperCase(Locale.US);
-        if (clean.isEmpty() || amount <= 0) return new String[] { "failed", "The job had no code or amount." };
-        if (hasCode(c, clean)) {
-            return new String[] { "unclear", "This payment code was already handled on this phone. Check the customer before retrying." };
+    return ingestCloud(c, jobId, code, amount, rawPhone, payerName, "");
+}
+
+static String[] ingestCloud(Context c, String jobId, String code, double amount, String rawPhone, String payerName, String paidAt) {
+    String clean = code == null ? "" : code.trim().toUpperCase(Locale.US);
+    if (clean.isEmpty() || amount <= 0) return new String[] { "failed", "The job had no code or amount." };
+    if (hasCode(c, clean)) {
+        return new String[] { "unclear", "This payment code was already handled on this phone. Check the customer before retrying." };
+    }
+    EngineRules.Phone n = EngineRules.normalizePhone(rawPhone);
+    String phone = n != null ? n.phone : (rawPhone == null ? "" : rawPhone.trim());
+    if (phone.isEmpty()) return new String[] { "failed", "The job had no customer number." };
+
+    JSONObject snap = EngineStore.snapshot(c);
+    long now = System.currentTimeMillis();
+    EngineRules.Pick hit = EngineRules.pickOffer(snap.optJSONArray("offers"), amount, now);
+    if (hit == null) return new String[] { "rejected", "No offer for KES " + money(amount) + " on this phone." };
+    JSONObject offer = hit.offer;
+    boolean verified = offer.optBoolean("smart", false)
+        || (offer.has("signature") && !offer.isNull("signature") && !Boolean.FALSE.equals(offer.opt("signature")))
+        || offer.optBoolean("sigEnabled", false);
+
+    JSONObject tx = obj(
+        "id", clean + "-" + now, "mpesaId", clean, "name", payerName == null ? "" : payerName.trim(), "phone", phone,
+        "account", "", "messageType", "direct", "blacklisted", false, "amount", amount,
+        "rawMessage", cloudText(clean, payerName, paidAt), "status", running(c) ? "Pending" : "Paused",
+        "offerId", offer.opt("id"),
+        "fallbackOf", hit.primary != null ? hit.primary.opt("id") : JSONObject.NULL,
+        "offerName", offer.optString("name", ""),
+        "ussd", EngineRules.fillPhone(offer.optString("ussd", ""), phone),
+        "verified", verified, "cost", offer.optDouble("safPrice", 0),
+        "attempts", 0, "responses", new JSONArray(), "createdAt", now,
+        "engine", "native", "cloudJobId", jobId, "autoRescheduled", true);
+    add(c, tx);
+    pump(c);
+    return null;
+}
+
+private static String cloudText(String code, String name, String paidAt) {
+    String who = name == null || name.trim().isEmpty() ? "" : " \u00b7 " + name.trim();
+    String when = paidAtText(paidAt);
+    return "Cloud job\n" + code + who + (when.isEmpty() ? "" : "\n" + when);
+}
+
+// "2026-12-31T07:15:00+00:00" -> "31/12/26 10:15 AM" in the phone's time zone
+private static String paidAtText(String iso) {
+    if (iso == null || iso.length() < 19) return "";
+    try {
+        java.text.SimpleDateFormat in = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+        java.util.regex.Matcher z = Pattern.compile("[+-]\\d{2}(:?\\d{2})?$").matcher(iso);
+        in.setTimeZone(java.util.TimeZone.getTimeZone(z.find() ? "GMT" + z.group() : "GMT"));
+        Date d = in.parse(iso.substring(0, 19).replace(' ', 'T'));
+        return new java.text.SimpleDateFormat("dd/MM/yy h:mm a", Locale.US).format(d);
+    } catch (Exception e) {
+        return "";
+    }
+}
+static JSONObject exportForMove(Context c) {
+    return obj("chargesTotal", sp(c).getLong("chargesTotal", 0), "dialed", sp(c).getString("dialed", "|"));
+}
+
+static void importFromMove(Context c, long charges, String dialed) {
+    sp(c).edit().putLong("chargesTotal", charges).putString("dialed", dialed).commit();
+}
+
+// null = done, otherwise why this phone cannot log out yet
+static String signOutPhone(Context c) {
+    synchronized (LOCK) {
+        JSONArray a = load(c);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            String s = o.optString("status");
+            if ("Pending".equals(s) || "Processing".equals(s)) return "A payment is still being processed.";
+            if (owns(c) && !saved(o)) return "Still saving transactions. Try again in a few seconds.";
         }
-        EngineRules.Phone n = EngineRules.normalizePhone(rawPhone);
-        String phone = n != null ? n.phone : (rawPhone == null ? "" : rawPhone.trim());
-        if (phone.isEmpty()) return new String[] { "failed", "The job had no customer number." };
-
-        JSONObject snap = EngineStore.snapshot(c);
-        long now = System.currentTimeMillis();
-        EngineRules.Pick hit = EngineRules.pickOffer(snap.optJSONArray("offers"), amount, now);
-        if (hit == null) return new String[] { "rejected", "No offer for KES " + money(amount) + " on this phone." };
-        JSONObject offer = hit.offer;
-        boolean verified = offer.optBoolean("smart", false)
-            || (offer.has("signature") && !offer.isNull("signature") && !Boolean.FALSE.equals(offer.opt("signature")))
-            || offer.optBoolean("sigEnabled", false);
-
-        JSONObject tx = obj(
-            "id", clean + "-" + now, "mpesaId", clean, "name", payerName == null ? "" : payerName.trim(), "phone", phone,
-            "account", "", "messageType", "direct", "blacklisted", false, "amount", amount,
-            "rawMessage", "Cloud job " + jobId, "status", running(c) ? "Pending" : "Paused",
-            "offerId", offer.opt("id"),
-            "fallbackOf", hit.primary != null ? hit.primary.opt("id") : JSONObject.NULL,
-            "offerName", offer.optString("name", ""),
-            "ussd", EngineRules.fillPhone(offer.optString("ussd", ""), phone),
-            "verified", verified, "cost", offer.optDouble("safPrice", 0),
-            "attempts", 0, "responses", new JSONArray(), "createdAt", now,
-            "engine", "native", "cloudJobId", jobId, "autoRescheduled", true);
-        add(c, tx);
-        pump(c);
+        setRunning(c, false);
+        setOwner(c, false);
+        save(c, new JSONArray());
         return null;
     }
+}
     // A copy of one row, or null
     private static JSONObject row(Context c, String id) {
         synchronized (LOCK) {

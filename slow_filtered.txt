@@ -1,0 +1,342 @@
+12-30 20:46:57.440  2930   411 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.connect/.MainActivity#UserHandle{0}|138 : 0
+12-30 20:46:57.480  2930  2930 I HoneySpace.NotificationListener: invalid notification: com.autobingwa.app UserHandle{0}: canShowBadge is false
+12-30 20:46:57.480  2930  2930 I HoneySpace.NotificationListener: invalid notification: com.autobingwa.app UserHandle{0}: canShowBadge is false
+12-30 20:46:57.481  2930  2930 I HoneySpace.BadgeDataSourceImpl: Get notification count. PackageKey(packageName=com.autobingwa.connect, user=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
+12-30 20:46:57.482  2930 13942 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.connect/.MainActivity#UserHandle{0}|138 : 1
+12-30 20:46:57.493  2930 24625 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.connect/.MainActivity#UserHandle{0}|138 : 0
+12-30 20:46:57.519  2930  2930 I HoneySpace.NotificationListener: invalid notification: com.autobingwa.app UserHandle{0}: canShowBadge is false
+12-30 20:46:57.519  2930  2930 I HoneySpace.NotificationListener: invalid notification: com.autobingwa.app UserHandle{0}: canShowBadge is false
+12-30 20:46:57.521  2930  2930 I HoneySpace.BadgeDataSourceImpl: Get notification count. PackageKey(packageName=com.autobingwa.connect, user=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
+12-30 20:46:57.521  2930 13942 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.connect/.MainActivity#UserHandle{0}|138 : 1
+12-30 20:47:07.016 16816 17787 D AutoBingwa: SMS from 'MPESA' keep=true payment=true commission=false
+12-30 20:47:07.040 16816 17787 I NotificationManager: com.autobingwa.app: notify(1005, null, Notification(channel=ab_popups shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0x00000000 vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0)) as user
+12-30 20:47:07.045 16816 17787 I AutoBingwa: waiting pop-up posted
+12-30 20:47:07.057 16816 17787 W AutoBingwa: diag queued ULUB287X0G, 43s after the SMS time
+12-30 20:47:07.059 16816 17787 D AutoBingwa: native ingest ULUB287X0G Pending
+12-30 20:47:07.061 16816 16975 D AutoBingwa: USSD settings applied: chainToPhone=true execDelay=0 dialDelay=0
+12-30 20:47:07.063 16816 17787 D AutoBingwa: saved to queue 65ms after arrival
+12-30 20:47:07.075 16816 16975 I NotificationManager: com.autobingwa.app: notify(1003, null, Notification(channel=ab_popups shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x18 color=0x00000000 vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0)) as user
+12-30 20:47:07.082 16816 16975 I NotificationManager: com.autobingwa.app: notify(1001, null, Notification(channel=ab_running shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0)) as user
+12-30 20:47:07.093 16816 16975 D AutoBingwa: SIM check: offer=Default, settings=SIM 2, using=SIM 2
+12-30 20:47:07.101 16816 16975 W AutoBingwa: diag DIAL ULUB287X0G-1798652827052 attempt 1 Advanced *180*5*2*0184521143*1*1#
+12-30 20:47:07.133  2284  3132 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.autobingwa.connect:getActiveSubscriptionInfo:2
+12-30 20:47:07.149  1696  3032 W ActivityManager: Foreground service started from background can not have location/camera/microphone access: service com.autobingwa.connect/.ReaderService
+12-30 20:47:07.150  2306  6847 D SecFgsManagerController: onForegroundStateChanged: [dialog:false]:[isForeground:true]:[packageName:com.autobingwa.connect]:[token:android.os.BinderProxy@460b456]:[userId:0]
+12-30 20:47:07.162 16816 20291 D AutoBingwa: chain 2 step(s) into the first dial: *180*5*2#
+12-30 20:47:07.181  2284  3168 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.autobingwa.app:getActiveSubscriptionInfoForSimSlotIndex:5
+12-30 20:47:07.185  1696  2412 I Telecom:SamsungTelecomServiceImpl: getCallCapablePhoneAccounts - includeDisabledAccounts : false / callingPackage : com.autobingwa.app / callingUser : UserHandle{0} / hasCrossUserAccess : false
+12-30 20:47:07.186 16816 17063 D AutoBingwa: no USSD window; Android listed: com.android.systemui com.autobingwa.app active=com.autobingwa.app
+12-30 20:47:07.191  2284  3168 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.autobingwa.app:getActiveSubscriptionInfoForSimSlotIndex:5
+12-30 20:47:07.194  1696  1882 I ImeTracker: com.autobingwa.app:874eab16: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_SETTINGS_ON_CHANGE
+12-30 20:47:07.195  1696  1882 I ImeTracker: com.autobingwa.app:874eab16: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-30 20:47:07.202  2284  3158 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.autobingwa.app:getActiveSubscriptionInfoForSimSlotIndex:5
+12-30 20:47:07.205  1696  2412 I Telecom:SamsungTelecomServiceImpl: getCallCapablePhoneAccounts - includeDisabledAccounts : false / callingPackage : com.autobingwa.app / callingUser : UserHandle{0} / hasCrossUserAccess : false
+12-30 20:47:07.206 16816 20291 D AutoBingwa: TIMING dialing *180*5*2#
+12-30 20:47:07.210  2284  3158 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.autobingwa.app:getActiveSubscriptionInfoForSimSlotIndex:5
+12-30 20:47:07.212  1696  2412 I Telecom:SamsungTelecomServiceImpl: getCallCapablePhoneAccounts - includeDisabledAccounts : false / callingPackage : com.autobingwa.app / callingUser : UserHandle{0} / hasCrossUserAccess : false
+12-30 20:47:07.217  2284  3158 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.autobingwa.app:getAllSubInfoList:2
+12-30 20:47:07.220  2284  3158 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.autobingwa.app:getAllSubInfoList:5
+12-30 20:47:07.225  2284  3132 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.autobingwa.app:getActiveSubscriptionInfoForSimSlotIndex:5
+12-30 20:47:07.228  1696  3032 I Telecom:SamsungTelecomServiceImpl: getCallCapablePhoneAccounts - includeDisabledAccounts : false / callingPackage : com.autobingwa.app / callingUser : UserHandle{0} / hasCrossUserAccess : false
+12-30 20:47:07.230  1696  7537 I Telecom:SamsungTelecomServiceImpl: getCallCapablePhoneAccounts - includeDisabledAccounts : false / callingPackage : com.autobingwa.app / callingUser : UserHandle{0} / hasCrossUserAccess : false
+12-30 20:47:07.232 16816 20291 D AutoBingwa: SIM map: wanted SIM 2 | SIM 1 sub=2 Safaricom | SIM 2 sub=5 Safaricom | account ..2 sub=2 | account ..5 sub=5 CHOSEN
+12-30 20:47:07.236  1696  3032 I Telecom:SamsungTelecomServiceImpl: placeCall - handle : *** / extras : *** / callingPackage : com.autobingwa.app / callingUser : UserHandle{0}
+12-30 20:47:07.236  1696  3032 I Telecom:SamsungUserCallIntentProcessor: processIntent - action : android.intent.action.CALL / callingPackageName : com.autobingwa.app / canCallNonEmergency : true / isLocalInvocation : true
+12-30 20:47:07.244  1696  3032 I Telecom:SamsungCallIntentProcessor: grantPrivilegedDialerPermission - packageName : com.autobingwa.app / grantPermission : false / permission : -1
+12-30 20:47:07.244  1696  3032 I Telecom:SamsungDefaultDialerCache: callingPackage : com.autobingwa.app
+12-30 20:47:07.252  1696  3032 I Telecom : Event: RecordEntry TC@6168: CREATED, com.autobingwa.app;requestedAcct:ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 5, UserHandle{0}, selfMgd:false, OUTGOING, false: TSI.pC(caa)@fmE
+12-30 20:47:07.265  1696  1696 D EdgeLightingManager: showForNotification : isInteractive=true, isHeadUp=true, color=0, canBypassDnd=false, packageName = com.autobingwa.app
+12-30 20:47:07.279  1696  1696 D NotificationReminder: addNotificationRecord record com.autobingwa.app
+12-30 20:47:07.279  1696  1696 D EdgeLightingClientManager: startService packagename=com.autobingwa.app,reason=1
+12-30 20:47:07.292  2306  2306 D InterruptionStateProvider: No  Heads up : DISABLE_HEADS_UP 0|com.autobingwa.app|1005|null|10262
+12-30 20:47:07.293  2306  2306 D InterruptionStateProvider: No  Heads up : DISABLE_HEADS_UP 0|com.autobingwa.app|1005|null|10262
+12-30 20:47:07.296  1696  1696 D EdgeLightingManager: showForNotification : isInteractive=true, isHeadUp=true, color=0, canBypassDnd=false, packageName = com.autobingwa.app
+12-30 20:47:07.305  2930  2930 I HoneySpace.NotificationListener: onNotificationPosted com.autobingwa.app: 0|com.autobingwa.app|1005|null|10262: 0
+12-30 20:47:07.305  2930  2930 I HoneySpace.NotificationListener: invalid notification: com.autobingwa.app UserHandle{0}: canShowBadge is false
+12-30 20:47:07.306  2930  7855 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.app/.MainActivity#UserHandle{0}|121 : 0
+12-30 20:47:07.323  1696  1696 D NotificationReminder: addNotificationRecord record com.autobingwa.app
+12-30 20:47:07.323  1696  1696 D EdgeLightingClientManager: startService packagename=com.autobingwa.app,reason=1
+12-30 20:47:07.332  2930  2930 I HoneySpace.NotificationListener: onNotificationPosted com.autobingwa.app: 0|com.autobingwa.app|1003|null|10262: 0
+12-30 20:47:07.332  2930  2930 I HoneySpace.NotificationListener: invalid notification: com.autobingwa.app UserHandle{0}: canShowBadge is false
+12-30 20:47:07.333  2930 28455 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.app/.MainActivity#UserHandle{0}|121 : 0
+12-30 20:47:07.338  2930  2930 I HoneySpace.NotificationListener: onNotificationPosted com.autobingwa.app: 0|com.autobingwa.app|1001|null|10262: 0
+12-30 20:47:07.338  2930  2930 I HoneySpace.NotificationListener: invalid notification: com.autobingwa.app UserHandle{0}: canShowBadge is false
+12-30 20:47:07.339  2930 13942 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.app/.MainActivity#UserHandle{0}|121 : 0
+12-30 20:47:07.344  2306  2306 D InterruptionStateProvider: No  Heads up : DISABLE_HEADS_UP 0|com.autobingwa.app|1003|null|10262
+12-30 20:47:07.345  2306  2306 D InterruptionStateProvider: No  Heads up : DISABLE_HEADS_UP 0|com.autobingwa.app|1003|null|10262
+12-30 20:47:07.346  2306  2306 D InterruptionStateProvider: No  Heads up : DISABLE_HEADS_UP 0|com.autobingwa.app|1005|null|10262
+12-30 20:47:07.346  2306  2306 D BubblesManager: onEntryUpdated : shouldBubbleUp=false ,key=0|com.autobingwa.app|1001|null|10262
+12-30 20:47:07.348 16515 16515 D EdgeLightingService: onStartCommand pkg=com.autobingwa.app,info=SemEdgeLighitngInfo{type = 2001, colors= [0, 0], repeat= 0, userId = 0},reason=1
+12-30 20:47:07.350  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.app|1001|null|10262
+12-30 20:47:07.352  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.app|1001|null|10262
+12-30 20:47:07.352  2306  2306 D InterruptionStateProvider: No  Heads up : DISABLE_HEADS_UP 0|com.autobingwa.app|1003|null|10262
+12-30 20:47:07.352  2306  2306 D InterruptionStateProvider: No  Heads up : DISABLE_HEADS_UP 0|com.autobingwa.app|1005|null|10262
+12-30 20:47:07.353 16515 16515 D EdgeLightingService: onStartCommand pkg=com.autobingwa.app,info=SemEdgeLighitngInfo{type = 2001, colors= [0, 0], repeat= 0, userId = 0},reason=1
+12-30 20:47:07.389 16515 16515 I EdgeLightingSettingUtils:  loadAppCustomColor : com.autobingwa.app color : ff000000
+12-30 20:47:07.389 16515 16515 D EdgeLightingScheduler: startEdgeLighting: 1 com.autobingwa.app onGo=false
+12-30 20:47:07.402 16515 16515 I EdgeLightingSettingUtils:  loadAppCustomColor : com.autobingwa.app color : ff000000
+12-30 20:47:07.402 16515 16515 D EdgeLightingScheduler: startEdgeLighting: 1 com.autobingwa.app onGo=false
+12-30 20:47:07.409 16515 16515 D NotificationLightingScheduler: putLighting: com.autobingwa.app reason=1 cur=null, isNeedKeepPackage=true, isNeedKeepNoti=true
+12-30 20:47:07.424  2930  2930 I HoneySpace.NotificationListener: onNotificationPosted com.autobingwa.connect: 0|com.autobingwa.connect|1|null|10228: 0
+12-30 20:47:07.424  2930  2930 I HoneySpace.BadgeDataSourceImpl: Get notification count. PackageKey(packageName=com.autobingwa.connect, user=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
+12-30 20:47:07.425  2930 28381 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.connect/.MainActivity#UserHandle{0}|138 : 1
+12-30 20:47:07.428  2306  2306 D BubblesManager: onEntryUpdated : shouldBubbleUp=false ,key=0|com.autobingwa.connect|1|null|10228
+12-30 20:47:07.429  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:07.431  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.app|1001|null|10262
+12-30 20:47:07.431  2306  2306 D InterruptionStateProvider: No  Heads up : DISABLE_HEADS_UP 0|com.autobingwa.app|1003|null|10262
+12-30 20:47:07.431  2306  2306 D InterruptionStateProvider: No  Heads up : DISABLE_HEADS_UP 0|com.autobingwa.app|1005|null|10262
+12-30 20:47:07.432  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:07.510 16515 16515 D EdgeLightingScheduler: notifyEdgeLightingPackageList :[com.autobingwa.app], empty = false
+12-30 20:47:07.615 16515 16515 I NotificationEffect: setEdgeEffectInfo:  dur=4000 hasActionButton=false isGrayScaled= false color=ff3e434b notificationKey=0|com.autobingwa.app|1005|null|10262 actionEnable= true
+12-30 20:47:07.625 16515 16515 D EdgeLightingScheduler: startNotification: com.autobingwa.app
+12-30 20:47:07.628 16515 16515 D NotificationLightingScheduler: putLighting: com.autobingwa.app reason=1 cur=com.autobingwa.app, isNeedKeepPackage=true, isNeedKeepNoti=true
+12-30 20:47:07.680  1696  3396 V WindowManager: Changing focus from Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity} to Window{333f231 u0 com.android.phone} displayId=0 Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6833 com.android.server.wm.WindowManagerService.addWindow:1955 com.android.server.wm.Session.addToDisplayAsUser:240 
+12-30 20:47:07.680 16515 16515 I NotificationEffect: setEdgeEffectInfo:  dur=4000 hasActionButton=false isGrayScaled= false color=ff3e434b notificationKey=0|com.autobingwa.app|1003|null|10262 actionEnable= true
+12-30 20:47:07.689  1696  3396 D WindowManager: updateSystemBarAttributes: displayId=0, win=Window{333f231 u0 com.android.phone}, navColorWin=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, focusedCanBeNavColorWin=false, behavior=1, appearance=0, statusBarAppearanceRegions=[AppearanceRegion{ bounds=[0,0][720,1600]}], requestedVisibilities=-9, from=com.android.server.wm.DisplayPolicy.focusChangedLw:2947 com.android.server.wm.DisplayContent.updateFocusedWindowLocked:4894 com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 
+12-30 20:47:07.758 22897 22936 V CpEventLog(u0): cp_state: [                  request = {ALL(0)={avg=15, cnt=74, dur=1161, ops={query=70, insert=4}}, scs(16092)={avg=11, cnt=44, dur=505, ops={query=44}}, msg(15622)={avg=29, cnt=11, dur=322, ops={query=7, insert=4}}, system(1696)={avg=22, cnt=6, dur=134, ops={query=6}}, com.autobingwa.app(16816)={avg=25, cnt=5, dur=129, ops={query=5}}, com.truecaller(17354)={avg=8, cnt=8, dur=71, ops={query=8}}} ]
+12-30 20:47:07.786  1696  7537 D InputDispatcher: Focus left window (0): 428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:07.855 16816 17064 D AutoBingwa: USSD window input=false progress=true text=USSD code runningGǪ
+12-30 20:47:07.859  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247b400 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:07.878  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247b400 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:07.916 16816 16816 D AutoBingwa: window changed to com.android.phone / android.app.ProgressDialog
+12-30 20:47:09.121 16515 16515 D NotificationLightingScheduler: putLighting: com.samsung.android.messaging reason=1 cur=com.autobingwa.app, isNeedKeepPackage=true, isNeedKeepNoti=true
+12-30 20:47:09.121 16515 16515 D NotificationLightingScheduler: expiredNotiLighting: remove=0|com.autobingwa.app|1003|null|10262
+12-30 20:47:09.124  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.app|1001|null|10262
+12-30 20:47:09.124  2306  2306 D InterruptionStateProvider: No  Heads up : DISABLE_HEADS_UP 0|com.autobingwa.app|1003|null|10262
+12-30 20:47:09.125  2306  2306 D InterruptionStateProvider: No  Heads up : DISABLE_HEADS_UP 0|com.autobingwa.app|1005|null|10262
+12-30 20:47:09.125  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:09.133  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.app|1001|null|10262
+12-30 20:47:09.133  2306  2306 D InterruptionStateProvider: No  Heads up : DISABLE_HEADS_UP 0|com.autobingwa.app|1003|null|10262
+12-30 20:47:09.133  2306  2306 D InterruptionStateProvider: No  Heads up : DISABLE_HEADS_UP 0|com.autobingwa.app|1005|null|10262
+12-30 20:47:09.134  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:09.192  3252  3272 W id.ext.services: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~0IrAVl8iVF90ISWCIlIqKw==/com.autobingwa.connect-8pjWCa1gjkNwN4cd1EYfAQ==/base.apk' with 1 weak references
+12-30 20:47:09.195  3252  3272 W id.ext.services: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~h4yq93iRQ5mmaAA6SgSNag==/com.autobingwa.app-_XtudG_NCSaBwnMBa_DnXQ==/base.apk' with 1 weak references
+12-30 20:47:09.339  1182  1182 I BufferQueueProducer: [com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279](this:0xb400007b01593790,id:-1,api:0,p:-1,c:1182) queueBuffer: fps=0.06 dur=16233.26 max=16233.26 min=16233.26
+12-30 20:47:09.576  1696  1696 D EdgeLightingManager: hideForNotification : packageName = com.autobingwa.app
+12-30 20:47:09.576  1696  1696 D EdgeLightingPolicyManager:NotificationGroup: remove : sbn : StatusBarNotification(pkg=com.autobingwa.app user=UserHandle{0} id=1005 tag=null key=0|com.autobingwa.app|1005|null|10262: Notification(channel=ab_popups shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0x00000000 vis=PUBLIC semFlags=0x2008 semPriority=0 semMissedCount=0))
+12-30 20:47:09.577  1696  1696 D NotificationService: CancelNotificationRunnable end r = 0|com.autobingwa.app|1005|null|10262, reason = 19
+12-30 20:47:09.588  1696  1696 D NotificationReminder: removeFromNotificationList record com.autobingwa.app
+12-30 20:47:09.596  2930  2930 I HoneySpace.NotificationListener: onNotificationRemoved com.autobingwa.app: 0|com.autobingwa.app|1005|null|10262: 0
+12-30 20:47:09.597  2930 24623 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.app/.MainActivity#UserHandle{0}|121 : 0
+12-30 20:47:10.126  1696  3400 V WindowManager: Changing focus from Window{333f231 u0 com.android.phone EXITING} to Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity} displayId=0 Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6833 com.android.server.wm.WindowState.setupWindowForRemoveOnExit:3251 com.android.server.wm.WindowState.removeIfPossible:3170 
+12-30 20:47:10.133  1696  3400 D InsetsSourceProvider: updateControlForTarget: control=InsetsSourceControl: {5fe20001 mType=navigationBars initiallyVisible mSurfacePosition=Point(0, 1510) mInsetsHint=Insets{left=0, top=0, right=0, bottom=28}}, target=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, from=com.android.server.wm.InsetsStateController.onControlTargetChanged:358 com.android.server.wm.InsetsStateController.onBarControlTargetChanged:327 com.android.server.wm.InsetsPolicy.updateBarControlTarget:173 com.android.server.wm.InsetsPolicy.updateSystemBars:805 com.android.server.wm.DisplayPolicy.updateSystemBarsLw:3425 
+12-30 20:47:10.138  1696  3400 D InsetsSourceProvider: updateControlForTarget: control=InsetsSourceControl: {5ad0000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=49, right=0, bottom=0}}, target=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, from=com.android.server.wm.InsetsStateController.onControlTargetChanged:358 com.android.server.wm.InsetsStateController.onBarControlTargetChanged:324 com.android.server.wm.InsetsPolicy.updateBarControlTarget:173 com.android.server.wm.InsetsPolicy.updateSystemBars:805 com.android.server.wm.DisplayPolicy.updateSystemBarsLw:3425 
+12-30 20:47:10.140  1696  3400 D WindowManager: updateSystemBarAttributes: displayId=0, win=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, navColorWin=Window{333f231 u0 com.android.phone EXITING}, focusedCanBeNavColorWin=false, behavior=1, appearance=0, statusBarAppearanceRegions=[AppearanceRegion{ bounds=[0,0][720,1600]}], requestedVisibilities=-9, from=com.android.server.wm.DisplayPolicy.focusChangedLw:2947 com.android.server.wm.DisplayContent.updateFocusedWindowLocked:4894 com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 
+12-30 20:47:10.158 16816 16816 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=navigationBars, host=com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:10.159 16816 16816 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=statusBars, host=com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:10.187  1696  1723 D SurfaceComposerClient: Transaction::apply InputWindowCommands.focusRequests timestamp=1251781720839994, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:10.209  1182  1182 D SurfaceFlinger: Focus addInputWindowCommands timestamp=1251781720839994, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:10.212  1182  1370 D SurfaceFlinger: updateWinowInfo=1, setFocusedWindow timestamp=1251781720839994, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:10.223  1696  2412 D InputDispatcher: Focus entered window (0): 428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:10.249  1696  3400 V WindowManager: Changing focus from Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity} to Window{1c42f9e u0 com.android.phone} displayId=0 Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6833 com.android.server.wm.WindowManagerService.addWindow:1955 com.android.server.wm.Session.addToDisplayAsUser:240 
+12-30 20:47:10.261  1696  3400 D WindowManager: updateSystemBarAttributes: displayId=0, win=Window{1c42f9e u0 com.android.phone}, navColorWin=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, focusedCanBeNavColorWin=false, behavior=1, appearance=0, statusBarAppearanceRegions=[AppearanceRegion{ bounds=[0,0][720,1600]}], requestedVisibilities=-9, from=com.android.server.wm.DisplayPolicy.focusChangedLw:2947 com.android.server.wm.DisplayContent.updateFocusedWindowLocked:4894 com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 
+12-30 20:47:10.268  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:10.284  1696  3032 E ClipboardService: Denying clipboard access to com.autobingwa.app, application is not in focus nor is it a system service for user 0
+12-30 20:47:10.350 16816 16816 D AutoBingwa: window changed to com.autobingwa.app / com.autobingwa.app.MainActivity
+12-30 20:47:10.399  1696  7140 D InputDispatcher: Focus left window (0): 428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:10.474 16816 17063 D AutoBingwa: SLOW window lookup part activeRoot2 179ms
+12-30 20:47:10.487  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:10.504  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:10.517 16816 17787 D AutoBingwa: SMS from 'Safaricom' keep=true payment=false commission=true
+12-30 20:47:10.528  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:10.534 16816 17787 D AutoBingwa: native confirmation success no transaction waiting
+12-30 20:47:10.535 16816 17787 D AutoBingwa: saved to queue 27ms after arrival
+12-30 20:47:10.570 16816 16816 D AutoBingwa: window changed to com.android.phone / android.app.AlertDialog
+12-30 20:47:10.574 16816 17063 D AutoBingwa: SLOW window lookup 369ms
+12-30 20:47:10.626  2284  2800 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.autobingwa.connect:getActiveSubscriptionInfo:5
+12-30 20:47:10.632 16816 16816 D AutoBingwa: window changed to com.android.phone / android.app.AlertDialog
+12-30 20:47:10.634 16816 17063 D AutoBingwa: USSD window input=true progress=false text=Enter customer number (0XXXXXXXXX)
+12-30 20:47:10.634 16816 20291 D AutoBingwa: TIMING screen 0 came back 3380ms after sending '*180*5*2#'
+12-30 20:47:10.663  1696  1822 W ActivityManager: Foreground service started from background can not have location/camera/microphone access: service com.autobingwa.connect/.ReaderService
+12-30 20:47:10.664  2306 18678 D SecFgsManagerController: onForegroundStateChanged: [dialog:false]:[isForeground:true]:[packageName:com.autobingwa.connect]:[token:android.os.BinderProxy@460b456]:[userId:0]
+12-30 20:47:10.830 16816 20291 D AutoBingwa: typeAndSend fast '0184521143' took 72ms
+12-30 20:47:10.830 16816 20291 D AutoBingwa: TIMING step 0 typed and sent in 72ms
+12-30 20:47:10.860  1696  1822 V WindowManager: Changing focus from Window{1c42f9e u0 com.android.phone EXITING} to Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity} displayId=0 Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6833 com.android.server.wm.WindowState.setupWindowForRemoveOnExit:3251 com.android.server.wm.WindowState.removeIfPossible:3170 
+12-30 20:47:10.865  1696  1822 D InsetsSourceProvider: updateControlForTarget: control=InsetsSourceControl: {5fe20001 mType=navigationBars initiallyVisible mSurfacePosition=Point(0, 1510) mInsetsHint=Insets{left=0, top=0, right=0, bottom=28}}, target=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, from=com.android.server.wm.InsetsStateController.onControlTargetChanged:358 com.android.server.wm.InsetsStateController.onBarControlTargetChanged:327 com.android.server.wm.InsetsPolicy.updateBarControlTarget:173 com.android.server.wm.InsetsPolicy.updateSystemBars:805 com.android.server.wm.DisplayPolicy.updateSystemBarsLw:3425 
+12-30 20:47:10.870  1696  1822 D InsetsSourceProvider: updateControlForTarget: control=InsetsSourceControl: {5ad0000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=49, right=0, bottom=0}}, target=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, from=com.android.server.wm.InsetsStateController.onControlTargetChanged:358 com.android.server.wm.InsetsStateController.onBarControlTargetChanged:324 com.android.server.wm.InsetsPolicy.updateBarControlTarget:173 com.android.server.wm.InsetsPolicy.updateSystemBars:805 com.android.server.wm.DisplayPolicy.updateSystemBarsLw:3425 
+12-30 20:47:10.872  1696  1822 D WindowManager: updateSystemBarAttributes: displayId=0, win=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, navColorWin=Window{1c42f9e u0 com.android.phone EXITING}, focusedCanBeNavColorWin=false, behavior=1, appearance=0, statusBarAppearanceRegions=[AppearanceRegion{ bounds=[0,0][720,1600]}], requestedVisibilities=-9, from=com.android.server.wm.DisplayPolicy.focusChangedLw:2947 com.android.server.wm.DisplayContent.updateFocusedWindowLocked:4894 com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 
+12-30 20:47:10.913 16816 16816 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=navigationBars, host=com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:10.915 16816 16816 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=statusBars, host=com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:10.930  1696  1723 D SurfaceComposerClient: Transaction::apply InputWindowCommands.focusRequests timestamp=1251782450468532, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:10.945  1182  1182 D SurfaceFlinger: Focus addInputWindowCommands timestamp=1251782450468532, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:10.948  1182  1370 D SurfaceFlinger: updateWinowInfo=1, setFocusedWindow timestamp=1251782450468532, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:10.949  1696  3400 D InputDispatcher: Focus entered window (0): 428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:10.959  1696  3400 I ImeTracker: com.autobingwa.app:67f99ba6: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-30 20:47:10.988  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:11.047  1696  3400 I ImeTracker: com.autobingwa.app:67f99ba6: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-30 20:47:11.085  2930  2930 I HoneySpace.NotificationListener: onNotificationPosted com.autobingwa.connect: 0|com.autobingwa.connect|1|null|10228: 0
+12-30 20:47:11.086  2930  2930 I HoneySpace.BadgeDataSourceImpl: Get notification count. PackageKey(packageName=com.autobingwa.connect, user=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
+12-30 20:47:11.086  2930 28381 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.connect/.MainActivity#UserHandle{0}|138 : 1
+12-30 20:47:11.088  2306  2306 D BubblesManager: onEntryUpdated : shouldBubbleUp=false ,key=0|com.autobingwa.connect|1|null|10228
+12-30 20:47:11.089  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:11.093 16816 17063 D AutoBingwa: no USSD window; Android listed: com.android.systemui com.android.systemui active=com.autobingwa.app
+12-30 20:47:11.093 16816 17063 D AutoBingwa: SLOW window lookup 266ms
+12-30 20:47:11.093  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:11.100 18608 18608 I HBD     : b [AiWriter] setContact : com.autobingwa.app
+12-30 20:47:11.111  1696  3400 D InsetsSourceProvider: updateControlForTarget: control=InsetsSourceControl: {3 mType=ime mSurfacePosition=Point(0, 49) mInsetsHint=Insets{left=0, top=0, right=0, bottom=672}}, target=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, from=com.android.server.wm.ImeInsetsSourceProvider.updateControlForTarget:165 com.android.server.wm.InsetsStateController.onControlTargetChanged:358 com.android.server.wm.InsetsStateController.onImeControlTargetChanged:302 com.android.server.wm.DisplayContent.updateImeControlTarget:5727 com.android.server.wm.DisplayContent.updateImeInputAndControlTarget:5687 
+12-30 20:47:11.112 16816 16816 D AutoBingwa: window changed to com.autobingwa.app / com.autobingwa.app.MainActivity
+12-30 20:47:11.118 16816 16816 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=false, type=ime, host=com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:11.206  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:11.234  1696  2412 V WindowManager: Changing focus from Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity} to Window{cf91bcc u0 com.android.phone} displayId=0 Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6833 com.android.server.wm.WindowManagerService.addWindow:1955 com.android.server.wm.Session.addToDisplayAsUser:240 
+12-30 20:47:11.243  1696  2412 D WindowManager: updateSystemBarAttributes: displayId=0, win=Window{cf91bcc u0 com.android.phone}, navColorWin=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, focusedCanBeNavColorWin=false, behavior=1, appearance=0, statusBarAppearanceRegions=[AppearanceRegion{ bounds=[0,0][720,1600]}], requestedVisibilities=-9, from=com.android.server.wm.DisplayPolicy.focusChangedLw:2947 com.android.server.wm.DisplayContent.updateFocusedWindowLocked:4894 com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 
+12-30 20:47:11.319  1696  7537 D InputDispatcher: Focus left window (0): 428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:11.424  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:11.478 16816 17063 D AutoBingwa: SLOW window lookup 283ms
+12-30 20:47:11.490 16816 17064 D AutoBingwa: USSD window input=true progress=false text=0:Monthly 1:Sh20=400MB,1hr 2:Sh20=250MB,24hr 3:Sh50=750MB+50SMS,24hr 4:Sh50=400MB,7days 5:Sh99=1.5GB,24hr 6:Sh55=1GB till midnight 7:Daily Viusasa Bundle @10bob
+12-30 20:47:11.491 16816 20291 D AutoBingwa: TIMING screen 1 came back 661ms after sending '0184521143'
+12-30 20:47:11.512 16816 16816 D AutoBingwa: window changed to com.android.phone / android.app.AlertDialog
+12-30 20:47:11.559 16816 20291 D AutoBingwa: typeAndSend fast '1' took 66ms
+12-30 20:47:11.560 16816 20291 D AutoBingwa: TIMING step 1 typed and sent in 66ms
+12-30 20:47:11.594  1696  7140 V WindowManager: Changing focus from Window{cf91bcc u0 com.android.phone EXITING} to Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity} displayId=0 Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6833 com.android.server.wm.WindowState.setupWindowForRemoveOnExit:3251 com.android.server.wm.WindowState.removeIfPossible:3170 
+12-30 20:47:11.602  1696  7140 D InsetsSourceProvider: updateControlForTarget: control=InsetsSourceControl: {5fe20001 mType=navigationBars initiallyVisible mSurfacePosition=Point(0, 1510) mInsetsHint=Insets{left=0, top=0, right=0, bottom=28}}, target=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, from=com.android.server.wm.InsetsStateController.onControlTargetChanged:358 com.android.server.wm.InsetsStateController.onBarControlTargetChanged:327 com.android.server.wm.InsetsPolicy.updateBarControlTarget:173 com.android.server.wm.InsetsPolicy.updateSystemBars:805 com.android.server.wm.DisplayPolicy.updateSystemBarsLw:3425 
+12-30 20:47:11.607  1696  7140 D InsetsSourceProvider: updateControlForTarget: control=InsetsSourceControl: {5ad0000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=49, right=0, bottom=0}}, target=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, from=com.android.server.wm.InsetsStateController.onControlTargetChanged:358 com.android.server.wm.InsetsStateController.onBarControlTargetChanged:324 com.android.server.wm.InsetsPolicy.updateBarControlTarget:173 com.android.server.wm.InsetsPolicy.updateSystemBars:805 com.android.server.wm.DisplayPolicy.updateSystemBarsLw:3425 
+12-30 20:47:11.609  1696  7140 D WindowManager: updateSystemBarAttributes: displayId=0, win=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, navColorWin=Window{cf91bcc u0 com.android.phone EXITING}, focusedCanBeNavColorWin=false, behavior=1, appearance=0, statusBarAppearanceRegions=[AppearanceRegion{ bounds=[0,0][720,1600]}], requestedVisibilities=-9, from=com.android.server.wm.DisplayPolicy.focusChangedLw:2947 com.android.server.wm.DisplayContent.updateFocusedWindowLocked:4894 com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 
+12-30 20:47:11.625 16816 16816 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=navigationBars, host=com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:11.627 16816 16816 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=statusBars, host=com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:11.649  1696  1723 D SurfaceComposerClient: Transaction::apply InputWindowCommands.focusRequests timestamp=1251783175315994, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:11.665  1182  1182 D SurfaceFlinger: Focus addInputWindowCommands timestamp=1251783175315994, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:11.668  1182  1370 D SurfaceFlinger: updateWinowInfo=1, setFocusedWindow timestamp=1251783175315994, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:11.669  1696  4759 D InputDispatcher: Focus entered window (0): 428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:11.683  1696  7537 I ImeTracker: com.autobingwa.app:216aa6be: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-30 20:47:11.683  1696  7537 I ImeTracker: com.autobingwa.app:216aa6be: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-30 20:47:11.695  1696  2412 D InsetsSourceProvider: updateControlForTarget: control=InsetsSourceControl: {3 mType=ime mSurfacePosition=Point(0, 49) mInsetsHint=Insets{left=0, top=0, right=0, bottom=672}}, target=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, from=com.android.server.wm.ImeInsetsSourceProvider.updateControlForTarget:165 com.android.server.wm.InsetsStateController.onControlTargetChanged:358 com.android.server.wm.InsetsStateController.onImeControlTargetChanged:302 com.android.server.wm.DisplayContent.updateImeControlTarget:5727 com.android.server.wm.DisplayContent.updateImeInputAndControlTarget:5687 
+12-30 20:47:11.726  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:11.733 16816 16816 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=false, type=ime, host=com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:11.778 16816 16816 D AutoBingwa: window changed to com.autobingwa.app / com.autobingwa.app.MainActivity
+12-30 20:47:11.903  1696  4759 V WindowManager: Changing focus from Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity} to Window{1dae7d8 u0 com.android.phone} displayId=0 Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6833 com.android.server.wm.WindowManagerService.addWindow:1955 com.android.server.wm.Session.addToDisplayAsUser:240 
+12-30 20:47:11.914  1696  4759 D WindowManager: updateSystemBarAttributes: displayId=0, win=Window{1dae7d8 u0 com.android.phone}, navColorWin=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, focusedCanBeNavColorWin=false, behavior=1, appearance=0, statusBarAppearanceRegions=[AppearanceRegion{ bounds=[0,0][720,1600]}], requestedVisibilities=-9, from=com.android.server.wm.DisplayPolicy.focusChangedLw:2947 com.android.server.wm.DisplayContent.updateFocusedWindowLocked:4894 com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 
+12-30 20:47:11.960  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:12.022  1696  7537 D InputDispatcher: Focus left window (0): 428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:12.109  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:12.164 16816 17063 D AutoBingwa: USSD window input=true progress=false text=Select payment mode 1:Airtime 2:M-Pesa
+12-30 20:47:12.165 16816 20291 D AutoBingwa: TIMING screen 2 came back 606ms after sending '1'
+12-30 20:47:12.209 16816 16816 D AutoBingwa: window changed to com.android.phone / android.app.AlertDialog
+12-30 20:47:12.247 16816 20291 D AutoBingwa: typeAndSend fast '1' took 81ms
+12-30 20:47:12.248 16816 20291 D AutoBingwa: TIMING step 2 typed and sent in 82ms
+12-30 20:47:12.271  1696  4759 V WindowManager: Changing focus from Window{1dae7d8 u0 com.android.phone EXITING} to Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity} displayId=0 Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6833 com.android.server.wm.WindowState.setupWindowForRemoveOnExit:3251 com.android.server.wm.WindowState.removeIfPossible:3170 
+12-30 20:47:12.278  1696  4759 D InsetsSourceProvider: updateControlForTarget: control=InsetsSourceControl: {5fe20001 mType=navigationBars initiallyVisible mSurfacePosition=Point(0, 1510) mInsetsHint=Insets{left=0, top=0, right=0, bottom=28}}, target=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, from=com.android.server.wm.InsetsStateController.onControlTargetChanged:358 com.android.server.wm.InsetsStateController.onBarControlTargetChanged:327 com.android.server.wm.InsetsPolicy.updateBarControlTarget:173 com.android.server.wm.InsetsPolicy.updateSystemBars:805 com.android.server.wm.DisplayPolicy.updateSystemBarsLw:3425 
+12-30 20:47:12.281  1696  4759 D InsetsSourceProvider: updateControlForTarget: control=InsetsSourceControl: {5ad0000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=49, right=0, bottom=0}}, target=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, from=com.android.server.wm.InsetsStateController.onControlTargetChanged:358 com.android.server.wm.InsetsStateController.onBarControlTargetChanged:324 com.android.server.wm.InsetsPolicy.updateBarControlTarget:173 com.android.server.wm.InsetsPolicy.updateSystemBars:805 com.android.server.wm.DisplayPolicy.updateSystemBarsLw:3425 
+12-30 20:47:12.283  1696  4759 D WindowManager: updateSystemBarAttributes: displayId=0, win=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, navColorWin=Window{1dae7d8 u0 com.android.phone EXITING}, focusedCanBeNavColorWin=false, behavior=1, appearance=0, statusBarAppearanceRegions=[AppearanceRegion{ bounds=[0,0][720,1600]}], requestedVisibilities=-9, from=com.android.server.wm.DisplayPolicy.focusChangedLw:2947 com.android.server.wm.DisplayContent.updateFocusedWindowLocked:4894 com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 
+12-30 20:47:12.305  1696  1723 D SurfaceComposerClient: Transaction::apply InputWindowCommands.focusRequests timestamp=1251783839390994, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:12.314  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:12.319  1182  1182 D SurfaceFlinger: Focus addInputWindowCommands timestamp=1251783839390994, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:12.319 16816 16816 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=navigationBars, host=com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:12.320 16816 16816 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=statusBars, host=com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:12.323  1182  1370 D SurfaceFlinger: updateWinowInfo=1, setFocusedWindow timestamp=1251783839390994, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:12.324  1696  3396 D InputDispatcher: Focus entered window (0): 428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:12.340  1696  4759 I ImeTracker: com.autobingwa.app:6da768ea: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-30 20:47:12.340  1696  4759 I ImeTracker: com.autobingwa.app:6da768ea: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-30 20:47:12.371  1696  2412 D InsetsSourceProvider: updateControlForTarget: control=InsetsSourceControl: {3 mType=ime mSurfacePosition=Point(0, 49) mInsetsHint=Insets{left=0, top=0, right=0, bottom=672}}, target=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, from=com.android.server.wm.ImeInsetsSourceProvider.updateControlForTarget:165 com.android.server.wm.InsetsStateController.onControlTargetChanged:358 com.android.server.wm.InsetsStateController.onImeControlTargetChanged:302 com.android.server.wm.DisplayContent.updateImeControlTarget:5727 com.android.server.wm.DisplayContent.updateImeInputAndControlTarget:5687 
+12-30 20:47:12.406 16816 16816 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=false, type=ime, host=com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:12.411  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:12.439 16816 16816 D AutoBingwa: window changed to com.autobingwa.app / com.autobingwa.app.MainActivity
+12-30 20:47:12.630  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:12.692 16816 17063 D AutoBingwa: no USSD window; Android listed: com.android.systemui com.android.systemui com.autobingwa.app active=com.autobingwa.app
+12-30 20:47:12.955  1696  7140 V WindowManager: Changing focus from Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity} to Window{4f92fee u0 com.android.phone} displayId=0 Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6833 com.android.server.wm.WindowManagerService.addWindow:1955 com.android.server.wm.Session.addToDisplayAsUser:240 
+12-30 20:47:12.967  1696  7140 D WindowManager: updateSystemBarAttributes: displayId=0, win=Window{4f92fee u0 com.android.phone}, navColorWin=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, focusedCanBeNavColorWin=false, behavior=1, appearance=0, statusBarAppearanceRegions=[AppearanceRegion{ bounds=[0,0][720,1600]}], requestedVisibilities=-9, from=com.android.server.wm.DisplayPolicy.focusChangedLw:2947 com.android.server.wm.DisplayContent.updateFocusedWindowLocked:4894 com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 
+12-30 20:47:13.026  1696  7140 D InputDispatcher: Focus left window (0): 428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:13.099 16816 17063 D AutoBingwa: USSD window input=false progress=false text=Recommendation for 0184521143 submitted successfully. Keep selling!! Be a Bingwa Sokoni Champion.
+12-30 20:47:13.113  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:13.129  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:13.175 16816 20291 D AutoBingwa: TIMING screen 3 came back 923ms after sending '1'
+12-30 20:47:13.175 16816 20291 D AutoBingwa: TIMING whole run 6050ms, status complete, tries 1
+12-30 20:47:13.184 16816 16816 D AutoBingwa: window changed to com.android.phone / android.app.AlertDialog
+12-30 20:47:13.185 16816 16947 W AutoBingwa: cloud heartbeat: HTTP 400 {"code":"P0001","details":null,"hint":null,"message":"device not authorised"}
+12-30 20:47:13.248  1696  3396 V WindowManager: Changing focus from Window{4f92fee u0 com.android.phone EXITING} to Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity} displayId=0 Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6833 com.android.server.wm.WindowState.setupWindowForRemoveOnExit:3251 com.android.server.wm.WindowState.removeIfPossible:3170 
+12-30 20:47:13.251  1696  3396 D InsetsSourceProvider: updateControlForTarget: control=InsetsSourceControl: {5fe20001 mType=navigationBars initiallyVisible mSurfacePosition=Point(0, 1510) mInsetsHint=Insets{left=0, top=0, right=0, bottom=28}}, target=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, from=com.android.server.wm.InsetsStateController.onControlTargetChanged:358 com.android.server.wm.InsetsStateController.onBarControlTargetChanged:327 com.android.server.wm.InsetsPolicy.updateBarControlTarget:173 com.android.server.wm.InsetsPolicy.updateSystemBars:805 com.android.server.wm.DisplayPolicy.updateSystemBarsLw:3425 
+12-30 20:47:13.255  1696  3396 D InsetsSourceProvider: updateControlForTarget: control=InsetsSourceControl: {5ad0000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=49, right=0, bottom=0}}, target=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, from=com.android.server.wm.InsetsStateController.onControlTargetChanged:358 com.android.server.wm.InsetsStateController.onBarControlTargetChanged:324 com.android.server.wm.InsetsPolicy.updateBarControlTarget:173 com.android.server.wm.InsetsPolicy.updateSystemBars:805 com.android.server.wm.DisplayPolicy.updateSystemBarsLw:3425 
+12-30 20:47:13.259  1696  3396 D WindowManager: updateSystemBarAttributes: displayId=0, win=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, navColorWin=Window{428bb66 u0 com.autobingwa.app/com.autobingwa.app.MainActivity}, focusedCanBeNavColorWin=false, behavior=1, appearance=0, statusBarAppearanceRegions=[AppearanceRegion{ bounds=[0,0][720,1600]}], requestedVisibilities=-9, from=com.android.server.wm.DisplayPolicy.focusChangedLw:2947 com.android.server.wm.DisplayContent.updateFocusedWindowLocked:4894 com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:578 
+12-30 20:47:13.272 16816 16816 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=navigationBars, host=com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:13.273 16816 16816 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=statusBars, host=com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:13.289  1696  1723 D SurfaceComposerClient: Transaction::apply InputWindowCommands.focusRequests timestamp=1251784816442456, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:13.305  1182  1182 D SurfaceFlinger: Focus addInputWindowCommands timestamp=1251784816442456, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:13.308  1182  1370 D SurfaceFlinger: updateWinowInfo=1, setFocusedWindow timestamp=1251784816442456, windowName=428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:13.309  1696  7140 D InputDispatcher: Focus entered window (0): 428bb66 com.autobingwa.app/com.autobingwa.app.MainActivity
+12-30 20:47:13.322  1696  3032 I ImeTracker: com.autobingwa.app:b2e366ae: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_SAME_WINDOW_FOCUSED_WITHOUT_EDITOR
+12-30 20:47:13.323  1696  3032 I ImeTracker: com.autobingwa.app:b2e366ae: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-30 20:47:13.377 18608 18608 I HBD     : b [AiWriter] setContact : com.autobingwa.app
+12-30 20:47:13.381  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:13.388 16816 20291 D AutoBingwa: USSD window closed=true
+12-30 20:47:13.426 16816 16816 D AutoBingwa: window changed to com.autobingwa.app / com.autobingwa.app.MainActivity
+12-30 20:47:13.602  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247c580 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:13.621 16816 16975 W AutoBingwa: diag attempt 1 status=complete msg=
+12-30 20:47:13.642 16816 16975 I NotificationManager: com.autobingwa.app: notify(1001, null, Notification(channel=ab_running shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0)) as user
+12-30 20:47:13.643  1696  1696 D EdgeLightingManager: hideForNotification : packageName = com.autobingwa.app
+12-30 20:47:13.643  1696  1696 D EdgeLightingPolicyManager:NotificationGroup: remove : sbn : StatusBarNotification(pkg=com.autobingwa.app user=UserHandle{0} id=1003 tag=null key=0|com.autobingwa.app|1003|null|10262: Notification(channel=ab_popups shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x18 color=0x00000000 vis=PUBLIC semFlags=0x2008 semPriority=0 semMissedCount=0))
+12-30 20:47:13.644  1696  1696 D NotificationService: CancelNotificationRunnable end r = 0|com.autobingwa.app|1003|null|10262, reason = 8
+12-30 20:47:13.653  1696  1696 D NotificationReminder: removeFromNotificationList record com.autobingwa.app
+12-30 20:47:13.653  2930  2930 I HoneySpace.NotificationListener: onNotificationRemoved com.autobingwa.app: 0|com.autobingwa.app|1003|null|10262: 0
+12-30 20:47:13.656  2930 13942 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.app/.MainActivity#UserHandle{0}|121 : 0
+12-30 20:47:13.881  2930  2930 I HoneySpace.NotificationListener: onNotificationPosted com.autobingwa.app: 0|com.autobingwa.app|1001|null|10262: 0
+12-30 20:47:13.881  2930  2930 I HoneySpace.NotificationListener: invalid notification: com.autobingwa.app UserHandle{0}: canShowBadge is false
+12-30 20:47:13.883  2930 28381 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.app/.MainActivity#UserHandle{0}|121 : 0
+12-30 20:47:14.081  2306  2306 D BubblesManager: onEntryUpdated : shouldBubbleUp=false ,key=0|com.autobingwa.app|1001|null|10262
+12-30 20:47:14.082  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.app|1001|null|10262
+12-30 20:47:14.084  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.app|1001|null|10262
+12-30 20:47:16.552 16816 16892 I NotificationManager: com.autobingwa.app: notify(1001, null, Notification(channel=ab_running shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0xa color=0x00000000 vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0)) as user
+12-30 20:47:16.782  2930  2930 I HoneySpace.NotificationListener: onNotificationPosted com.autobingwa.app: 0|com.autobingwa.app|1001|null|10262: 0
+12-30 20:47:16.782  2930  2930 I HoneySpace.NotificationListener: invalid notification: com.autobingwa.app UserHandle{0}: canShowBadge is false
+12-30 20:47:16.783  2930 13942 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.app/.MainActivity#UserHandle{0}|121 : 0
+12-30 20:47:16.787  2306  2306 D BubblesManager: onEntryUpdated : shouldBubbleUp=false ,key=0|com.autobingwa.app|1001|null|10262
+12-30 20:47:16.789  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.app|1001|null|10262
+12-30 20:47:16.791  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.app|1001|null|10262
+12-30 20:47:17.087  1182  1182 I BufferQueueProducer: [com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279](this:0xb400007b01593790,id:-1,api:0,p:-1,c:1182) queueBuffer: fps=0.13 dur=7748.39 max=7748.39 min=7748.39
+12-30 20:47:17.992 16816 17787 D AutoBingwa: SMS from 'Safaricom' keep=true payment=false commission=true
+12-30 20:47:18.011 16816 17787 D AutoBingwa: native confirmation success no transaction waiting
+12-30 20:47:18.012 16816 17787 D AutoBingwa: saved to queue 30ms after arrival
+12-30 20:47:18.053  2284  2784 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.autobingwa.connect:getActiveSubscriptionInfo:5
+12-30 20:47:18.075  1696  3396 W ActivityManager: Foreground service started from background can not have location/camera/microphone access: service com.autobingwa.connect/.ReaderService
+12-30 20:47:18.077  2306  2335 D SecFgsManagerController: onForegroundStateChanged: [dialog:false]:[isForeground:true]:[packageName:com.autobingwa.connect]:[token:android.os.BinderProxy@460b456]:[userId:0]
+12-30 20:47:18.312  2930  2930 I HoneySpace.NotificationListener: onNotificationPosted com.autobingwa.connect: 0|com.autobingwa.connect|1|null|10228: 0
+12-30 20:47:18.313  2930  2930 I HoneySpace.BadgeDataSourceImpl: Get notification count. PackageKey(packageName=com.autobingwa.connect, user=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
+12-30 20:47:18.313  2930 24623 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.connect/.MainActivity#UserHandle{0}|138 : 1
+12-30 20:47:18.317  2306  2306 D BubblesManager: onEntryUpdated : shouldBubbleUp=false ,key=0|com.autobingwa.connect|1|null|10228
+12-30 20:47:18.319  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:18.321  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.app|1001|null|10262
+12-30 20:47:18.322  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:18.652  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247b400 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:18.730 16515 16524 W ui:edgelighting: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~h4yq93iRQ5mmaAA6SgSNag==/com.autobingwa.app-_XtudG_NCSaBwnMBa_DnXQ==/base.apk' with 1 weak references
+12-30 20:47:20.265  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:20.273  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:20.542  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247b400 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:25.531  1182  1182 D SurfaceFlinger:      DEVICE | 0xb400007b2247b400 | 0102 | RGBA_8888    |    0.0    0.0  720.0 1600.0 |    0    0  720 1600 | com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279
+12-30 20:47:30.337  2930 24625 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.connect/.MainActivity#UserHandle{0}|138 : 0
+12-30 20:47:30.373  2930  2930 I HoneySpace.NotificationListener: invalid notification: com.autobingwa.app UserHandle{0}: canShowBadge is false
+12-30 20:47:30.373  2930  2930 I HoneySpace.NotificationListener: invalid notification: com.autobingwa.app UserHandle{0}: canShowBadge is false
+12-30 20:47:30.377  2930  2930 I HoneySpace.BadgeDataSourceImpl: Get notification count. PackageKey(packageName=com.autobingwa.connect, user=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
+12-30 20:47:30.379  2930 28455 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.connect/.MainActivity#UserHandle{0}|138 : 1
+12-30 20:47:30.389  2930 28381 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.connect/.MainActivity#UserHandle{0}|138 : 0
+12-30 20:47:30.412  2930  2930 I HoneySpace.NotificationListener: invalid notification: com.autobingwa.app UserHandle{0}: canShowBadge is false
+12-30 20:47:30.412  2930  2930 I HoneySpace.NotificationListener: invalid notification: com.autobingwa.app UserHandle{0}: canShowBadge is false
+12-30 20:47:30.414  2930  2930 I HoneySpace.BadgeDataSourceImpl: Get notification count. PackageKey(packageName=com.autobingwa.connect, user=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
+12-30 20:47:30.414  2930 28455 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.connect/.MainActivity#UserHandle{0}|138 : 1
+12-30 20:47:31.998  1182  1182 I BufferQueueProducer: [com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279](this:0xb400007b01593790,id:-1,api:0,p:-1,c:1182) queueBuffer: fps=0.13 dur=14911.07 max=14291.37 min=619.70
+12-30 20:47:33.002  1182  1182 I BufferQueueProducer: [com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279](this:0xb400007b01593790,id:-1,api:0,p:-1,c:1182) queueBuffer: fps=38.83 dur=1004.27 max=351.37 min=16.49
+12-30 20:47:34.073  1182  1182 I BufferQueueProducer: [com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279](this:0xb400007b01593790,id:-1,api:0,p:-1,c:1182) queueBuffer: fps=46.68 dur=1071.01 max=133.90 min=16.41
+12-30 20:47:35.077  1182  1182 I BufferQueueProducer: [com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279](this:0xb400007b01593790,id:-1,api:0,p:-1,c:1182) queueBuffer: fps=36.85 dur=1003.99 max=334.88 min=16.37
+12-30 20:47:35.216 16816 17787 D AutoBingwa: SMS from 'Safaricom' keep=true payment=false commission=true
+12-30 20:47:35.227 16816 17787 D AutoBingwa: native confirmation success no transaction waiting
+12-30 20:47:35.229 16816 17787 D AutoBingwa: saved to queue 26ms after arrival
+12-30 20:47:35.280  2284  2596 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.autobingwa.connect:getActiveSubscriptionInfo:5
+12-30 20:47:35.301  1696  7537 W ActivityManager: Foreground service started from background can not have location/camera/microphone access: service com.autobingwa.connect/.ReaderService
+12-30 20:47:35.304  2306  5330 D SecFgsManagerController: onForegroundStateChanged: [dialog:false]:[isForeground:true]:[packageName:com.autobingwa.connect]:[token:android.os.BinderProxy@460b456]:[userId:0]
+12-30 20:47:35.460 16816 17787 D AutoBingwa: SMS from 'Safaricom' keep=true payment=false commission=true
+12-30 20:47:35.466 16816 17787 D AutoBingwa: native confirmation success no transaction waiting
+12-30 20:47:35.467 16816 17787 D AutoBingwa: saved to queue 15ms after arrival
+12-30 20:47:35.499  2284  2595 W TelephonyPermissions: reportAccessDeniedToReadIdentifiers:com.autobingwa.connect:getActiveSubscriptionInfo:5
+12-30 20:47:35.537  2306  2306 D BubblesManager: onEntryUpdated : shouldBubbleUp=false ,key=0|com.autobingwa.connect|1|null|10228
+12-30 20:47:35.538  2930  2930 I HoneySpace.NotificationListener: onNotificationPosted com.autobingwa.connect: 0|com.autobingwa.connect|1|null|10228: 0
+12-30 20:47:35.538  2930  2930 I HoneySpace.BadgeDataSourceImpl: Get notification count. PackageKey(packageName=com.autobingwa.connect, user=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
+12-30 20:47:35.538  1696  7537 W ActivityManager: Foreground service started from background can not have location/camera/microphone access: service com.autobingwa.connect/.ReaderService
+12-30 20:47:35.539  2930 24625 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.connect/.MainActivity#UserHandle{0}|138 : 1
+12-30 20:47:35.539  2306  5330 D SecFgsManagerController: onForegroundStateChanged: [dialog:false]:[isForeground:true]:[packageName:com.autobingwa.connect]:[token:android.os.BinderProxy@460b456]:[userId:0]
+12-30 20:47:35.541  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:35.543  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:35.759  2306  2306 D BubblesManager: onEntryUpdated : shouldBubbleUp=false ,key=0|com.autobingwa.connect|1|null|10228
+12-30 20:47:35.760  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:35.762  2930  2930 I HoneySpace.NotificationListener: onNotificationPosted com.autobingwa.connect: 0|com.autobingwa.connect|1|null|10228: 0
+12-30 20:47:35.762  2306  2306 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.autobingwa.connect|1|null|10228
+12-30 20:47:35.762  2930  2930 I HoneySpace.BadgeDataSourceImpl: Get notification count. PackageKey(packageName=com.autobingwa.connect, user=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
+12-30 20:47:35.763  2930 27308 I HoneySpace.PackageEventOperator: [ApplistViewModel] badge count is updated. com.autobingwa.connect/.MainActivity#UserHandle{0}|138 : 1
+12-30 20:47:36.082  1182  1182 I BufferQueueProducer: [com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279](this:0xb400007b01593790,id:-1,api:0,p:-1,c:1182) queueBuffer: fps=36.84 dur=1004.32 max=217.59 min=16.49
+12-30 20:47:37.186  1182  1182 I BufferQueueProducer: [com.autobingwa.app/com.autobingwa.app.MainActivity$_16816#654279](this:0xb400007b01593790,id:-1,api:0,p:-1,c:1182) queueBuffer: fps=6.34 dur=1104.47 max=853.52 min=16.60

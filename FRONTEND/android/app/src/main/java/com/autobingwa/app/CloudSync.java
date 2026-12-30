@@ -59,7 +59,11 @@ final class CloudSync {
             .putString("cloud_role", "reader".equals(role) ? "reader" : "dialer")
             .remove("cloud_amounts_sent").remove("cloud_offers_sent").apply();
     }
-
+static void forget(Context c) {
+    sp(c).edit().remove("cloud_device_id").remove("cloud_secret").remove("cloud_role")
+        .remove("cloud_amounts_sent").remove("cloud_offers_sent")
+        .remove("lan_key").remove("lan_addr").remove("lan_outbox").apply();
+}
     static String role(Context c) {
         return sp(c).getString("cloud_role", "dialer");
     }
@@ -557,8 +561,10 @@ final class CloudSync {
                 queue(c, id, "rejected", why);
                 return;
             }
-           String[] problem = EngineCore.ingestCloud(c, id, p.optString("transaction_code"),
-    p.optDouble("amount", 0), p.optString("customer_phone"), p.optString("customer_name", ""));
+            String[] problem = EngineCore.ingestCloud(c, id, p.optString("transaction_code"),
+                p.optDouble("amount", 0), p.optString("customer_phone"),
+                p.isNull("customer_name") ? "" : p.optString("customer_name"),
+                p.isNull("paid_at") ? "" : p.optString("paid_at"));
             if (problem != null) {
                 lastErr = "ingestCloud: " + problem[0] + " - " + problem[1];
                 queue(c, id, problem[0], problem[1]);

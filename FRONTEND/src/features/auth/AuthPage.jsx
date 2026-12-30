@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { pinToPassword } from './pin';
 import './auth.css';
@@ -34,7 +34,7 @@ const TITLES = {
   reset: 'Set a new PIN',
 };
 
-export default function AuthPage() {
+export default function AuthPage({ checking = false }) {
   const [mode, setMode] = useState('login'); // login | signup | verify | forgot | reset
   const [email, setEmail] = useState('');
   const [pin, setPin] = useState('');
@@ -43,6 +43,11 @@ export default function AuthPage() {
   const [refCode, setRefCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useEffect(() => {
+    if (checking) return;
+    const message = sessionStorage.getItem('ab_auth_error');
+    if (message) { setError(message); sessionStorage.removeItem('ab_auth_error'); }
+  }, [checking]);
   const [info, setInfo] = useState('');
 
   const go = (m) => { setMode(m); setError(''); setInfo(''); };
@@ -181,13 +186,13 @@ export default function AuthPage() {
         {info && <div className="au-info">{info}</div>}
         {error && <div className="au-error">{error}</div>}
 
-        <button className="au-btn" disabled={busy}>
-          {busy ? 'Please wait…' : { login: 'Log in', signup: 'Sign up', verify: 'Verify', forgot: 'Send code', reset: 'Save new PIN' }[mode]}
+               <button className="au-btn" disabled={busy || checking}>
+          {busy || checking ? 'Please wait…' : { login: 'Log in', signup: 'Sign up', verify: 'Verify', forgot: 'Send code', reset: 'Save new PIN' }[mode]}
         </button>
         {(mode === 'login' || mode === 'signup') && (
           <>
             <div className="au-or"><span>or</span></div>
-            <button type="button" className="au-google" onClick={googleLogin} disabled={busy}>
+            <button type="button" className="au-google" onClick={googleLogin} disabled={busy || checking}>
               <GoogleIcon />
               Continue with Google
             </button>

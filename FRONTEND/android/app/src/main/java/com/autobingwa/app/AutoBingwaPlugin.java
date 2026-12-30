@@ -1063,7 +1063,35 @@ public void nativeResumePaused(PluginCall call) {
                 out.put("role", CloudSync.role(getContext()));
         call.resolve(out);
     }
-    
+    @PluginMethod
+public void moveExport(PluginCall call) {
+    try { call.resolve(new JSObject(EngineCore.exportForMove(getContext()).toString())); }
+    catch (Exception e) { call.reject(e.getMessage()); }
+}
+
+@PluginMethod
+public void moveImport(PluginCall call) {
+    EngineCore.importFromMove(getContext(), call.getData().optLong("chargesTotal", 0),
+        call.getData().optString("dialed", "|"));
+    call.resolve();
+}
+
+@PluginMethod
+public void signOutPhone(PluginCall call) {
+    android.content.Context ctx = getContext();
+    if (CloudSync.outboxSize(ctx) > 0) { call.reject("Results are still being sent. Try again shortly."); return; }
+    String why = EngineCore.signOutPhone(ctx);
+    if (why != null) { call.reject(why); return; }
+    CloudSync.forget(ctx);
+    EngineStore.clear(ctx);
+    SitelinkNative.saveKey(ctx, "");
+    ctx.getSharedPreferences("autobingwa_prefs", android.content.Context.MODE_PRIVATE).edit()
+        .putBoolean("portal_on", false).putBoolean("keepalive", false)
+        .remove("portal_id").remove("portal_secret").remove("portal_snapshot").apply();
+    portalNative(false);
+    ctx.stopService(new Intent(ctx, KeepAliveService.class));
+    call.resolve();
+}
     // One buzz that still works on silent, because it uses the alarm channel
     @PluginMethod
     public void buzz(PluginCall call) {

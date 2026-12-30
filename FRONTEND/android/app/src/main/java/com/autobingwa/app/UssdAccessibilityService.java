@@ -312,7 +312,19 @@ private boolean looksLikeUssd(AccessibilityNodeInfo r) {
         if (now - since > 150) Log.d(TAG, "SLOW window lookup part " + what + " " + (now - since) + "ms");
         return now;
     }
+    private final java.util.Set<Integer> otherWindows =
+        java.util.Collections.synchronizedSet(new java.util.HashSet<Integer>());
 
+    private AccessibilityNodeInfo rootIfPhone(AccessibilityWindowInfo w) {
+        if (otherWindows.contains(w.getId())) return null;
+        AccessibilityNodeInfo r = w.getRoot();
+        if (r == null || r.getPackageName() == null) return null;
+        if (!isPhonePkg(r.getPackageName()) && !isSimPkg(r.getPackageName())) {
+            otherWindows.add(w.getId());
+            return null;
+        }
+        return r;
+    }
     private AccessibilityNodeInfo phoneRoot() {
         long t = System.currentTimeMillis();
         try {
@@ -328,7 +340,7 @@ private boolean looksLikeUssd(AccessibilityNodeInfo r) {
             List<AccessibilityWindowInfo> windows = getWindows();
             t = lap("getWindows", t);
             for (AccessibilityWindowInfo w : windows) {
-                AccessibilityNodeInfo r = w.getRoot();
+                AccessibilityNodeInfo r = rootIfPhone(w);
                 t = lap("windowRoot", t);
                 if (r == null) continue;
                 seen.append(r.getPackageName()).append(' ');
@@ -388,8 +400,10 @@ if (source != null) {
         @Override public void run() {
             try {
                 if (!active) return;
+                long e0 = System.currentTimeMillis();
                 AccessibilityNodeInfo top = source;
                 while (top.getParent() != null) top = top.getParent();
+                Log.d(TAG, "EVENT climb " + (System.currentTimeMillis() - e0) + "ms win=" + top.getWindowId());
                 if (top.refresh() && isPhonePkg(top.getPackageName())
                         && dialogShowing(top) && !isPhoneNotice(top)) {
                     lastRoot = top;
@@ -402,8 +416,10 @@ if (source != null) {
     });
 }
    // Look right away. A burst of events collapses into one look.
-        handler.removeCallbacks(scan);
-        handler.post(scan);
+        if (source == null) {
+            handler.removeCallbacks(scan);
+            handler.post(scan);
+        }
     }
 
     private static boolean isButtonWord(String t) {
@@ -415,10 +431,10 @@ if (source != null) {
         if (!active) return;
         long t0 = System.currentTimeMillis();
 AccessibilityNodeInfo root = phoneRoot();
-long took = System.currentTimeMillis() - t0;
-if (took > 200) Log.d(TAG, "SLOW window lookup " + took + "ms");
-if (root == null) return;
-       readRoot(root);
+long t1 = System.currentTimeMillis();
+if (root != null) readRoot(root);
+Log.d(TAG, "SCAN find=" + (t1 - t0) + "ms read=" + (System.currentTimeMillis() - t1)
+        + "ms win=" + (root == null ? -1 : root.getWindowId()));
 }
     private void readRoot(AccessibilityNodeInfo root) {
         long seq = readSeq.incrementAndGet();

@@ -27,7 +27,12 @@ final class EngineStore {
                 .commit();
         }
     }
-
+static void clear(Context ctx) {
+    synchronized (LOCK) { cached = null; }
+    synchronized (DISK) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().clear().commit();
+    }
+}
     static JSONObject snapshot(Context ctx) {
         synchronized (LOCK) {
             if (cached != null) return cached;

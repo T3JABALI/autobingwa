@@ -218,7 +218,8 @@ private static void loop(Context c) {
                 String code = j.optString("code");
                 String jobId = "lan:" + code;
                 if (code.isEmpty() || EngineCore.hasCloudJob(c, jobId)) continue;
-                String[] problem = EngineCore.ingestCloud(c, jobId, code, j.optDouble("amount", 0), j.optString("phone"), j.optString("name", ""));
+String[] problem = EngineCore.ingestCloud(c, jobId, code, j.optDouble("amount", 0),
+    j.optString("phone"), j.optString("name", ""), j.optString("paid_at", ""));
                 if (problem != null) report(c, code, false, problem[1]);
                 else EngineCore.note(c, "Wi-Fi backup job " + code + " taken from the reader");
             }

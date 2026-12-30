@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-
+import { phoneLogout } from '../../lib/backup';
 const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
 
@@ -111,7 +111,16 @@ export function AuthProvider({ children }) {
   }, [userId]);
 
   const logout = async () => {
-    await supabase.auth.signOut();
+    try {
+      if (role !== 'admin') await phoneLogout();
+    } catch (e) {
+      // A refused phone has nothing to save, so let it sign out
+      if (!/another phone/i.test(e.message)) {
+        window.alert(e.message);
+        return;
+      }
+    }
+    await supabase.auth.signOut({ scope: 'local' });
     writeCache(null);
     writeRole(null);
     setRole(undefined);

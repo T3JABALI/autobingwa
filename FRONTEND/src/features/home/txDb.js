@@ -55,3 +55,8 @@ export const loadCustomerRows = () => queue(() => run(CUST, 'readonly', (s) => s
 
 export const putCustomers = (rows) =>
   rows.length ? queue(() => run(CUST, 'readwrite', (s) => { rows.forEach((r) => s.put(r)) })) : Promise.resolve()
+export const clearAll = () =>
+  queue(() => run(TX, 'readwrite', (s) => { s.clear() }))
+    .then(() => queue(() => run(CUST, 'readwrite', (s) => { s.clear() })))
+    export const clearTx = () => queue(() => run(TX, 'readwrite', (s) => { s.clear() }))
+export const clearCustomers = () => queue(() => run(CUST, 'readwrite', (s) => { s.clear() }))
