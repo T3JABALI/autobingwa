@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>AutoBingwa Admin</title>
+<style>
+:root{--bg:#040807;--card:#0c1411;--soft:#15221c;--line:#1e2e27;--ink:#eef6f2;--mute:#8da398;--g:#34e08a;--c:#4fd8f2;--y:#fbbf24;--v:#a78bfa;color-scheme:dark}
+@media(prefers-color-scheme:light){:root{--bg:#fff;--card:#f3f7f5;--soft:#e6eeea;--line:#d5e0da;--ink:#0a1410;--mute:#566a61;--g:#0f9d58;--c:#0b6e8a;--y:#b45309;--v:#6d28d9;color-scheme:light}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:16px}header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:22px;margin:8px 0}h1 span{color:var(--g)}h2{font-size:15px;margin:0 0 12px}
+nav{display:flex;gap:6px;margin:12px 0;overflow-x:auto}
+button,input{font:inherit;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{cursor:pointer;font-weight:700}button.on,.go{background:var(--g);color:var(--bg);border-color:var(--g)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+section{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;overflow-x:auto}
+.hero{grid-column:1/-1;background:linear-gradient(120deg,#0f5c3a,#0b3b4a);color:#fff;border:0}
+.hero b{display:block;font-size:42px}.split{display:flex;gap:24px;flex-wrap:wrap}
+.chart{display:flex;gap:8px;height:190px}.col{flex:1;display:flex;flex-direction:column;text-align:center;font-size:11px;color:var(--mute)}
+.bars{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:3px;border-bottom:1px solid var(--line)}
+.bars i{width:40%;max-width:18px;border-radius:6px 6px 0 0}
+.row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.ring{width:110px;height:110px;border-radius:50%;display:grid;place-items:center}
+.ring span{width:82px;height:82px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:20px;font-weight:800}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+table{width:100%;border-collapse:collapse}td{padding:9px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+#login{max-width:360px;margin:12vh auto;display:grid;gap:10px}
+</style></head><body><main>
+<header><h1>AutoBingwa <span>ADMIN</span></h1><button id="out" hidden>Log out</button></header>
+<section id="login"><h2>Log in</h2><input id="em" type="email" placeholder="Admin email"><input id="pw" type="password" placeholder="Password"><button class="go" id="go">Log in</button></section>
+<p id="msg"></p><nav id="nav" hidden></nav><div id="view" class="grid"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const sb = supabase.createClient('https://smoukalewmuorpowfiqr.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNtb3VrYWxld211b3Jwb3dmaXFyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM2MDEzOTQsImV4cCI6MjEwOTE3NzM5NH0.CRCQSjcAXQof50F0tdy3cFM6chyd-gk58pn4bPpkSfk')
+const API = 'https://autobingwa-payments-l22u.onrender.com'
+const $ = (id) => document.getElementById(id)
+const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+let d, tab = 'Home'
+
+async function call(path, body) {
+  const { data } = await sb.auth.getSession()
+  const r = await fetch(API + path, { method: body ? 'PUT' : 'GET', body: body && JSON.stringify(body),
+    headers: { Authorization: 'Bearer ' + data.session.access_token, 'Content-Type': 'application/json' } })
+  const j = await r.json(); if (!r.ok) throw new Error(j.error); return j
+}
+const box = (title, html, cls = '') => `<section class="${cls}"><h2>${title}</h2>${html}</section>`
+const dot = (c) => `<i class="dot" style="background:var(--${c})"></i>`
+const total = (x) => x.mpesa + x.airtime
+function trend(list, f) {
+  const a = f(list.at(-3)), b = f(list.at(-2))
+  if (!a && !b) return 'no data yet'
+  const p = a ? Math.round((b - a) / a * 100) : 100
+  return Math.abs(p) < 5 ? '● Stagnating' : p > 0 ? `▲ Up ${p}%` : `▼ Down ${-p}%`
+}
+function chart(list, series) {
+  const max = Math.max(1, ...list.flatMap((x) => series.map(([k]) => x[k])))
+  return '<div class="chart">' + list.map((x) => '<div class="col"><div class="bars">' +
+    series.map(([k, c, n]) => `<i title="${n}: ${x[k]}" style="height:${x[k] / max * 100}%;background:var(--${c})"></i>`).join('') +
+    `</div>${x.key.slice(5)}</div>`).join('') + '</div><p>' + series.map(([, c, n]) => dot(c) + n).join(' &nbsp; ') + '</p>'
+}
+const money = [['mpesa', 'g', 'M-Pesa'], ['airtime', 'y', 'Airtime']]
+const growth = [['newUsers', 'c', 'New users'], ['active', 'v', 'Active users']]
+function userRing(name, u) {
+  const t = u.total || 1, a = u.active / t * 100, b = a + u.inactive / t * 100
+  return box(name, `<div class="row"><div class="ring" style="background:conic-gradient(var(--g) ${a}%,var(--y) 0 ${b}%,var(--soft) 0)"><span>${u.total}</span></div>
+    <div>${dot('g')}Active: ${u.active}<br>${dot('y')}Inactive: ${u.inactive}<br>${dot('mute')}Never used: ${u.never}<br>${dot('c')}New this week: ${u.new}</div></div>`)
+}
+function targets() {
+  const m = d.months.at(-1)
+  const items = [['Money in (KSh)', 'revenue', total(m), 'g'], ['New users', 'new_users', m.newUsers, 'c'], ['Active users', 'active_users', m.active, 'v']]
+  return items.map(([n, k, v, c]) => {
+    const p = d.goal[k] ? Math.round(v / d.goal[k] * 100) : 0
+    return box(n, `<div class="row"><div class="ring" style="background:conic-gradient(var(--${c}) ${p}%,var(--soft) 0)"><span>${p}%</span></div>
+      <div>${v.toLocaleString()} so far<br>Target:<br><input id="g_${k}" type="number" min="0" value="${d.goal[k] || 0}"></div></div>`)
+  }).join('') + '<button class="go" id="save">Save targets</button>'
+}
+function draw() {
+  const m = d.months.at(-1)
+  $('nav').innerHTML = ['Home', 'Users', 'Money', 'Targets'].map((t) => `<button class="${t === tab ? 'on' : ''}" data-t="${t}">${t}</button>`).join('')
+  const views = {
+    Home: () => `<section class="hero">Money in this month<b>KSh ${total(m).toLocaleString()}</b><div class="split"><span>M-Pesa: ${m.mpesa.toLocaleString()}</span><span>Airtime: ${m.airtime.toLocaleString()}</span><span>Last full week: ${trend(d.weeks, total)}</span></div></section>` +
+      box('Weekly income (KSh)', chart(d.weeks, money)) + box('Weekly users', chart(d.weeks, growth)) + userRing('App users', d.app) + userRing('Portal users', d.portal),
+    Users: () => userRing('App users', d.app) + userRing('Portal users', d.portal) +
+      box('Weekly growth', chart(d.weeks, growth) + `New users, last full week: ${trend(d.weeks, (w) => w.newUsers)}`) +
+      box('Latest activity', '<table>' + d.list.map((u) => `<tr><td>${esc(u.portal ? u.phone : u.email)}</td><td>${u.portal ? 'Portal' : 'App'}</td><td>${dot(u.status === 'active' ? 'g' : u.status === 'inactive' ? 'y' : 'mute')}${u.status === 'never' ? 'never used' : u.status}</td><td>${u.last ? new Date(u.last).toLocaleDateString() : ''}</td></tr>`).join('') + '</table>'),
+    Money: () => box('Week by week (KSh)', chart(d.weeks, money) + `Last full week: ${trend(d.weeks, total)}`) +
+      box('Month by month (KSh)', chart(d.months, money) + `Last full month: ${trend(d.months, total)}`) +
+      box('Not linked to an account', `${d.unlinked} payments could not be matched to a user.`),
+    Targets: targets
+  }
+  $('view').innerHTML = views[tab]()
+  if ($('save')) $('save').onclick = async () => {
+    try {
+      await call('/admin/goals', Object.fromEntries(['revenue', 'new_users', 'active_users'].map((k) => [k, $('g_' + k).value])))
+      await load()
+    } catch (e) { $('msg').textContent = e.message }
+  }
+}
+async function load() {
+  $('msg').textContent = 'Loading…'
+  try {
+    d = await call('/admin/dashboard')
+    $('msg').textContent = ''; $('login').hidden = true; $('out').hidden = $('nav').hidden = false
+    draw()
+  } catch (e) {
+    if (e.message === 'forbidden' || e.message === 'unauthorized') {
+      await sb.auth.signOut({ scope: 'local' })
+      $('msg').textContent = e.message === 'forbidden' ? 'This account is not an admin.' : 'Please log in again.'
+    } else $('msg').textContent = e.message
+  }
+}
+$('nav').onclick = (e) => { if (e.target.dataset.t) { tab = e.target.dataset.t; draw() } }
+$('go').onclick = async () => { const { error } = await sb.auth.signInWithPassword({ email: $('em').value, password: $('pw').value }); error ? $('msg').textContent = error.message : load() }
+$('out').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); location.reload() }
+sb.auth.getSession().then(({ data }) => data.session && load())
+</script></body></html>
