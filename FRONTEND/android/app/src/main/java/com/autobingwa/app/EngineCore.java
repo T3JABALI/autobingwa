@@ -400,7 +400,8 @@ static void setRunning(Context c, boolean on) {
             a.put(tx);
             ReplyNative.onTx(c, tx);
             a = trimRows(a);
-            save(c, a);
+                       save(c, a);
+            AutoBingwaPlugin.pokeState();
         }
     }
 
@@ -423,7 +424,8 @@ static void setRunning(Context c, boolean on) {
                 CloudSync.onTx(c, o);
                 SitelinkNative.onTx(c, o);
                 ReplyNative.onTx(c, o);
-                save(c, a);
+                              save(c, a);
+                if (patch.has("status")) AutoBingwaPlugin.pokeState();
                 return o;
             }
             return null;
@@ -1683,7 +1685,7 @@ afterPending = true;
                         break;
                     }
                 }
-                Thread.sleep(500);
+                    Thread.sleep(500);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;

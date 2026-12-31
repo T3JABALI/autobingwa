@@ -390,10 +390,21 @@ export async function importNative() {
   return changed
 }
 
-const importTimer = setInterval(importNative, 3000)
+const importTimer = setInterval(importNative, 3000)   // backup check
 setTimeout(importNative, 1500)
 const onShow = () => { if (!document.hidden) importNative() }
 document.addEventListener('visibilitychange', onShow)
+
+// Show a result as soon as the Java engine reports a change
+let soon = null
+function onNativeChange() {
+  clearTimeout(soon)
+  soon = setTimeout(() => {
+    if (importing) return onNativeChange()   // busy: try again shortly
+    importNative()
+  }, 150)
+}
+if (isNative()) AutoBingwa.addListener('nativeChanged', onNativeChange)
 
 // Starts scheduled transactions every 30 seconds
 const timer = setInterval(() => engine.tick(), 30000)

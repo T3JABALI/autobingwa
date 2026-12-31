@@ -69,6 +69,11 @@ static volatile long lastPortalBeat = 0;
         portalNative(getContext().getSharedPreferences("autobingwa_prefs",
             android.content.Context.MODE_PRIVATE).getBoolean("portal_on", false));
     }
+        // Tells the screen that a transaction was added or changed status
+    static void pokeState() {
+        AutoBingwaPlugin p = instance;
+        if (p != null) p.notifyListeners("nativeChanged", new JSObject());
+    }
     // Called by the SMS receiver when a new message has been saved
     static void poke() {
         AutoBingwaPlugin p = instance;

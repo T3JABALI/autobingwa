@@ -325,10 +325,19 @@ private boolean looksLikeUssd(AccessibilityNodeInfo r) {
         }
         return r;
     }
+        // True when the active window is one already known not to be the phone's (e.g. our own app)
+    private boolean activeIsOther() {
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                if (w.isActive()) return otherWindows.contains(w.getId());
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
     private AccessibilityNodeInfo phoneRoot() {
         long t = System.currentTimeMillis();
         try {
-            AccessibilityNodeInfo a = getRootInActiveWindow();
+            AccessibilityNodeInfo a = activeIsOther() ? null : getRootInActiveWindow();
             t = lap("activeRoot", t);
             boolean usable = a != null && isPhonePkg(a.getPackageName()) && checkDialog(a, true);
             t = lap("dialogShowing", t);
@@ -352,7 +361,7 @@ private boolean looksLikeUssd(AccessibilityNodeInfo r) {
             // fall through to the active window
         }
 
-        AccessibilityNodeInfo r = getRootInActiveWindow();
+        AccessibilityNodeInfo r = activeIsOther() ? null : getRootInActiveWindow();
         t = lap("activeRoot2", t);
         if (r != null) {
             seen.append("active=").append(r.getPackageName());
@@ -405,7 +414,7 @@ if (source != null) {
                 while (top.getParent() != null) top = top.getParent();
                 Log.d(TAG, "EVENT climb " + (System.currentTimeMillis() - e0) + "ms win=" + top.getWindowId());
                 if (top.refresh() && isPhonePkg(top.getPackageName())
-                        && dialogShowing(top) && !isPhoneNotice(top)) {
+                        && checkDialog(top, true)) {
                     lastRoot = top;
                     readRoot(top);
                 }

@@ -202,6 +202,7 @@ export function startSmsBridge(engine) {
 
   async function drainOnce() {
     const { items } = await AutoBingwa.peekSms()
+    if (!items.length) return
     // If this fails the pass stops and tries again in 5 seconds. Never guess who owns a payment.
     const own = await AutoBingwa.nativeOwner()
         const cloud = await safe(() => AutoBingwa.cloudStatus())
