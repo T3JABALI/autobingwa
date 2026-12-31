@@ -648,7 +648,10 @@ app.post('/device/command-result', deviceAuth, async (req, res) => {
 
     if (txId && c.type === 'tx_delete' && ok) await pool.query('DELETE FROM portal_tx WHERE device_id=$1 AND tx_id=$2', [String(req.dev.id), txId])
        if (txId && c.type === 'tx_delete' && !ok) await pool.query('DELETE FROM portal_tx_deleted WHERE device_id=$1 AND tx_id=$2', [String(req.dev.id), txId])
-      res.json({ ok: true })
+     if (txId && c.type === 'tx_retry' && !ok && msg.endsWith('This one is Completed.'))
+  await pool.query("UPDATE portal_tx SET st='Completed' WHERE device_id=$1 AND tx_id=$2 AND st='Failed'",
+    [String(req.dev.id), txId])
+        res.json({ ok: true })
   } catch (e) { console.error('command-result', e); res.status(500).json({ error: 'Could not save the result.' }) }
 })
 /* ---------- Portal side (logged-in portal user) ---------- */

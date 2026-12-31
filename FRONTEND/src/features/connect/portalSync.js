@@ -82,7 +82,19 @@ function markHiddenSent(ids) {
     localStorage.setItem(SENT_KEY, JSON.stringify([...set].slice(-3000)))
   } catch (e) { /* storage full: skip */ }
 }
-
+// Remembers the last status sent to the portal for each transaction
+const ST_KEY = 'portal:st-sent'
+const loadSt = () => {
+  try { return JSON.parse(localStorage.getItem(ST_KEY) || '{}') || {} } catch (e) { return {} }
+}
+function markStSent(rows) {
+  try {
+    const m = loadSt()
+    ;(rows || []).forEach((r) => { delete m[r.id]; m[r.id] = r.st })
+    localStorage.setItem(ST_KEY, JSON.stringify(Object.fromEntries(Object.entries(m).slice(-5000))))
+  } catch (e) { /* storage full: skip */ }
+}
+const stOf = (t) => (t.status === 'Completed' && t.verify === 'unverified' ? 'Unverified' : t.status)
 const pad = (n) => String(n).padStart(2, '0')
 const dateOnly = (ms) => {
   const d = new Date(ms)
@@ -261,16 +273,20 @@ async function buildSnapshot() {
     ...everHidden.slice(0, 60),
   ])]
 
-  const recent = [...visible]
+  const sentSt = loadSt()
+  const rows = visible
+    .filter((t) => t.createdAt >= now - 35 * 86400000)
     .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, 60)
+  const changed = rows.filter((t) => sentSt[t.id] !== stOf(t)).slice(0, 40)
+  const picked = new Set(changed)
+  const recent = [...changed, ...rows.filter((t) => !picked.has(t)).slice(0, 60 - changed.length)]
     .map((t) => ({
       id: t.id,
       name: t.name || t.phone || '',
       phone: t.phone || '',
       amt: Number(t.amount) || 0,
       offer: t.offerName || '',
-      st: t.status === 'Completed' && t.verify === 'unverified' ? 'Unverified' : t.status,
+      st: stOf(t),
       ts: new Date(t.createdAt).toISOString(),
       msg: t.rawMessage || '',
       ussd: t.ussd || '',
@@ -571,7 +587,7 @@ async function tick(force) {
       if (r.status === 401) localStorage.removeItem(SECRET_KEY + id) // bad credentials: register again next tick
       return
     }
-    if (sendSnap) { lastSnapKey = snapKey; lastSnapAt = Date.now(); markHiddenSent(snap.hidden) }
+    if (sendSnap) { lastSnapKey = snapKey; lastSnapAt = Date.now(); markHiddenSent(snap.hidden); markStSent(snap.recent) }
     dispatch(r.j.commands, auth, on)
   } catch (e) {
     console.error('portal sync', e && e.message ? e.message : e)
