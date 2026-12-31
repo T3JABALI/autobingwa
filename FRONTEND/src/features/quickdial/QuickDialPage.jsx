@@ -1,7 +1,31 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { parsePhone } from './ussd.js'
 import { engine } from '../../engine/index.js'
+const HISTORY_KEY = 'qd-phone-history'
 
+function loadHistory() {
+  try {
+    return JSON.parse(localStorage.getItem(HISTORY_KEY)) || {}
+  } catch (e) {
+    return {}
+  }
+}
+
+// Is the offer allowed to sell at this time?
+function isOpen(offer, date) {
+  const tw = offer.tw
+  if (!tw || !tw.on || !tw.from || !tw.until || tw.from === tw.until) return true
+  const toMin = v => {
+    const [h, m] = v.split(':').map(Number)
+    return h * 60 + m
+  }
+  const now = date.getHours() * 60 + date.getMinutes()
+  const from = toMin(tw.from)
+  const until = toMin(tw.until)
+  return from < until
+    ? now >= from && now < until
+    : now >= from || now < until // window that crosses midnight
+}
 export default function QuickDialPage({ offers, onBack, onOpenOffers }) {
   const [phoneText, setPhoneText] = useState('')
   const [selectedId, setSelectedId] = useState(null)
@@ -10,7 +34,34 @@ export default function QuickDialPage({ offers, onBack, onOpenOffers }) {
   const [busy, setBusy] = useState(false)
   const [cat, setCat] = useState('ALL')
 
-  const available = offers.filter(offer => offer.enabled)
+    const [history, setHistory] = useState(loadHistory)
+  const [now, setNow] = useState(() => new Date())
+
+  // Refresh the list as time windows open and close
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 15000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const enabled = offers.filter(offer => offer.enabled)
+  const available = enabled.filter(offer => isOpen(offer, now))
+
+  const entries = Object.entries(history)
+  const recent = [...entries].sort((a, b) => b[1].last - a[1].last)[0]?.[0]
+  const most = [...entries].sort((a, b) => b[1].count - a[1].count || b[1].last - a[1].last)[0]?.[0]
+
+  function remember(phone) {
+    const next = {
+      ...history,
+      [phone]: { count: (history[phone]?.count || 0) + 1, last: Date.now() },
+    }
+    setHistory(next)
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(next))
+    } catch (e) {
+      // storage full or blocked: dialing still works
+    }
+  }
   const catOf = offer => String(offer.category || offer.cat || 'OTHER').toUpperCase()
   const cats = [...new Set(available.map(catOf))]
   const shown = cat === 'ALL' || !cats.includes(cat) ? available : available.filter(o => catOf(o) === cat)
@@ -35,12 +86,18 @@ export default function QuickDialPage({ offers, onBack, onOpenOffers }) {
       return
     }
 
-    const offer = available.find(item => item.id === selectedId)
+      const offer = enabled.find(item => item.id === selectedId)
     if (!offer) {
       setMessage('Choose an offer first.')
       return
     }
+    if (!isOpen(offer, new Date())) {
+      setNow(new Date())
+      setMessage(`${offer.name} is not available at this time.`)
+      return
+    }
 
+    remember(phone)
     setMessage('')
     setResult(null)
     setBusy(true)
@@ -101,7 +158,17 @@ export default function QuickDialPage({ offers, onBack, onOpenOffers }) {
         .qd-page .qd-result.ok { border-color: #1f9d55; color: #1f9d55; }
         .qd-page .qd-result.bad { border-color: var(--red); color: var(--red); }
         .qd-page .qd-empty { margin: 22px 0 0; color: var(--muted); font-size: 13px; }
-
+        .qd-row { display: flex; gap: 8px; align-items: stretch; }
+        .qd-row .qd-phone { flex: 1; min-width: 0; }
+        .qd-saved { display: flex; flex-direction: column; gap: 8px; width: 108px; flex: none; }
+        .qd-saved button {
+          flex: 1; display: flex; flex-direction: column; justify-content: center;
+          gap: 2px; padding: 6px 8px; text-align: left; cursor: pointer;
+          border: 1px solid var(--border); border-radius: 12px; background: var(--bg);
+        }
+        .qd-saved button:hover { border-color: var(--primary); }
+        .qd-saved small { color: var(--muted); font-size: 10px; font-weight: 600; }
+        .qd-saved b { color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
         /* category chips */
         .qd-chips {
           display: flex; gap: 8px; margin-top: 14px; overflow-x: auto;
@@ -177,7 +244,7 @@ export default function QuickDialPage({ offers, onBack, onOpenOffers }) {
         </button>
         <h2 className="qd-title">Quick Dial</h2>
       </header>
-
+      <div className="qd-row">
       <div className="qd-phone">
         <textarea
           className="qd-input"
@@ -200,6 +267,18 @@ export default function QuickDialPage({ offers, onBack, onOpenOffers }) {
         </button>
       </div>
 
+        {recent && (
+          <div className="qd-saved">
+            {[['Recent', recent], ['Most dialled', most]].map(([label, number]) => (
+              <button key={label} type="button" onClick={() => handlePhoneChange(number)}>
+                <small>{label}</small>
+                <b>{number}</b>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       {message && (
         <p className="qd-message" role="alert">
           {message}
@@ -217,7 +296,7 @@ export default function QuickDialPage({ offers, onBack, onOpenOffers }) {
 
       {available.length === 0 ? (
         <p className="qd-empty">
-          No enabled offers yet.{' '}
+                    {enabled.length ? 'No offers are available at this time.' : 'No enabled offers yet.'}{' '}
           <button type="button" className="text-button" onClick={onOpenOffers}>
             Open Offers
           </button>

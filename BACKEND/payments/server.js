@@ -1155,7 +1155,11 @@ app.post('/portal/devices/:id/unlink', async (req, res) => {
   try {
     const d = await ownedDevice(req, res)
     if (!d) return
-    await sbAdmin.from('devices').update({ owner_id: null, name: null }).eq('id', d.id)
+    // Stop anything still waiting for the phone. Paid token credits are kept.
+    await sbAdmin.from('device_commands').update({ status: 'expired' })
+      .eq('device_id', d.id).eq('status', 'pending').neq('type', 'credit_tokens')
+    const { error } = await sbAdmin.from('devices').update({ owner_id: null, name: null }).eq('id', d.id)
+    if (error) return res.status(500).json({ error: 'Could not remove the phone.' })
     res.json({ ok: true })
   } catch (e) {
     console.error('unlink', e)
