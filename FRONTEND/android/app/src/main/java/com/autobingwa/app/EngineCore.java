@@ -2144,6 +2144,10 @@ static String[] ingestCloud(Context c, String jobId, String code, double amount,
 }
 
 static String[] ingestCloud(Context c, String jobId, String code, double amount, String rawPhone, String payerName, String paidAt) {
+    return ingestCloud(c, jobId, code, amount, rawPhone, payerName, paidAt, "");
+}
+
+static String[] ingestCloud(Context c, String jobId, String code, double amount, String rawPhone, String payerName, String paidAt, String rawSms) {
     String clean = code == null ? "" : code.trim().toUpperCase(Locale.US);
     if (clean.isEmpty() || amount <= 0) return new String[] { "failed", "The job had no code or amount." };
     if (hasCode(c, clean)) {
@@ -2165,7 +2169,7 @@ static String[] ingestCloud(Context c, String jobId, String code, double amount,
     JSONObject tx = obj(
         "id", clean + "-" + now, "mpesaId", clean, "name", payerName == null ? "" : payerName.trim(), "phone", phone,
         "account", "", "messageType", "direct", "blacklisted", false, "amount", amount,
-        "rawMessage", cloudText(clean, payerName, paidAt), "status", running(c) ? "Pending" : "Paused",
+        "rawMessage", rawSms == null || rawSms.trim().isEmpty() ? cloudText(clean, payerName, paidAt) : rawSms.trim(), "status", running(c) ? "Pending" : "Paused",
         "offerId", offer.opt("id"),
         "fallbackOf", hit.primary != null ? hit.primary.opt("id") : JSONObject.NULL,
         "offerName", offer.optString("name", ""),

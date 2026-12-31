@@ -1232,8 +1232,17 @@ const selSet = useMemo(() => new Set(sel), [sel])
             <span className="tx-nm">{t.name || maskPhone(t.phone)}</span>
             {t.verified !== false && <VerifiedBadge />}
           </span>
-          <span className="tx-sub">{maskPhone(t.phone)}</span>
-          <span className="tx-offer">{t.offerName}</span>
+          <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, width: '100%' }}>
+            <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+              <span className="tx-sub">{maskPhone(t.phone)}</span>
+              <span className="tx-offer">{t.offerName}</span>
+            </span>
+                      {t.cloudJobId && (
+              <span style={{ flexShrink: 0, padding: '2px 8px', borderRadius: 999, border: '1px solid #2563eb', color: '#2563eb', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                AB Connect
+              </span>
+            )}
+          </span>
           {from !== 'home' && (
   <span className="tx-meta">{t.mpesaId ? `${t.mpesaId} · ` : ''}{fmtDate(t.createdAt)} {fmtTime(t.createdAt)}</span>
 )}

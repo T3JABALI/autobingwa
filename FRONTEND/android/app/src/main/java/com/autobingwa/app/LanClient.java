@@ -196,6 +196,14 @@ private static boolean ensureAddr(Context c) {
         t.setDaemon(true);
         t.start();
     }
+private static String lastProblem = "";
+
+private static void problem(Context c, String m) {
+    if (m.equals(lastProblem)) return;
+    lastProblem = m;
+    EngineCore.note(c, m);
+}
+
 
 private static void loop(Context c) {
     for (;;) {
@@ -206,7 +214,7 @@ private static void loop(Context c) {
                 continue;
             }
             if (!haveLan()) { Thread.sleep(5000); continue; }      // not on Wi-Fi or a hotspot
-            if (!ensureAddr(c)) { Thread.sleep(8000); continue; }  // reader not found yet
+            if (!ensureAddr(c)) { problem(c, "Wi-Fi backup: reader not found"); Thread.sleep(8000); continue; }
             sendOutbox(c);
             String dialer = sp(c).getString("cloud_device_id", "");
             // The reader holds this request for up to 8 seconds and answers the moment a job exists
@@ -219,13 +227,15 @@ private static void loop(Context c) {
                 String jobId = "lan:" + code;
                 if (code.isEmpty() || EngineCore.hasCloudJob(c, jobId)) continue;
 String[] problem = EngineCore.ingestCloud(c, jobId, code, j.optDouble("amount", 0),
-    j.optString("phone"), j.optString("name", ""), j.optString("paid_at", ""));
+    j.optString("phone"), j.optString("name", ""), j.optString("paid_at", ""),
+    j.optString("raw", ""));
                 if (problem != null) report(c, code, false, problem[1]);
                 else EngineCore.note(c, "Wi-Fi backup job " + code + " taken from the reader");
             }
         } catch (InterruptedException e) {
             return;
         } catch (Throwable e) {
+            problem(c, "Wi-Fi backup error: " + e);
             misses++; // after 2 misses the address is searched for again (the reader's IP may have changed)
             try { Thread.sleep(3000); } catch (InterruptedException ie) { return; }
         }

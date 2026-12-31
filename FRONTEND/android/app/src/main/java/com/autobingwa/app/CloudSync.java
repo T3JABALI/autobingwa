@@ -561,10 +561,11 @@ static void forget(Context c) {
                 queue(c, id, "rejected", why);
                 return;
             }
-            String[] problem = EngineCore.ingestCloud(c, id, p.optString("transaction_code"),
-                p.optDouble("amount", 0), p.optString("customer_phone"),
-                p.isNull("customer_name") ? "" : p.optString("customer_name"),
-                p.isNull("paid_at") ? "" : p.optString("paid_at"));
+String[] problem = EngineCore.ingestCloud(c, id, p.optString("transaction_code"),
+    p.optDouble("amount", 0), p.optString("customer_phone"),
+    p.isNull("customer_name") ? "" : p.optString("customer_name"),
+    p.isNull("paid_at") ? "" : p.optString("paid_at"),
+    p.isNull("raw_sms") ? "" : p.optString("raw_sms"));
             if (problem != null) {
                 lastErr = "ingestCloud: " + problem[0] + " - " + problem[1];
                 queue(c, id, problem[0], problem[1]);
@@ -581,7 +582,7 @@ static void forget(Context c) {
         try {
             if ("reader".equals(role(c))) return;
             long now = System.currentTimeMillis();
-            if (now - sp(c).getLong("lan_key_at", 0) < 10 * 60 * 1000L) return;
+            if (!LanClient.key(c).isEmpty() && now - sp(c).getLong("lan_key_at", 0) < 10 * 60 * 1000L) return;
             String body = rpc("get_lan_info", creds(c)).trim();
             sp(c).edit().putLong("lan_key_at", now).apply();
             if (body.isEmpty() || "null".equals(body)) return;
