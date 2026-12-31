@@ -584,7 +584,7 @@ app.post('/device/sync',
         mem.expAt = Date.now()
         const cutoff = new Date(Date.now() - 120000).toISOString()
         await sbAdmin.from('device_commands').update({ status: 'expired' })
-          .eq('device_id', req.dev.id).eq('status', 'pending').neq('type', 'credit_tokens').lt('created_at', cutoff)
+          .eq('device_id', req.dev.id).eq('status', 'pending').not('type', 'in', '(credit_tokens,tx_delete)').lt('created_at', cutoff)
       }
       let q = sbAdmin.from('device_commands').select('id,type,payload')
         .eq('device_id', req.dev.id).eq('status', 'pending').order('id').limit(10)

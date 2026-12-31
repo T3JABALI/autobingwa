@@ -64,7 +64,7 @@ const ago=m=>m<1?'Just now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':Math.
 const ini=n=>String(n).trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
 const TONE={Completed:'ok',Unverified:'wn',Failed:'bad',Pending:'wn',Scheduled:'wn',Processing:'wn',Paused:'wn',Skipped:'wn',Unmatched:'bad'};
 const S={page:'home',more:null,dev:'d1',f:'All',hide:false,tx:null,td:null,tp:null,pc:'ALL',pm:null,pf:null,wf:null,sg:null,theme:ls.get('theme','system')};
-S.q='';S.qr=null;S.th=null;S.thDev='';
+S.q='';S.qr=null;S.th=null;S.thDev='';S.sel=null;
 const dev=()=>DB.devices.find(d=>d.id===S.dev)||DB.devices[0]||{id:'',name:'No phone connected',online:false,portalOn:false,running:false,air:0,used:0,tok:0,bat:0,chg:false,com:0,ok:0,failed:0};
 const cur=()=>DB.tx.find(x=>x.id===S.tx)||(S.th||[]).find(x=>x.id===S.tx)||(S.qr||[]).find(x=>x.id===S.tx);
 const mk=t=>S.hide?'••••••':t;
@@ -85,6 +85,7 @@ function shut(){const m=$('#modal'),had=!!m.innerHTML;m.innerHTML='';if(had&&his
 window.addEventListener('popstate',e=>{
 if(IGN){IGN--;hsync();return}
 if(PAY||(S.sg&&S.sg.busy)){IGN++;history.forward();return} // a payment or learning is running: stay here
+if(S.sel&&!$('#modal').innerHTML){S.sel=null;IGN++;history.forward();render();return} // Back leaves selection mode
 if($('#modal').innerHTML){S.sg=null;$('#modal').innerHTML='';if(R){R(false);R=null}return}
 const s=e.state;
 if(s&&s.page){S.page=s.page;S.more=s.more||null;S.tx=s.tx||null;render();scrollTo(0,0);
@@ -115,7 +116,7 @@ const a=gc('prp'),b=gc('prf');if(a!==undefined)f.retryPending=a;if(b!==undefined
 function readWf(){const w=S.wf;if(!w)return;const m={from:'wf',until:'wu',altId:'wa',msg:'wm'};for(const k in m){const v=gv(m[k]);if(v!==undefined)w[k]=v}}
 /* ===== Pages ===== */
 const devRow=d=>`<button class="card drow${d.id===S.dev?' act':''}" data-a="dev" data-id="${d.id}"><i class="dot${d.online?' on':''}"></i><span class="grow"><b>${esc(d.name)}</b><small>${d.online?'Online':'Offline'}, ${d.running?'running':'stopped'}</small></span>${ic('chev')}</button>`;
-const txRow=t=>`<button class="card tx" data-a="otx" data-id="${t.id}"><span class="av">${esc(ini(t.name))}</span><span class="grow"><b>${esc(t.name)}</b><small>${t.phone}, ${esc(t.offer)}, KES ${t.amt}</small></span><span class="rt"><b class="${TONE[t.st]||''}">${t.st}</b><small>${ago(t.m)}</small></span></button>`;
+const txRow=t=>`<button class="card tx${S.page==='tx'&&S.sel&&S.sel.has(String(t.id))?' sel':''}" data-a="otx" data-id="${t.id}"><span class="av">${esc(ini(t.name))}</span><span class="grow"><b>${esc(t.name)}</b><small>${t.phone}, ${esc(t.offer)}, KES ${t.amt}</small></span><span class="rt"><b class="${TONE[t.st]||''}">${t.st}</b><small>${ago(t.m)}</small></span></button>`;
 function homeMain(){const d=dev(),t=DB.tx.filter(x=>x.dev===d.id);
 return `${brand}<p class="sub">Here's what's happening on <b>${esc(DB.biz)}</b> (${esc(DB.cid)}) right now</p>
 ${DB.devices.map(devRow).join('')}
@@ -137,9 +138,14 @@ ${DB.devices.map(d=>`<div class="card"><button class="drow plain" data-a="dev" d
 <p class="mu">Only devices linked to your account appear here.</p>`}
 const txMatch=(t,q)=>{q=q.trim().toLowerCase();if(!q)return true;const raw=q.replace(/[\s+-]/g,''),dg=raw.replace(/^(254|0)/,'');return (t.name+' '+t.phone+' '+t.msg+' '+t.offer).toLowerCase().includes(q)||(/^\d{4,}$/.test(raw)&&(t.phone+' '+t.msg).includes(dg))};
 const hist=()=>S.th&&S.thDev===dev().id?S.th:DB.tx;
-const txRows=()=>{const q=S.q.trim(),base=q&&S.qr?S.qr:hist(),rows=base.filter(x=>x.dev===dev().id&&(S.f==='All'||x.st===S.f)&&txMatch(x,q));return rows.map(txRow).join('')||`<p class="mu c">${q?'No transactions match "'+esc(q)+'".':'No transactions here.'}</p>`};
+const SELMAX=50;
+const txList=()=>{const q=S.q.trim(),base=q&&S.qr?S.qr:hist();return base.filter(x=>x.dev===dev().id&&(S.f==='All'||x.st===S.f)&&txMatch(x,q))};
+const txRows=()=>{const q=S.q.trim();return txList().map(txRow).join('')||`<p class="mu c">${q?'No transactions match "'+esc(q)+'".':'No transactions here.'}</p>`};
+const selPicked=()=>S.sel?txList().filter(t=>S.sel.has(String(t.id))):[];
+const selBar=()=>S.sel?`<div class="card"><div class="flex" style="margin:0 0 8px"><b class="grow">${selPicked().length} selected</b><button class="lnk" data-a="selall">Select all</button><button class="lnk" data-a="selx">Cancel</button></div><div class="flex" style="margin:0"><button class="btn gh grow" data-a="bretry">Retry</button><button class="btn gh grow" data-a="bresched">Reschedule</button><button class="btn bad grow" data-a="bdel">Delete</button></div></div>`:'';
+function paintSel(){document.querySelectorAll('#txl .tx').forEach(r=>r.classList.toggle('sel',!!S.sel&&S.sel.has(r.dataset.id)));const b=$('#selbar');if(b)b.innerHTML=selBar()}
 function txPage(){if(S.tx&&cur())return txDetail();const t=DB.tx.filter(x=>x.dev===dev().id&&(S.f==='All'||x.st===S.f));
-return `<h1 class="h2" style="margin-bottom:2px">Transactions</h1><p class="mu">${esc(dev().name)}</p><input id="tq" class="in" type="search" inputmode="search" autocomplete="off" placeholder="Search name, phone or M-Pesa code" value="${esc(S.q)}" style="margin:10px 0 12px"><div class="chips">${['All','Completed','Unverified','Pending','Scheduled','Failed'].map(f=>`<button class="chip${S.f===f?' on':''}" data-a="f" data-f="${f}">${f}</button>`).join('')}</div><div id="txl">${txRows()}</div>`}
+return `<h1 class="h2" style="margin-bottom:2px">Transactions</h1><p class="mu">${esc(dev().name)}</p><input id="tq" class="in" type="search" inputmode="search" autocomplete="off" placeholder="Search name, phone or M-Pesa code" value="${esc(S.q)}" style="margin:10px 0 12px"><div class="chips">${['All','Completed','Unverified','Pending','Scheduled','Failed'].map(f=>`<button class="chip${S.f===f?' on':''}" data-a="f" data-f="${f}">${f}</button>`).join('')}</div><p class="mu" style="margin:0 0 8px">Press and hold a transaction to select several.</p><div id="selbar">${selBar()}</div><div id="txl">${txRows()}</div>`}
 function txDetail(){const t=cur(),box=(l,k)=>`<div class="card"><div class="flex" style="margin:0"><small class="grow">${l}</small><button class="ib" style="width:34px;height:34px" data-a="copy" data-k="${k}" aria-label="Copy ${l}">${ic('copy',16)}</button></div><div class="pre">${esc(t[k])}</div></div>`;
 return `<div class="flex"><button class="ib" data-a="back" aria-label="Back">${ic('back')}</button><h1 class="h2" style="margin:0">Transaction</h1></div>
 <div class="flex"><span class="pill" style="--c:var(--${TONE[t.st]||'tx'})">${t.st}</span><small class="grow r">${ago(t.m)}</small></div>
@@ -254,8 +260,8 @@ const A={
 close(){if(S.sg&&S.sg.busy)return;S.sg=null;shut();if(R){R(false);R=null}},
 no(){A.close()},yes(){shut();if(R){R(true);R=null}},
 back(){const s=history.state;if(s&&s.i>0){history.back();return}if(S.tx||S.more||S.page!=='home'){S.tx=null;S.more=null;S.page='home';render();return}history.back()},
-   go(d){S.page=d.p;S.more=d.m||null;S.tx=null;render();scrollTo(0,0);if(d.p==='tx')loadHist();if(d.m==='sub')loadSubs().then(()=>{if(S.more==='sub'&&!$('#modal').innerHTML)render()})},
-dev(d){S.dev=d.id;HOLD=0;DB.plans=plansOf();S.page='home';S.more=null;S.tx=null;render();scrollTo(0,0)},
+   go(d){S.sel=null;S.page=d.p;S.more=d.m||null;S.tx=null;render();scrollTo(0,0);if(d.p==='tx')loadHist();if(d.m==='sub')loadSubs().then(()=>{if(S.more==='sub'&&!$('#modal').innerHTML)render()})},
+dev(d){S.sel=null;S.dev=d.id;HOLD=0;DB.plans=plansOf();S.page='home';S.more=null;S.tx=null;render();scrollTo(0,0)},
 eye(){S.hide=!S.hide;render()},
 async air(){const d=dev();if(!d.online)return toast(d.name+' is offline');toast('Checking airtime on the phone...');await call('POST','/portal/devices/'+d.id+'/airtime-check');toast('Airtime check sent. The balance updates when the phone replies.')},
 async pon(d){const x=dv(d.id);if(!x.reachable)return toast(x.name+' cannot be reached. Open AutoBingwa on the phone.');const on=!x.portalOn;await call('POST','/portal/devices/'+x.id+(on?'/portal-on':'/portal-off'));toast(on?'Switching on... the phone follows in a few seconds':'Switching off... the phone follows in a few seconds')},
@@ -270,13 +276,21 @@ adddev(){modal('<h3>Connect a phone</h3><p class="mu">In the AutoBingwa app, swi
 async cdo(){const id=$('#cid').value.trim().toUpperCase(),nm=$('#cnm').value.trim(),e=$('#cerr');
 if(!id)return e.textContent='Enter the Connect ID from the app';if(!nm)return e.textContent='Give this phone a name';
 e.textContent='';try{const r=await call('POST','/portal/devices/connect',{connectId:id,name:nm});await refresh();S.dev=r.id;S.page='home';A.close();render();toast('Connected: '+nm)}catch(x){e.textContent=x.message}},
-f(d){S.f=d.f;render()},
-otx(d){S.tx=d.id;S.page='tx';render();scrollTo(0,0)},
+f(d){S.f=d.f;S.sel=null;render()},
+otx(d){if(LPX){LPX=false;return}
+if(S.sel&&S.page==='tx'){const k=String(d.id);if(S.sel.has(k))S.sel.delete(k);else if(S.sel.size<SELMAX)S.sel.add(k);else toast('You can select up to '+SELMAX+' at a time');return paintSel()}
+S.tx=d.id;S.page='tx';render();scrollTo(0,0)},
+selall(){const ids=txList().slice(0,SELMAX).map(t=>String(t.id)),all=ids.every(i=>S.sel.has(i));S.sel=new Set(all?[]:ids);paintSel()},
+selx(){S.sel=null;paintSel()},
+bretry(){return bulk('retry')},
+bdel(){return bulk('delete')},
+bresched(){if(!selPicked().length)return toast('Select at least one transaction');modal(`<h3>Reschedule selected</h3><label>New date and time<input id="rs" class="in" type="datetime-local"></label><p id="re" class="err" role="alert"></p><div class="flex"><button class="btn gh grow" data-a="close">Cancel</button><button class="btn grow" data-a="brsok">Schedule</button></div>`)},
+brsok(){const v=$('#rs').value;if(!v||new Date(v)<=new Date())return $('#re').textContent='Choose a time in the future';A.close();return bulk('reschedule',new Date(v).toISOString())},
 tback(){A.back()},
 async copy(d){try{await navigator.clipboard.writeText(cur()[d.k]);toast('Copied')}catch(e){toast('Could not copy. Select the text and copy it by hand.')}},
 async retry(){const t=cur();await call('POST','/portal/tx/'+t.id+'/retry');t.st='Pending';render();toast('Retry sent to the phone')},
 resched(){modal(`<h3>Reschedule</h3><label>New date and time<input id="rs" class="in" type="datetime-local"></label><p id="re" class="err" role="alert"></p><div class="flex"><button class="btn gh grow" data-a="close">Cancel</button><button class="btn grow" data-a="rsok">Schedule</button></div>`)},
-async rsok(){const v=$('#rs').value;if(!v||new Date(v)<=new Date())return $('#re').textContent='Choose a time in the future';const t=cur();await call('POST','/portal/tx/'+t.id+'/reschedule',{at:v});t.st='Scheduled';A.close();render();toast('Transaction rescheduled')},
+async rsok(){const v=$('#rs').value;if(!v||new Date(v)<=new Date())return $('#re').textContent='Choose a time in the future';const t=cur();await call('POST','/portal/tx/'+t.id+'/reschedule',{at:new Date(v).toISOString()});t.st='Scheduled';A.close();render();toast('Transaction rescheduled')},
 async del(){if(!await ask('Delete transaction?','This transaction will be removed for good.','Delete',1))return;const id=S.tx;await call('DELETE','/portal/tx/'+id);forget(id);DB.tx=alive(DB.tx);if(S.th)S.th=alive(S.th);if(S.qr)S.qr=alive(S.qr);S.tx=null;render();toast('Transaction deleted')},
 /* ----- Data plans ----- */
 pcat(d){S.pc=d.c;render()},
@@ -378,8 +392,41 @@ async pw(){const a=$('#pw0').value,b=$('#pw1').value,c=$('#pw2').value,e=$('#pwe
 await window.portalChangePin(a,b);render();toast('Password updated')},
 out(){window.portalSignOut()}};
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;if(t.classList.contains('mb')&&e.target!==t)return;const f=A[t.dataset.a];if(f)Promise.resolve(f(t.dataset)).catch(err=>toast(err.message||'Something went wrong'))});
+async function bulk(kind,at){
+const ok={retry:['Failed'],reschedule:['Failed','Scheduled'],delete:['Completed','Unverified','Failed','Pending','Scheduled','Unmatched','Paused','Skipped']}[kind];
+const picked=selPicked(),list=picked.filter(t=>ok.includes(t.st)),skip=picked.length-list.length;
+if(!picked.length)return toast('Select at least one transaction');
+if(!list.length)return toast(kind==='retry'?'Only Failed transactions can be retried':kind==='reschedule'?'Only Failed or Scheduled transactions can be rescheduled':'These transactions cannot be deleted yet');
+if(kind==='retry'&&!await ask('Retry '+list.length+'?',skip?skip+' selected are not Failed and will be skipped.':'They will be sent to the phone.','Retry'))return;
+if(kind==='delete'&&!await ask('Delete '+list.length+'?','They are removed for good. Pending ones may be customers who paid and have not received their offer.','Delete',1))return;
+let done=0,fail=0,err='';PAY=1;
+for(const t of list){
+payView('wait','Working…',(done+fail+1)+' of '+list.length+'. Do not exit the screen.');
+const id=String(t.id);
+try{
+if(kind==='delete'){await call('DELETE','/portal/tx/'+id);forget(id)}
+else{await call('POST','/portal/tx/'+id+'/'+kind,kind==='reschedule'?{at}:undefined);[DB.tx,S.th,S.qr].forEach(a=>(a||[]).forEach(x=>{if(String(x.id)===id)x.st=kind==='retry'?'Pending':'Scheduled'}))}
+done++}
+catch(e){fail++;err=e.message;if(/offline|429|expired|reach|too long/i.test(err))break}}
+DB.tx=alive(DB.tx);if(S.th)S.th=alive(S.th);if(S.qr)S.qr=alive(S.qr);
+PAY=0;S.sel=null;render();
+const left=list.length-done-fail;
+payView(fail?'warn':'ok',done+' of '+list.length+' sent',(skip?skip+' skipped. ':'')+(fail?fail+' failed: '+esc(err)+'. ':'')+(left?left+' not tried.':''))}
+/* ----- Long press to select ----- */
+let LPT=0,LPX=false,LPS=null;
+const lpStop=()=>{clearTimeout(LPT);LPS=null};
+document.addEventListener('pointerdown',e=>{LPX=false;lpStop();const r=e.target.closest('#txl .tx');if(!r||S.page!=='tx')return;LPS={x:e.clientX,y:e.clientY};
+LPT=setTimeout(()=>{LPX=true;if(!S.sel)S.sel=new Set();if(S.sel.size<SELMAX)S.sel.add(r.dataset.id);paintSel();if(navigator.vibrate)navigator.vibrate(30)},500)});
+document.addEventListener('pointermove',e=>{if(LPS&&Math.hypot(e.clientX-LPS.x,e.clientY-LPS.y)>10)lpStop()});
+['pointerup','pointercancel','scroll'].forEach(n=>document.addEventListener(n,lpStop,true));
+document.addEventListener('contextmenu',e=>{if(e.target.closest('#txl .tx'))e.preventDefault()});
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
+#txl .tx{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#selbar{position:sticky;top:0;z-index:5}
+.tx.sel{outline:3px solid var(--ac);outline-offset:-3px}
+.tx.sel .av{font-size:0}.tx.sel .av::after{content:'✓';font-size:18px}`}));
  let qt=0;
-document.addEventListener('input',e=>{if(e.target.id!=='tq')return;S.q=e.target.value;S.qr=null;const box=$('#txl');if(box)box.innerHTML=txRows();clearTimeout(qt);const q=S.q.trim();if(q.length<3)return;
+document.addEventListener('input',e=>{if(e.target.id!=='tq')return;S.q=e.target.value;S.qr=null;S.sel=null;paintSel();const box=$('#txl');if(box)box.innerHTML=txRows();clearTimeout(qt);const q=S.q.trim();if(q.length<3)return;
 qt=setTimeout(async()=>{try{const r=await call('GET','/portal/transactions?device='+encodeURIComponent(dev().id)+'&q='+encodeURIComponent(q));if(S.q.trim()!==q)return;S.qr=alive(r.tx);const b=$('#txl');if(b)b.innerHTML=txRows()}catch(x){}},400)});
 async function loadHist(){const id=dev().id;if(!id)return;
 try{const r=await call('GET','/portal/transactions?device='+encodeURIComponent(id));
