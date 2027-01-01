@@ -41,7 +41,7 @@ for (const [k, v] of Object.entries({ CONSUMER_KEY, CONSUMER_SECRET, PASSKEY, SH
 }
 if (LIVE && !TILL_NUMBER) console.error('MISSING ENV VAR: TILL_NUMBER')
 
-const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl: { rejectUnauthorized: false } })
+const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 10000 })
 pool.on('error', (e) => console.error('pool error', e.message))
 
 // Supabase admin client for the portal (service key stays on the server only)
@@ -556,7 +556,10 @@ app.post('/device/sync',
       // Write only when something changed, or every 15 seconds so the phone still counts as online
       const mem = syncMem.get(req.dev.id) || { at: 0, on: null, expAt: 0, snap: '' }
       const tNow = Date.now()
+      syncMem.set(req.dev.id, mem)
+      if (patch.snapshot && mem.savingUntil > tNow) return res.status(503).json({ error: 'Still saving the last update.' })
       const changed = !!patch.snapshot && mem.snap !== snapKey
+      if (changed) mem.savingUntil = tNow + 60000
       if (changed || mem.on !== portalOn || tNow - mem.at > 15000) {
         const { error: upErr } = await sbAdmin.from('devices').update(patch).eq('id', req.dev.id)
         if (upErr) console.error('device update failed', upErr.message)
@@ -568,7 +571,7 @@ app.post('/device/sync',
       if (changed) {
         let saved = true
         try { await saveTx(req.dev.id, recent) } catch (e) { saved = false; console.error('saveTx', e.message) }
-        try { await saveContactsFromTx(pool, req.dev.id, recent) } catch (e) { saved = false; console.error('contacts', e.message) }
+        try { await saveContactsFromTx(pool, req.dev.id, recent) } catch (e) { console.error('contacts', e.message) }
         // Own try, so a failed save above can never skip the delete
         try {
           if (hidden.length) {
@@ -578,6 +581,7 @@ app.post('/device/sync',
           }
         } catch (e) { saved = false; console.error('hidden delete', e.message) }
         if (saved) mem.snap = snapKey
+                mem.savingUntil = 0
       }
       // Expiring old commands once a minute is enough
       if (Date.now() - mem.expAt > 60000) {

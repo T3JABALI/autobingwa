@@ -56,8 +56,7 @@ const cleanName = (n) =>
   String(n || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)
     .toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase())
 
-// Saves new contacts with the next running number. The lock makes the numbering gap-free,
-// so every batch holds exactly 2000 contacts. Returns how many were NEW.
+// Saves contacts in batches. The lock is only taken for new numbers, and keeps the numbering gap-free.
 export async function upsertContacts(pool, list, source) {
   const byPhone = new Map()
   for (const c of list || []) {
@@ -67,31 +66,47 @@ export async function upsertContacts(pool, list, source) {
     if (!byPhone.has(phone) || (name && !byPhone.get(phone))) byPhone.set(phone, name)
   }
   if (!byPhone.size) return 0
+  const phones = [...byPhone.keys()].sort()
+  const names = phones.map((p) => byPhone.get(p))
+
+  const { rows } = await pool.query('SELECT phone FROM contacts WHERE phone = ANY($1::text[])', [phones])
+
+  // Existing contacts: write only when there is something to change
+  if (rows.length) await pool.query(
+    `UPDATE contacts c SET
+       last_seen = now(),
+       name = CASE WHEN c.name = '' THEN x.name ELSE c.name END,
+       sources = CASE WHEN $3::text = ANY(c.sources) OR COALESCE(array_length(c.sources,1),0) >= 20
+                      THEN c.sources ELSE array_append(c.sources, $3::text) END
+     FROM unnest($1::text[], $2::text[]) AS x(phone, name)
+     WHERE c.phone = x.phone AND (
+       c.last_seen < now() - interval '1 hour'
+       OR (c.name = '' AND x.name <> '')
+       OR (NOT ($3::text = ANY(c.sources)) AND COALESCE(array_length(c.sources,1),0) < 20))`,
+    [phones, names, source])
+
+  if (rows.length === phones.length) return 0 // nobody new, so no lock needed
+
   const client = await pool.connect()
-  let added = 0
   try {
     await client.query('BEGIN')
+    await client.query("SET LOCAL lock_timeout = '5s'")
     await client.query('SELECT pg_advisory_xact_lock(7001)')
-    for (const [phone, name] of byPhone) {
-      const r = await client.query(
-        `INSERT INTO contacts (seq, phone, name, sources)
-         VALUES ((SELECT COALESCE(MAX(seq),0)+1 FROM contacts), $1, $2, ARRAY[$3::text])
-         ON CONFLICT (phone) DO UPDATE SET
-           last_seen = now(),
-           name = CASE WHEN contacts.name = '' THEN EXCLUDED.name ELSE contacts.name END,
-           sources = CASE WHEN $3::text = ANY(contacts.sources) OR COALESCE(array_length(contacts.sources,1),0) >= 20
-                          THEN contacts.sources ELSE array_append(contacts.sources, $3::text) END
-         RETURNING (xmax = 0) AS inserted`, [phone, name, source])
-      if (r.rows[0] && r.rows[0].inserted) added++
-    }
+    const r = await client.query(
+      `INSERT INTO contacts (seq, phone, name, sources)
+       SELECT (SELECT COALESCE(MAX(seq),0) FROM contacts) + row_number() OVER (), x.phone, x.name, ARRAY[$3::text]
+       FROM unnest($1::text[], $2::text[]) AS x(phone, name)
+       WHERE NOT EXISTS (SELECT 1 FROM contacts c WHERE c.phone = x.phone)
+       ON CONFLICT (phone) DO NOTHING`,
+      [phones, names, source])
     await client.query('COMMIT')
+    return r.rowCount
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {})
     throw e
   } finally {
     client.release()
   }
-  return added
 }
 
 // Used by the phone sync: every Completed transaction is a client who bought
